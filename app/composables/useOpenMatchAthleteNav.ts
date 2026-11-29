@@ -1,25 +1,31 @@
-/** Athlete nav visibility for هم‌بازی when a club allowlist is configured. */
-export function useOpenMatchAthleteNav() {
-  const { openMatchEnabled, openMatchClubAllowlist } = usePilotFlags()
+type OpenMatchGateResponse = {
+  enabled: boolean
+  allowlistActive: boolean
+  allowlist: string[]
+  hasActiveAllowlistedClub: boolean
+  athleteNavVisible: boolean
+}
 
-  const { data: gate, status } = useFetch<{
-    enabled: boolean
-    allowlistActive: boolean
-    allowlist: string[]
-    hasActiveAllowlistedClub: boolean
-    athleteNavVisible: boolean
-  }>('/api/open-matches/gate')
+/** Athlete nav visibility for هم‌بازی — server gate only (fail closed). */
+export function useOpenMatchAthleteNav() {
+  const { data: gate, status, error } = useFetch<OpenMatchGateResponse>('/api/open-matches/gate')
+
+  const openMatchGatePending = computed(() => status.value === 'pending')
+  const openMatchGateFailed = computed(() => status.value === 'error' || Boolean(error.value))
+  const openMatchGateEnabled = computed(() => Boolean(gate.value?.enabled))
 
   const openMatchAthleteVisible = computed(() => {
-    if (!openMatchEnabled.value) return false
-    if (!openMatchClubAllowlist.value.length) return true
-    if (gate.value) return Boolean(gate.value.athleteNavVisible)
-    return false
+    if (openMatchGatePending.value) return false
+    if (openMatchGateFailed.value) return false
+    if (!gate.value) return false
+    return Boolean(gate.value.athleteNavVisible)
   })
 
   return {
     openMatchAthleteVisible,
     openMatchGate: gate,
-    openMatchGatePending: computed(() => status.value === 'pending'),
+    openMatchGatePending,
+    openMatchGateFailed,
+    openMatchGateEnabled,
   }
 }

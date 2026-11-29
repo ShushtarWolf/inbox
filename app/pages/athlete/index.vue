@@ -12,8 +12,8 @@ const { t } = useI18n()
 const { displayName, avatarUrl, initials, firstName, user, logout } = useAuth()
 const { formatCurrency, formatNumber, formatPhone } = useFormatters()
 const { smsLive } = useSmsCapability()
-const { pilotNoCoach, competitionsEnabled, openMatchEnabled } = usePilotFlags()
-const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
+const { pilotNoCoach, competitionsEnabled } = usePilotFlags()
+const { openMatchAthleteVisible, openMatchGateEnabled } = useOpenMatchAthleteNav()
 
 const { data: myCompetitions } = useAuthedFetch<Array<{ status: string }>>('/api/athlete/competitions', {
   immediate: competitionsEnabled.value,
@@ -87,12 +87,19 @@ const { data: skillProfile, pending: skillProfilePending, refresh: refreshSkillP
   sports: Array<{ sportId: string, rating: number, assessmentStatus: string }>
   recentMatches: unknown[]
   hasAssessedSport: boolean
-}>('/api/athlete/skill-profile', { immediate: openMatchEnabled.value, lazy: true })
+}>('/api/athlete/skill-profile', { immediate: false, lazy: true })
 
-const { data: sportCatalog } = useFetch<Array<{ id: string, slug: string, nameFa: string }>>(
+const { data: sportCatalog, execute: loadSportCatalog } = useFetch<Array<{ id: string, slug: string, nameFa: string }>>(
   '/api/sports',
-  { lazy: true, immediate: openMatchEnabled.value },
+  { lazy: true, immediate: false },
 )
+
+watch(openMatchGateEnabled, (on) => {
+  if (on) {
+    refreshSkillProfile()
+    loadSportCatalog()
+  }
+}, { immediate: true })
 
 const showAssess = ref(false)
 const showSportPick = ref(false)

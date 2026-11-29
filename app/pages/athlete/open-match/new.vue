@@ -5,10 +5,10 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { formatFaDigits } = useFormatters()
-const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchFillCutoffHours, openMatchClubAllowlist } = usePilotFlags()
+const { openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
 
-const { openMatchClubAllowlist } = usePilotFlags()
 const clubSlug = computed(() => {
   const fromQuery = route.query.club
   if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim()
@@ -16,7 +16,7 @@ const clubSlug = computed(() => {
   return 'iust-tennis'
 })
 
-const { data: clubData, pending } = useFetch<{
+const { data: clubData, pending, execute: loadClub } = useFetch<{
   courts: Array<{
     id: string
     nameFa: string
@@ -29,7 +29,11 @@ const { data: clubData, pending } = useFetch<{
     endTime: string
     courtNameFa: string
   }>
-}>(`/api/clubs/${clubSlug.value}`, { immediate: openMatchEnabled.value, lazy: true })
+}>(() => `/api/clubs/${clubSlug.value}`, { immediate: false, lazy: true })
+
+watch(openMatchGateEnabled, (on) => {
+  if (on) loadClub()
+}, { immediate: true })
 
 const form = reactive({
   slotId: '',
@@ -100,7 +104,17 @@ async function publish() {
   <div class="space-y-4">
     <CanvaSubpageHeader :to="localePath('/athlete/open-match')" :title="t('openMatch.createTitle')" />
 
-    <section v-if="pending" class="text-sm text-silver">
+    <p v-if="openMatchGatePending" class="text-sm text-silver">
+      …
+    </p>
+
+    <CanvaEmptyState
+      v-else-if="!openMatchGateEnabled"
+      :title="t('openMatch.comingSoon')"
+      icon="groups"
+    />
+
+    <section v-else-if="pending" class="text-sm text-silver">
       …
     </section>
 

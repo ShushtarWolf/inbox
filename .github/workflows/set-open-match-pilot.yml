@@ -1,0 +1,90 @@
+# Ops: enable or roll back open-match (هم‌بازی) pilot env on Liara without a full deploy.
+name: Set open-match pilot
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Liara app name
+        required: true
+        default: inbox
+        type: choice
+        options:
+          - inbox
+          - inbox-staging
+      action:
+        description: set (enable + allowlist) or unset (disable + remove env)
+        required: true
+        default: set
+        type: choice
+        options:
+          - set
+          - unset
+      allowlist:
+        description: Comma-separated club slugs/ids (required for set; e.g. iust-tennis)
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Configure open-match env + restart
+        env:
+          LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+          APP: ${{ inputs.app }}
+          ACTION: ${{ inputs.action }}
+          ALLOWLIST_INPUT: ${{ inputs.allowlist }}
+        run: |
+          set -euo pipefail
+          npm i -g @liara/cli@9
+
+          if [ "$ACTION" = "set" ]; then
+            ALLOWLIST=$(echo "$ALLOWLIST_INPUT" | tr -d '[:space:]' | sed 's/,,*/,/g' | sed 's/^,\|,$//g')
+            if [ -z "$ALLOWLIST" ]; then
+              echo "Refusing to enable open-match without a non-empty allowlist (workflow input allowlist)."
+              exit 1
+            fi
+            echo "Enabling open-match on ${APP} with allowlist=${ALLOWLIST}"
+            liara env set --app="$APP" --api-token="$LIARA_TOKEN" --force \
+              "OPEN_MATCH_ENABLED=true" \
+              "NUXT_PUBLIC_OPEN_MATCH_ENABLED=true" \
+              "OPEN_MATCH_CLUB_ALLOWLIST=${ALLOWLIST}" \
+              "NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST=${ALLOWLIST}"
+          elif [ "$ACTION" = "unset" ]; then
+            echo "Disabling open-match on ${APP} (unset four env vars)"
+            liara env unset --app="$APP" --api-token="$LIARA_TOKEN" --force \
+              OPEN_MATCH_ENABLED \
+              NUXT_PUBLIC_OPEN_MATCH_ENABLED \
+              OPEN_MATCH_CLUB_ALLOWLIST \
+              NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST
+          else
+            echo "Unknown action: $ACTION"
+            exit 1
+          fi
+
+          echo "Restarting ${APP}…"
+          liara restart --app="$APP" --api-token="$LIARA_TOKEN"
+
+          if [ "$APP" != "inbox" ]; then
+            echo "Non-prod app — skip inboxs.ir health probe"
+            exit 0
+          fi
+
+          echo "Waiting for health…"
+          for i in $(seq 1 12); do
+            code=$(curl -sS -o /tmp/h -w '%{http_code}' --max-time 15 https://inboxs.ir/api/health || echo 000)
+            body=$(cat /tmp/h 2>/dev/null || true)
+            echo "try $i: http=$code body=$body"
+            if [ "$code" = "200" ] && echo "$body" | grep -q '"ok":true'; then
+              echo "Live health OK"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Health probe did not pass"
+          exit 1

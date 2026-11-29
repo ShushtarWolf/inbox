@@ -6,7 +6,8 @@ const localePath = useLocalePath()
 const route = useRoute()
 const { formatCurrency, formatFaDigits, formatIsoDate } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
 const { startCheckout } = useCheckout()
 
@@ -39,10 +40,14 @@ type OpenMatchDetailPayload = {
   }>
 }
 
-const { data, pending, error, refresh } = useAuthedFetch<OpenMatchDetailPayload>(
+const { data, pending, error, refresh, execute: loadDetail } = useAuthedFetch<OpenMatchDetailPayload>(
   () => `/api/open-matches/${id.value}`,
-  { immediate: openMatchEnabled.value, lazy: true },
+  { immediate: false, lazy: true },
 )
+
+watch(openMatchGateEnabled, (on) => {
+  if (on) loadDetail()
+}, { immediate: true })
 
 const detail = computed(() => {
   const raw = data.value
@@ -154,8 +159,12 @@ async function leaveMatch() {
   <div class="space-y-4">
     <CanvaSubpageHeader :to="localePath('/athlete/open-match')" :title="t('openMatch.detailTitle')" />
 
+    <p v-if="openMatchGatePending" class="text-sm text-brand-gray-500">
+      …
+    </p>
+
     <CanvaEmptyState
-      v-if="!openMatchEnabled"
+      v-else-if="!openMatchGateEnabled"
       :title="t('openMatch.comingSoon')"
       icon="groups"
     />

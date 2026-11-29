@@ -30,4 +30,13 @@ Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`.
 
 IUST pilot club slug: **`iust-tennis`** (`shared/pilotClub.ts` — دانشگاه علم و صنعت).
 
-`GET /api/open-matches/gate` exposes `athleteNavVisible` for the client shell.
+`GET /api/open-matches/gate` exposes `athleteNavVisible` for the client shell (fail closed on fetch error). Athlete nav does **not** treat an empty client allowlist as “all clubs”.
+
+### Liara env (no full deploy)
+
+GitHub Actions → **Set open-match pilot** (`.github/workflows/set-open-match-pilot.yml`):
+
+- **set** — requires non-empty `allowlist` input; sets `OPEN_MATCH_ENABLED`, `NUXT_PUBLIC_OPEN_MATCH_ENABLED`, `OPEN_MATCH_CLUB_ALLOWLIST`, `NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST`, then restarts the app.
+- **unset** — removes all four (rollback).
+
+Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mirrors allowlist + flags into `runtimeConfig.public` on each request.

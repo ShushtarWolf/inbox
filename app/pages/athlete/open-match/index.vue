@@ -5,24 +5,28 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const { formatCurrency, formatIsoDate, formatFaDigits } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
-const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
+const { openMatchFillCutoffHours } = usePilotFlags()
+const {
+  openMatchAthleteVisible,
+  openMatchGateEnabled,
+  openMatchGatePending,
+} = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
 
 const sportFilter = ref('all')
 const paymentFilter = ref('all')
 
-const { data: skills, refresh: refreshSkills } = useAuthedFetch<Array<{
+const { data: skills, refresh: refreshSkills, execute: loadSkills } = useAuthedFetch<Array<{
   sportId: string
   rating: number
   labelFa: string
   assessmentStatus?: string
 }>>(
   '/api/athlete/skill-ratings',
-  { immediate: openMatchEnabled.value, lazy: true },
+  { immediate: false, lazy: true },
 )
 
-const { data, pending, error, refresh } = useAuthedFetch<Array<{
+const { data, pending, error, refresh, execute: loadMatches } = useAuthedFetch<Array<{
   id: string
   status: string
   paymentMode: string
@@ -37,7 +41,14 @@ const { data, pending, error, refresh } = useAuthedFetch<Array<{
   sport: { id: string, nameFa: string, nameEn?: string }
   slot: { date: string, startTime: string, endTime: string }
   participants: Array<{ user: { id: string, name: string, nameFamily?: string | null } }>
-}>>('/api/open-matches', { immediate: openMatchEnabled.value, lazy: true })
+}>>('/api/open-matches', { immediate: false, lazy: true })
+
+watch(openMatchGateEnabled, (on) => {
+  if (on) {
+    loadSkills()
+    loadMatches()
+  }
+}, { immediate: true })
 
 const showPending = useHeldPending(pending, { forceRelease: () => Boolean(error.value) })
 
@@ -112,7 +123,7 @@ onMounted(async () => {
       </h1>
       <div class="flex flex-wrap gap-2">
         <button
-          v-if="openMatchEnabled"
+          v-if="openMatchGateEnabled"
           type="button"
           class="border border-brand-primary bg-white px-3 py-2 text-sm font-bold text-brand-primary"
           @click="openAssessFlow"
@@ -137,8 +148,12 @@ onMounted(async () => {
       <span class="text-brand-gray-500">({{ headlineSkill.labelFa }})</span>
     </div>
 
+    <p v-if="openMatchGatePending" class="text-sm text-brand-gray-500">
+      …
+    </p>
+
     <CanvaEmptyState
-      v-if="!openMatchEnabled || !openMatchAthleteVisible"
+      v-else-if="!openMatchAthleteVisible"
       :title="t('openMatch.comingSoon')"
       icon="groups"
     />
