@@ -13,6 +13,7 @@ const { displayName, avatarUrl, initials, firstName, user, logout } = useAuth()
 const { formatCurrency, formatNumber, formatPhone } = useFormatters()
 const { smsLive } = useSmsCapability()
 const { pilotNoCoach, competitionsEnabled, openMatchEnabled } = usePilotFlags()
+const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
 
 const { data: myCompetitions } = useAuthedFetch<Array<{ status: string }>>('/api/athlete/competitions', {
   immediate: competitionsEnabled.value,
@@ -130,7 +131,7 @@ const ratingDisplay = computed(() => {
 })
 
 const menu = computed(() => [
-  ...(openMatchEnabled.value
+  ...(openMatchAthleteVisible.value
     ? [{
         to: localePath('/athlete/open-match'),
         label: t('openMatch.nav'),

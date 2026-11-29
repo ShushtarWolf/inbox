@@ -7,6 +7,19 @@ export function usePilotFlags() {
   const recurringReserveEnabled = computed(() => Boolean(config.public.recurringReserveEnabled))
   const athleteSeasonEnabled = computed(() => Boolean(config.public.athleteSeasonEnabled))
   const openMatchEnabled = computed(() => Boolean(config.public.openMatchEnabled))
+  const openMatchFillCutoffMinutes = computed(() => {
+    const n = Number(config.public.openMatchFillCutoffMinutes)
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1440
+  })
+  const openMatchFillCutoffHours = computed(() => Math.max(1, Math.round(openMatchFillCutoffMinutes.value / 60)))
+  const openMatchClubAllowlist = computed(() => {
+    const raw = config.public.openMatchClubAllowlist
+    if (Array.isArray(raw)) return raw.map(String).map((s) => s.trim()).filter(Boolean)
+    return String(raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  })
   const competitionsPilotClubSlug = computed(() => {
     const slug = String(config.public.competitionsPilotClubSlug || '').trim()
     return slug || null
@@ -26,6 +39,9 @@ export function usePilotFlags() {
     recurringReserveEnabled,
     athleteSeasonEnabled,
     openMatchEnabled,
+    openMatchFillCutoffMinutes,
+    openMatchFillCutoffHours,
+    openMatchClubAllowlist,
     competitionsPilotClubSlug,
     competitionsVisibleForClub,
   }

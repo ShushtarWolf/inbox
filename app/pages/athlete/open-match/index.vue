@@ -5,7 +5,8 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const { formatCurrency, formatIsoDate, formatFaDigits } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { openMatchEnabled } = usePilotFlags()
+const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
 
 const sportFilter = ref('all')
@@ -137,12 +138,15 @@ onMounted(async () => {
     </div>
 
     <CanvaEmptyState
-      v-if="!openMatchEnabled"
+      v-if="!openMatchEnabled || !openMatchAthleteVisible"
       :title="t('openMatch.comingSoon')"
       icon="groups"
     />
 
     <template v-else>
+      <p class="text-xs leading-relaxed text-brand-gray-500">
+        {{ t('openMatch.splitFillCutoffHint', { hours: formatFaDigits(String(openMatchFillCutoffHours)) }) }}
+      </p>
       <div class="flex flex-wrap gap-2 text-sm">
         <button
           type="button"

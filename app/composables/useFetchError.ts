@@ -164,6 +164,12 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     COURT_GENDER_REQUIRED: 'booking.errors.courtGenderRequired',
     COURT_MEN_ONLY: 'booking.errors.courtMenOnly',
     COURT_WOMEN_ONLY: 'booking.errors.courtWomenOnly',
+    OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT: 'openMatch.errors.slotTooCloseForSplit',
+    OPEN_MATCH_CUTOFF_PASSED: 'openMatch.errors.cutoffPassed',
+    OPEN_MATCH_LEVEL_MISMATCH: 'openMatch.errors.levelMismatch',
+    OPEN_MATCH_FULL: 'openMatch.errors.full',
+    OPEN_MATCH_EXISTS: 'openMatch.errors.alreadyExists',
+    OPEN_MATCH_NOT_JOINABLE: 'openMatch.errors.notJoinable',
   }
   const i18nKey = errorKeyMap[raw]
   if (i18nKey && translate) return translate(i18nKey)

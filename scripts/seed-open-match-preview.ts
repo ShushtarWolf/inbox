@@ -75,7 +75,8 @@ async function main() {
     slotIds.push(slot.id)
   }
 
-  const cutoff = new Date(`${date}T09:00:00+03:30`)
+  const { computeOpenMatchFillCutoffAt } = await import('../shared/openMatch.ts')
+  const cutoff = computeOpenMatchFillCutoffAt(date, '09:00')
   const slotTotal = court.price
 
   async function fixture(opts: {

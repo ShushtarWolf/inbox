@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assertOpenMatchFillCutoffAllowsCreate,
   assertOpenMatchJoinAllowed,
+  computeOpenMatchFillCutoffAt,
+  DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
   defaultMaxPlayersForSportSlug,
+  isClubOnOpenMatchAllowlist,
+  isOpenMatchClubAllowlistActive,
+  MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  openMatchFillCutoffMinutes,
+  parseOpenMatchClubAllowlist,
   splitSlotPriceToman,
   viewerLevelCompatibleWithOpenMatch,
 } from './openMatch.ts'
@@ -42,6 +50,62 @@ describe('openMatch', () => {
       maxPlayers: 4,
       status: 'OPEN',
     })).toBe('OPEN_MATCH_FULL')
+  })
+
+  it('parses club allowlist and gates by slug or id', () => {
+    expect(parseOpenMatchClubAllowlist({})).toEqual([])
+    expect(parseOpenMatchClubAllowlist({ OPEN_MATCH_CLUB_ALLOWLIST: ' iust-tennis , club-2 ' }))
+      .toEqual(['iust-tennis', 'club-2'])
+    expect(isOpenMatchClubAllowlistActive([])).toBe(false)
+    expect(isOpenMatchClubAllowlistActive(['a'])).toBe(true)
+    const club = { id: 'cm123', slug: 'iust-tennis' }
+    expect(isClubOnOpenMatchAllowlist(club, [])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['other'])).toBe(false)
+    expect(isClubOnOpenMatchAllowlist(club, ['iust-tennis'])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['IUST-TENNIS'])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['cm123'])).toBe(true)
+  })
+
+  it('defaults fill cutoff to 24h with env floor', () => {
+    expect(openMatchFillCutoffMinutes({})).toBe(DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES)
+    expect(openMatchFillCutoffMinutes({ OPEN_MATCH_FILL_CUTOFF_MINUTES: '90' })).toBe(90)
+    expect(openMatchFillCutoffMinutes({ OPEN_MATCH_FILL_CUTOFF_MINUTES: '15' })).toBe(
+      DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+    )
+    expect(MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES).toBe(60)
+  })
+
+  it('computes fill cutoff 24h before slot start (Tehran)', () => {
+    const at = computeOpenMatchFillCutoffAt('2026-12-01', '18:00')
+    const start = new Date('2026-12-01T18:00:00+03:30')
+    expect(at.getTime()).toBe(start.getTime() - DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES * 60_000)
+  })
+
+  it('blocks split create when slot is inside fill window', () => {
+    const slotDate = '2026-12-10'
+    const startTime = '18:00'
+    const start = new Date(`${slotDate}T${startTime}:00+03:30`)
+    const tooLate = new Date(start.getTime() - 12 * 60 * 60_000)
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'SPLIT_ONLINE',
+      now: tooLate,
+    })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT')
+
+    const ok = new Date(start.getTime() - 48 * 60 * 60_000)
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'SPLIT_ONLINE',
+      now: ok,
+    })).toBeNull()
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'HOST_PAYS',
+      now: tooLate,
+    })).toBeNull()
   })
 
   it('filters list compatibility for viewer level', () => {

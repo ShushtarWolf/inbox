@@ -17,6 +17,32 @@ export function isOpenMatchEnabled(options?: OpenMatchGateOptions): boolean {
   )
 }
 
+/** Comma-separated club slugs and/or ids (`OPEN_MATCH_CLUB_ALLOWLIST` / `NUXT_PUBLIC_…`). */
+export function parseOpenMatchClubAllowlist(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = env.OPEN_MATCH_CLUB_ALLOWLIST || env.NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST || ''
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+}
+
+export function isOpenMatchClubAllowlistActive(allowlist: string[]): boolean {
+  return allowlist.length > 0
+}
+
+export function isClubOnOpenMatchAllowlist(
+  club: { id: string, slug: string },
+  allowlist: string[],
+): boolean {
+  if (!isOpenMatchClubAllowlistActive(allowlist)) return true
+  const slug = club.slug.trim().toLowerCase()
+  return allowlist.some((entry) => {
+    const token = entry.trim()
+    if (!token) return false
+    return token === club.id || token.toLowerCase() === slug
+  })
+}
+
 /** Default player cap when creating هم‌بازی for a sport slug. */
 export const DEFAULT_MAX_PLAYERS_BY_SPORT_SLUG: Record<string, number> = {
   padel: 4,
@@ -32,12 +58,49 @@ export function defaultMaxPlayersForSportSlug(slug: string): number {
   return DEFAULT_MAX_PLAYERS_BY_SPORT_SLUG[key] ?? 4
 }
 
+/** Default lead time: unfilled SPLIT_ONLINE matches auto-cancel this many minutes before slot start. */
+export const DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES = 1440
+
+/** Minimum accepted env override (OPEN_MATCH_FILL_CUTOFF_MINUTES / NUXT_PUBLIC_…). */
+export const MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES = 60
+
 /** Minutes before slot start when unfilled split matches auto-cancel (env override). */
 export function openMatchFillCutoffMinutes(env: NodeJS.ProcessEnv = process.env): number {
   const raw = env.OPEN_MATCH_FILL_CUTOFF_MINUTES || env.NUXT_PUBLIC_OPEN_MATCH_FILL_CUTOFF_MINUTES
   const n = Number(raw)
-  if (Number.isFinite(n) && n >= 15) return Math.floor(n)
-  return 120
+  if (Number.isFinite(n) && n >= MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES) return Math.floor(n)
+  return DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES
+}
+
+/** Slot local start (Asia/Tehran) minus fill-cutoff window. */
+export function computeOpenMatchFillCutoffAt(
+  slotDate: string,
+  startTime: string,
+  env?: NodeJS.ProcessEnv,
+): Date {
+  const minutes = openMatchFillCutoffMinutes(env)
+  const start = new Date(`${slotDate}T${startTime}:00+03:30`)
+  return new Date(start.getTime() - minutes * 60_000)
+}
+
+export type OpenMatchFillCutoffGuardInput = {
+  slotDate: string
+  startTime: string
+  paymentMode: 'HOST_PAYS' | 'SPLIT_ONLINE'
+  now?: Date
+  env?: NodeJS.ProcessEnv
+}
+
+/**
+ * Blocks SPLIT_ONLINE creation when the fill cutoff is already in the past (slot starts
+ * within the cutoff window — match would expire immediately or never appear in browse).
+ */
+export function assertOpenMatchFillCutoffAllowsCreate(input: OpenMatchFillCutoffGuardInput): string | null {
+  if (input.paymentMode !== 'SPLIT_ONLINE') return null
+  const fillCutoffAt = computeOpenMatchFillCutoffAt(input.slotDate, input.startTime, input.env)
+  const now = input.now ?? new Date()
+  if (now >= fillCutoffAt) return 'OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT'
+  return null
 }
 
 /**

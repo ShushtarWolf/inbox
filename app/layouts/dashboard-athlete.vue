@@ -2,7 +2,8 @@
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { fetch: fetchAuth } = useAuth()
-const { competitionsEnabled, openMatchEnabled } = usePilotFlags()
+const { competitionsEnabled } = usePilotFlags()
+const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
 
 onMounted(() => {
   fetchAuth()
@@ -29,7 +30,7 @@ const competitionsNavItem = computed(() => {
 })
 
 const openMatchNavItem = computed(() => {
-  if (!openMatchEnabled.value) return null
+  if (!openMatchAthleteVisible.value) return null
   return {
     to: localePath('/athlete/open-match'),
     label: t('openMatch.nav'),

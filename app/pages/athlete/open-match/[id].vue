@@ -6,7 +6,7 @@ const localePath = useLocalePath()
 const route = useRoute()
 const { formatCurrency, formatFaDigits, formatIsoDate } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { openMatchEnabled } = usePilotFlags()
+const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
 const { fetchErrorMessage } = useFetchError()
 const { startCheckout } = useCheckout()
 
@@ -176,6 +176,12 @@ async function leaveMatch() {
         </p>
         <p v-if="detail.match.paymentMode === 'SPLIT_ONLINE'" class="tabular-nums text-sm">
           {{ t('openMatch.pricePerPlayer') }}: {{ formatCurrency(detail.pricePerPlayer) }}
+        </p>
+        <p
+          v-if="detail.match.paymentMode === 'SPLIT_ONLINE'"
+          class="text-xs text-brand-gray-500"
+        >
+          {{ t('openMatch.splitFillCutoffBadge', { hours: formatFaDigits(String(openMatchFillCutoffHours)) }) }}
         </p>
         <p v-if="detail.viewerSkill.rating != null" class="text-sm text-brand-gray-500">
           {{ t('openMatch.yourLevel') }}:

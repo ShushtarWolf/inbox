@@ -5,10 +5,16 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { formatFaDigits } = useFormatters()
-const { openMatchEnabled } = usePilotFlags()
+const { openMatchEnabled, openMatchFillCutoffHours } = usePilotFlags()
 const { fetchErrorMessage } = useFetchError()
 
-const clubSlug = computed(() => String(route.query.club || 'padel-zone-tehran'))
+const { openMatchClubAllowlist } = usePilotFlags()
+const clubSlug = computed(() => {
+  const fromQuery = route.query.club
+  if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim()
+  if (openMatchClubAllowlist.value[0]) return openMatchClubAllowlist.value[0]!
+  return 'iust-tennis'
+})
 
 const { data: clubData, pending } = useFetch<{
   courts: Array<{
@@ -120,6 +126,13 @@ async function publish() {
           </option>
         </select>
       </label>
+
+      <p
+        v-if="form.paymentMode === 'SPLIT_ONLINE'"
+        class="text-xs leading-relaxed text-brand-gray-500"
+      >
+        {{ t('openMatch.splitFillCutoffHint', { hours: formatFaDigits(String(openMatchFillCutoffHours)) }) }}
+      </p>
 
       <label class="block text-sm">
         {{ t('openMatch.matchType') }}

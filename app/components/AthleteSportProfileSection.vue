@@ -61,6 +61,7 @@ function formatRating(value: number) {
   return formatFaDigits(String(Math.round(value * 100) / 100))
 }
 const { openMatchEnabled } = usePilotFlags()
+const { openMatchAthleteVisible } = useOpenMatchAthleteNav()
 
 const selectedSportId = ref('')
 const chartHover = ref<number | null>(null)
@@ -145,7 +146,7 @@ function openAssessCurrent() {
 </script>
 
 <template>
-  <section v-if="openMatchEnabled" class="mt-4 space-y-3 border border-brand-gray-200 bg-white p-4">
+  <section v-if="openMatchAthleteVisible" class="mt-4 space-y-3 border border-brand-gray-200 bg-white p-4">
     <h2 class="text-start text-base font-bold text-brand-navy">
       {{ t('athleteSportProfile.title') }}
     </h2>

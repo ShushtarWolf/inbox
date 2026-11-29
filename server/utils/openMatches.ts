@@ -5,11 +5,12 @@ import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricin
 import { parseCourtAudience, courtAudienceBlockReason } from '#shared/courtAudience.ts'
 import { parseGender } from '#shared/gender.ts'
 import {
+  assertOpenMatchFillCutoffAllowsCreate,
   assertOpenMatchJoinAllowed,
+  computeOpenMatchFillCutoffAt,
   computeShareForParticipant,
   defaultMaxPlayersForSportSlug,
   isOpenMatchEnabled,
-  openMatchFillCutoffMinutes,
   openMatchJoinIdempotencyKey,
   splitSlotPriceToman,
 } from '#shared/openMatch.ts'
@@ -22,6 +23,11 @@ import { cancelCourtBooking } from './cancellations'
 import { refundPaymentForCancellation } from './refunds'
 import { readUserSkillForSport } from './skillRating'
 import { applyPostMatchSkillUpdates } from './skillRating'
+import {
+  assertOpenMatchClubAllowed,
+  openMatchClubAllowlist,
+  openMatchClubPrismaFilter,
+} from './openMatchClubGate'
 import { prisma } from './prisma'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
@@ -32,12 +38,6 @@ function assertProductEnabled() {
   if (!isOpenMatchEnabled()) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
-}
-
-function computeFillCutoff(slotDate: string, startTime: string): Date {
-  const minutes = openMatchFillCutoffMinutes()
-  const start = new Date(`${slotDate}T${startTime}:00+03:30`)
-  return new Date(start.getTime() - minutes * 60_000)
 }
 
 async function slotTotalForOpenMatch(slot: {
@@ -82,6 +82,7 @@ export async function createOpenMatch(opts: {
 
   const club = slot.court.club
   if (club.status !== 'ACTIVE') throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  assertOpenMatchClubAllowed({ id: club.id, slug: club.slug })
 
   const audience = parseCourtAudience(slot.court.audience)
   const audienceBlock = courtAudienceBlockReason(audience, hostGender)
@@ -115,8 +116,17 @@ export async function createOpenMatch(opts: {
   )
   const minPlayers = Math.max(2, Math.min(opts.minPlayers || 2, maxPlayers))
 
+  const fillBlock = assertOpenMatchFillCutoffAllowsCreate({
+    slotDate: slot.date,
+    startTime: slot.startTime,
+    paymentMode: opts.paymentMode,
+  })
+  if (fillBlock) {
+    throw createError({ statusCode: 409, statusMessage: fillBlock })
+  }
+
   const slotTotalPrice = await slotTotalForOpenMatch(slot)
-  const fillCutoffAt = computeFillCutoff(slot.date, slot.startTime)
+  const fillCutoffAt = computeOpenMatchFillCutoffAt(slot.date, slot.startTime)
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -243,7 +253,12 @@ export async function listOpenMatches(filters: {
   if (filters.sportId) where.sportId = filters.sportId
   if (filters.clubId) where.clubId = filters.clubId
   if (filters.paymentMode) where.paymentMode = filters.paymentMode
-  if (filters.city) where.club = { city: filters.city }
+  const clubAllowlistFilter = openMatchClubPrismaFilter(openMatchClubAllowlist())
+  const clubNested: Prisma.ClubWhereInput = {
+    ...(clubAllowlistFilter ?? {}),
+    ...(filters.city ? { city: filters.city } : {}),
+  }
+  if (Object.keys(clubNested).length > 0) where.club = clubNested
   if (filters.dateFrom || filters.dateTo) {
     where.slot = {
       date: {
@@ -333,6 +348,7 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed({ id: match.club.id, slug: match.club.slug })
 
   const skillRows = await prisma.userSportSkillRating.findMany({
     where: {
@@ -369,12 +385,14 @@ export async function joinOpenMatch(opts: {
   const match = await prisma.openMatch.findUnique({
     where: { id: opts.openMatchId },
     include: {
+      club: { select: { id: true, slug: true } },
       court: true,
       slot: true,
       participants: { where: { status: 'JOINED' } },
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed(match.club)
   if (new Date() > match.fillCutoffAt) {
     throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_CUTOFF_PASSED' })
   }
@@ -476,11 +494,13 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
   const match = await prisma.openMatch.findUnique({
     where: { id: opts.openMatchId },
     include: {
+      club: { select: { id: true, slug: true } },
       participants: true,
       booking: { include: { payment: true } },
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed(match.club)
   if (match.hostUserId === opts.userId) {
     return cancelOpenMatch({ openMatchId: match.id, actorUserId: opts.userId, reason: 'host_left' })
   }
@@ -523,12 +543,14 @@ export async function cancelOpenMatch(opts: {
   const match = await prisma.openMatch.findUnique({
     where: { id: opts.openMatchId },
     include: {
+      club: { select: { id: true, slug: true } },
       participants: { where: { status: 'JOINED' }, include: { payment: true } },
       booking: { include: { payment: true } },
       slot: true,
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed(match.club)
   if (match.status === 'CANCELLED' || match.status === 'EXPIRED') {
     return { already: true as const }
   }
@@ -656,6 +678,7 @@ export async function confirmOpenMatchShareFromPayment(paymentId: string) {
   return { handled: true as const }
 }
 
+/** Auto-cancel SPLIT_ONLINE rows still below minPlayers after fillCutoffAt (default 24h before slot). */
 export async function expireUnfilledOpenMatches(now = new Date()) {
   assertProductEnabled()
   const candidates = await prisma.openMatch.findMany({
@@ -694,9 +717,13 @@ export async function submitOpenMatchResult(opts: {
   assertProductEnabled()
   const match = await prisma.openMatch.findUnique({
     where: { id: opts.openMatchId },
-    include: { participants: { where: { status: 'JOINED' } } },
+    include: {
+      club: { select: { id: true, slug: true } },
+      participants: { where: { status: 'JOINED' } },
+    },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed(match.club)
   if (match.status !== 'CONFIRMED' && match.status !== 'COMPLETED') {
     throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_READY' })
   }
@@ -750,9 +777,13 @@ export async function submitOpenMatchPeerRatings(opts: {
   assertProductEnabled()
   const match = await prisma.openMatch.findUnique({
     where: { id: opts.openMatchId },
-    include: { participants: { where: { status: 'JOINED' } } },
+    include: {
+      club: { select: { id: true, slug: true } },
+      participants: { where: { status: 'JOINED' } },
+    },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertOpenMatchClubAllowed(match.club)
   if (match.status !== 'COMPLETED') {
     throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_COMPLETED' })
   }

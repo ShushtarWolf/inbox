@@ -23,6 +23,7 @@ import {
 } from '../../utils/onlinePaymentHold'
 import { runPaidBookkeepingThenNotify, syncCompetitionEntryOnPayment, syncPaymentToParent } from '../../utils/paymentSync'
 import { receiptSigningSecret } from '../../utils/receipt'
+import { assertOpenMatchClubAllowed } from '../../utils/openMatchClubGate'
 import { enqueueMoneyJobsForPaidPayment } from '../../utils/moneyJobs'
 import { linkPaymentSupersededBy, supersedePayablePaymentForRetry, type SupersedeResult } from '../../utils/paymentSupersede'
 import { releaseSplitWalletDebit } from '../../utils/splitPayWallet'
@@ -145,9 +146,13 @@ export default defineEventHandler(async (event) => {
   } else if (body.openMatchParticipantId) {
     const participant = await prisma.openMatchParticipant.findFirst({
       where: { id: body.openMatchParticipantId, userId: user.id },
-      include: { payment: true, openMatch: true },
+      include: {
+        payment: true,
+        openMatch: { include: { club: { select: { id: true, slug: true } } } },
+      },
     })
     if (!participant) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    assertOpenMatchClubAllowed(participant.openMatch.club)
     if (participant.status !== 'JOINED') {
       throw createError({ statusCode: 409, statusMessage: 'Participant not active' })
     }
