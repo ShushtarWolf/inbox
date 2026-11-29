@@ -33,7 +33,6 @@ const gender = ref<'MALE' | 'FEMALE' | ''>('')
 const clubNameFa = ref('')
 const addressFa = ref('')
 const sport = ref<'padel' | 'tennis' | 'both'>('padel')
-const courtCount = ref<1 | 2 | 3>(1)
 const sessionPrice = ref('')
 const experienceYears = ref<2 | 4 | 6>(4)
 const credentialUrls = ref<string[]>([])
@@ -75,6 +74,8 @@ const pending = ref(false)
 const error = ref('')
 /** Login OTP: phone has no account — show register CTA (IB-43). */
 const loginNeedsRegister = ref(false)
+/** Register OTP: phone already has an account — show login CTA. */
+const registerNeedsLogin = ref(false)
 const debugCode = ref('')
 const maskedPhone = ref('')
 const selectedRole = ref<AuthFlowRole>('ATHLETE')
@@ -110,12 +111,6 @@ const sportOptions = [
   { value: 'tennis' as const, labelKey: 'auth.sportTennis' },
   { value: 'padel' as const, labelKey: 'auth.sportPadel' },
   { value: 'both' as const, labelKey: 'auth.sportBoth' },
-]
-
-const courtCountOptions = [
-  { value: 1 as const, labelKey: 'auth.courtCount1' },
-  { value: 2 as const, labelKey: 'auth.courtCount2' },
-  { value: 3 as const, labelKey: 'auth.courtCount3Plus' },
 ]
 
 const coachExperienceOptions = [
@@ -188,7 +183,6 @@ function resetForm() {
   clubNameFa.value = ''
   addressFa.value = ''
   sport.value = 'padel'
-  courtCount.value = 1
   sessionPrice.value = ''
   experienceYears.value = 4
   credentialUrls.value = []
@@ -203,6 +197,7 @@ function resetForm() {
   selectedRole.value = 'ATHLETE'
   phoneLocked.value = false
   loginNeedsRegister.value = false
+  registerNeedsLogin.value = false
 }
 
 /** Prefill identity from the logged-in session so "نقش جدید" merges onto the same account. */
@@ -274,6 +269,14 @@ function goRegisterFromLogin() {
   selectedRole.value = 'ATHLETE'
   channel.value = 'otp'
   step.value = 'register'
+}
+
+function goLoginFromRegister() {
+  error.value = ''
+  registerNeedsLogin.value = false
+  purpose.value = 'login'
+  channel.value = 'otp'
+  step.value = 'login'
 }
 
 function goRole() {
@@ -461,7 +464,6 @@ async function registerWithPassword() {
           addressFa: addressFa.value.trim() || undefined,
           city: 'تهران',
           sport: sport.value,
-          courtCount: courtCount.value,
           credentialUrls: credentialUrls.value.length ? credentialUrls.value : undefined,
           returnTo: returnPath,
         },
@@ -504,6 +506,7 @@ async function registerWithPassword() {
       || (err as { data?: { statusMessage?: string } })?.data?.statusMessage
       || '')
     if (status === 404 && /coach product/i.test(message)) error.value = t('auth.coachDisabledInPilot')
+    else if (status === 403 && /EXISTING_ACCOUNT_USE_OTP/i.test(message)) error.value = t('auth.existingAccountUseOtpCoach')
     else if (status === 409 && /phone/i.test(message)) error.value = t('auth.phoneTaken')
     else if (status === 409) error.value = t('auth.emailTaken')
     else if (status === 400 && /gender/i.test(message)) error.value = t('auth.genderRequired')
@@ -527,6 +530,7 @@ function phoneValidationError(): string {
 async function requestOtp() {
   error.value = ''
   loginNeedsRegister.value = false
+  registerNeedsLogin.value = false
   if (!phoneLocked.value) {
     const phoneError = phoneValidationError()
     if (phoneError) {
@@ -574,7 +578,6 @@ async function requestOtp() {
         sport: purpose.value === 'register' && (role.value === 'CLUB_ADMIN' || role.value === 'COACH')
           ? sport.value
           : undefined,
-        courtCount: purpose.value === 'register' && role.value === 'CLUB_ADMIN' ? courtCount.value : undefined,
         sessionPrice: purpose.value === 'register' && role.value === 'COACH' ? parsedSessionPrice() : undefined,
         experienceYears: purpose.value === 'register' && role.value === 'COACH' ? experienceYears.value : undefined,
         credentialUrls: purpose.value === 'register'
@@ -610,6 +613,14 @@ async function requestOtp() {
       error.value = t('auth.phoneNotRegisteredLogin')
     }
     else if (status === 404) error.value = t('auth.phoneNotFound')
+    else if (status === 409 && /ALREADY_REGISTERED_USE_LOGIN/i.test(message)) {
+      registerNeedsLogin.value = purpose.value === 'register'
+      error.value = t('auth.alreadyRegisteredUseLogin')
+    }
+    else if (status === 409 && purpose.value === 'register') {
+      registerNeedsLogin.value = true
+      error.value = t('auth.alreadyRegisteredUseLogin')
+    }
     else if (status === 409) error.value = t('auth.phoneTaken')
     else if (status === 400 && /gender/i.test(message)) error.value = t('auth.genderRequired')
     else if (status === 400) error.value = t('auth.invalidPhone')
@@ -1125,6 +1136,14 @@ onMounted(() => {
             </AppFormField>
           </template>
           <p v-if="error" role="alert" aria-live="assertive" class="venus-alert-error text-start">{{ error }}</p>
+          <button
+            v-if="registerNeedsLogin"
+            type="button"
+            class="canva-gate-btn-primary"
+            @click="goLoginFromRegister"
+          >
+            {{ t('auth.goToLoginWithPhone') }}
+          </button>
           <button type="submit" class="canva-gate-btn-primary" :disabled="pending || licenseUploading">
             {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
           </button>

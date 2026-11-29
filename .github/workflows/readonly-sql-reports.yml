@@ -17,6 +17,7 @@ on:
           - ib47-season-residual-shortfall
           - ib13-cancel-refund-classify
           - ib14-orphan-payment-classify
+          - ib67-owner-student-card-sms
 
 concurrency:
   group: readonly-sql-reports
@@ -54,9 +55,10 @@ jobs:
       - name: Install Liara CLI
         run: npm i -g @liara/cli@9
 
-      - name: Resolve production DATABASE_URL (Liara API)
+      - name: Resolve production DATABASE_URL (Liara public network)
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+          REQUIRE_PUBLIC_DATABASE_URL: "1"
         run: |
           set -euo pipefail
           chmod +x scripts/sql/resolve-inbox-db-url.sh
@@ -101,8 +103,9 @@ jobs:
               add_if_on_main ib47-season-residual-shortfall
               add_if_on_main ib13-cancel-refund-classify
               add_if_on_main ib14-orphan-payment-classify
+              add_if_on_main ib67-owner-student-card-sms
               ;;
-            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify)
+            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify|ib67-owner-student-card-sms)
               add_if_on_main "$REPORT"
               ;;
             *)

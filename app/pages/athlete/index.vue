@@ -177,6 +177,7 @@ onMounted(async () => {
       <h2 class="ath-hub-title">{{ t('nav.profile') }}</h2>
       <p class="ath-hub-sub">{{ t('athlete.hubSubtitle') }}</p>
     </header>
+    <AthleteStudentVerificationStatus class="mb-1" />
 
     <AthleteSportProfileSection
       :sports="skillProfile?.sports || []"

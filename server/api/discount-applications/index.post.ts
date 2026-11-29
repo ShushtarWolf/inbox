@@ -5,6 +5,7 @@ import {
   validateStudentVerificationFields,
 } from '#shared/studentVerification.ts'
 import { parseProofUrls } from '../../utils/discountMemberships'
+import { notifyOwnerStudentCardSubmitted } from '../../utils/discountApplicationNotify'
 import { createInAppNotification } from '../../utils/notify'
 import { enforceRateLimit } from '../../utils/rateLimit'
 import { assertNoApprovedStudentNumberConflict } from '../../utils/studentVerificationDuplicate'
@@ -41,7 +42,10 @@ export default defineEventHandler(async (event) => {
       ownershipConfirmed: Boolean(body?.ownershipConfirmed),
     })
     if (!studentVerificationFieldErrorsEmpty(fieldErrors)) {
-      throw createError({ statusCode: 400, statusMessage: 'STUDENT_VERIFICATION_INVALID' })
+      const statusMessage = fieldErrors.ownership
+        ? 'OWNERSHIP_REQUIRED'
+        : 'STUDENT_VERIFICATION_INVALID'
+      throw createError({ statusCode: 400, statusMessage })
     }
     await assertNoApprovedStudentNumberConflict({
       clubId: program.clubId,
@@ -77,6 +81,7 @@ export default defineEventHandler(async (event) => {
   const fullName = isStudent ? normalizeApplicantFullName(body?.fullName || '') : null
   const studentNumber = isStudent ? normalizeStudentNumber(body?.studentNumber || '') : null
   const ownershipConfirmed = isStudent ? Boolean(body?.ownershipConfirmed) : false
+  const ownershipConfirmedAt = ownershipConfirmed ? new Date() : null
 
   const row = existing
     ? await prisma.discountApplication.update({
@@ -87,6 +92,7 @@ export default defineEventHandler(async (event) => {
           fullName,
           studentNumber,
           ownershipConfirmed,
+          ownershipConfirmedAt,
           status: 'PENDING',
           rejectReason: null,
           reviewedAt: null,
@@ -103,6 +109,7 @@ export default defineEventHandler(async (event) => {
           fullName,
           studentNumber,
           ownershipConfirmed,
+          ownershipConfirmedAt,
           status: 'PENDING',
         },
       })
@@ -117,8 +124,22 @@ export default defineEventHandler(async (event) => {
       type: 'DISCOUNT_APPLICATION',
       title: isStudent ? 'درخواست احراز دانشجویی' : 'درخواست تخفیف جدید',
       body: `${detail} برای «${program.titleFa}» مدرک فرستاد.`,
-      metadata: { clubId: program.clubId, applicationId: row.id, programId },
+      metadata: {
+        clubId: program.clubId,
+        applicationId: row.id,
+        programId,
+        href: '/owner/discounts?tab=requests',
+      },
     }).catch(() => null)
+    if (isStudent) {
+      const athleteName = (fullName || user.name || '').trim()
+      await notifyOwnerStudentCardSubmitted({
+        clubId: program.clubId,
+        clubName: program.club.nameFa || '',
+        programTitle: program.titleFa,
+        athleteName,
+      }).catch(() => null)
+    }
   }
 
   return {

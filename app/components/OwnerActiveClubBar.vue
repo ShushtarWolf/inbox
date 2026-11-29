@@ -10,7 +10,6 @@ const {
   clubOptionLabel,
   onSelectChange,
   switching,
-  addClubPath,
 } = useOwnerClubSwitcher()
 
 const clubName = computed(() =>
@@ -44,11 +43,5 @@ const clubName = computed(() =>
       <b v-else class="owner-rclubcard-name">{{ clubName }}</b>
     </div>
     <AppIcon v-if="showSwitcher" name="expand_more" size="sm" class="owner-rclubcard-chevron shrink-0 text-brand-gray-600" aria-hidden="true" />
-    <NuxtLink
-      :to="addClubPath"
-      class="owner-rclubcard-add ms-auto text-[10px] font-bold text-brand-primary no-underline"
-    >
-      {{ t('owner.addClubCtaShort') }}
-    </NuxtLink>
   </div>
 </template>

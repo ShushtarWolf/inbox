@@ -177,6 +177,22 @@ if (!accountDrawer.includes('canva-account-drawer-overlay') || !accountDrawer.in
     errors.push('OwnerAccountDrawer must keep canva-account-drawer-overlay (fixed inset-0)')
   }
 }
+if (!accountDrawer.includes('@pointerdown.stop')) {
+  errors.push('OwnerAccountDrawer panel must @pointerdown.stop so menu presses do not count as backdrop')
+}
+if (/async function handleLogout\(\)[\s\S]*emit\(['"]close['"]\)[\s\S]*await logout/.test(accountDrawer)) {
+  errors.push('OwnerAccountDrawer handleLogout must await logout before emit(close)')
+}
+if (accountDrawer.includes("addEventListener('scroll', onViewportChange, true)")
+  || accountDrawer.includes('addEventListener("scroll", onViewportChange, true)')) {
+  errors.push('OwnerAccountDrawer must not use capture-phase window scroll (repositions panel on in-drawer scroll / iOS taps)')
+}
+if (!accountDrawer.includes('visualViewport') || !accountDrawer.includes('detachViewportListeners')) {
+  errors.push('OwnerAccountDrawer must reposition via visualViewport listeners only while open')
+}
+if (!accountDrawer.includes('data-account-drawer-club')) {
+  errors.push('OwnerAccountDrawer club row must be data-account-drawer-club (settings link or club select)')
+}
 
 const bottomNav = readFileSync('app/components/AppBottomNav.vue', 'utf8')
 if (!bottomNav.includes('scrollLayout') || !bottomNav.includes('touch-pan-x')) {

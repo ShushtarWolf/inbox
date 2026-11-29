@@ -15,6 +15,13 @@ const panelRef = ref<HTMLElement | null>(null)
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
 const panelStyle = ref<Record<string, string>>({})
 const holdsBodyLock = ref(false)
+const loggingOut = ref(false)
+/** Backdrop dismiss only after the opening avatar tap finishes (AppModal pattern). */
+const dismissArmed = ref(false)
+const backdropGestureActive = ref(false)
+let dismissArmTimer: ReturnType<typeof setTimeout> | null = null
+let removeOpenGestureListeners: (() => void) | null = null
+let ignorePointerReleaseUntil = 0
 let restoreFocus: HTMLElement | null = null
 
 const memberships = computed(() => user.value?.memberships || [])
@@ -44,13 +51,104 @@ const links = computed(() => [
   { to: localePath('/owner/support'), label: t('owner.support'), icon: 'headset_mic' },
 ])
 
+const settingsPath = computed(() => localePath('/owner/settings'))
+
 function onNavigate() {
   emit('close')
 }
 
-async function handleLogout() {
+/** Club picker taps must not arm the backdrop dismiss path (iOS Safari). */
+function onClubControlPointerDown() {
+  backdropGestureActive.value = false
+}
+
+function clearDismissArmTimer() {
+  if (dismissArmTimer != null) {
+    clearTimeout(dismissArmTimer)
+    dismissArmTimer = null
+  }
+}
+
+function clearOpenGestureListeners() {
+  removeOpenGestureListeners?.()
+  removeOpenGestureListeners = null
+}
+
+function armDismiss() {
+  if (!props.open) return
+  dismissArmed.value = true
+  backdropGestureActive.value = false
+  clearDismissArmTimer()
+  clearOpenGestureListeners()
+}
+
+function scheduleDismissArm() {
+  clearDismissArmTimer()
+  clearOpenGestureListeners()
+  dismissArmed.value = false
+  backdropGestureActive.value = false
+  ignorePointerReleaseUntil = Date.now() + 50
+
+  let armed = false
+  const tryArm = () => {
+    if (armed || !props.open) return
+    armed = true
+    armDismiss()
+  }
+
+  const onPointerReleased = () => {
+    if (Date.now() < ignorePointerReleaseUntil) return
+    requestAnimationFrame(() => {
+      requestAnimationFrame(tryArm)
+    })
+  }
+
+  window.addEventListener('pointerup', onPointerReleased, true)
+  window.addEventListener('pointercancel', onPointerReleased, true)
+  window.addEventListener('mouseup', onPointerReleased, true)
+  window.addEventListener('touchend', onPointerReleased, true)
+
+  removeOpenGestureListeners = () => {
+    window.removeEventListener('pointerup', onPointerReleased, true)
+    window.removeEventListener('pointercancel', onPointerReleased, true)
+    window.removeEventListener('mouseup', onPointerReleased, true)
+    window.removeEventListener('touchend', onPointerReleased, true)
+  }
+
+  dismissArmTimer = setTimeout(tryArm, 400)
+}
+
+function onBackdropPointerDown(event: PointerEvent) {
+  if (!dismissArmed.value) {
+    backdropGestureActive.value = false
+    return
+  }
+  const panel = panelRef.value
+  if (panel && event.target instanceof Node && panel.contains(event.target)) {
+    backdropGestureActive.value = false
+    return
+  }
+  backdropGestureActive.value = true
+}
+
+function onBackdropClick() {
+  if (loggingOut.value) return
+  if (!dismissArmed.value || !backdropGestureActive.value) {
+    backdropGestureActive.value = false
+    return
+  }
+  backdropGestureActive.value = false
   emit('close')
-  await logout()
+}
+
+async function handleLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await logout()
+  } catch {
+    loggingOut.value = false
+  }
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -127,6 +225,18 @@ function onViewportChange() {
   if (props.open) positionPanel()
 }
 
+function attachViewportListeners() {
+  window.addEventListener('resize', onViewportChange)
+  window.visualViewport?.addEventListener('resize', onViewportChange)
+  window.visualViewport?.addEventListener('scroll', onViewportChange)
+}
+
+function detachViewportListeners() {
+  window.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('scroll', onViewportChange)
+}
+
 function acquireLock() {
   if (holdsBodyLock.value) return
   acquireModalBodyLock()
@@ -153,6 +263,8 @@ watch(() => props.open, async (isOpen) => {
   if (isOpen) {
     acquireLock()
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    scheduleDismissArm()
+    attachViewportListeners()
     await nextTick()
     attachPanelObserver()
     positionPanel()
@@ -165,13 +277,19 @@ watch(() => props.open, async (isOpen) => {
     })
   }
   else {
+    clearDismissArmTimer()
+    clearOpenGestureListeners()
+    detachViewportListeners()
+    dismissArmed.value = false
+    backdropGestureActive.value = false
+    loggingOut.value = false
     resizeObserver?.disconnect()
     resizeObserver = null
     releaseLock()
     restoreFocus?.focus()
     restoreFocus = null
   }
-})
+}, { flush: 'post' })
 
 watch(() => props.anchor, () => {
   if (props.open) positionPanel()
@@ -180,15 +298,14 @@ watch(() => props.anchor, () => {
 onMounted(() => {
   if (!import.meta.client) return
   document.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', onViewportChange)
-  window.addEventListener('scroll', onViewportChange, true)
 })
 
 onUnmounted(() => {
   if (!import.meta.client) return
+  clearDismissArmTimer()
+  clearOpenGestureListeners()
+  detachViewportListeners()
   document.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
   resizeObserver?.disconnect()
   releaseLock()
 })
@@ -206,8 +323,11 @@ onUnmounted(() => {
         class="canva-account-drawer-overlay"
         role="presentation"
         data-account-drawer-overlay
-        @click.self="emit('close')"
+        @pointerdown="onBackdropPointerDown"
+        @click="onBackdropClick"
       >
+        <!-- Dedicated backdrop (decorative). Panel uses separate fixed positioning. -->
+        <div class="pointer-events-none absolute inset-0" aria-hidden="true" />
         <aside
           ref="panelRef"
           class="canva-account-drawer"
@@ -215,6 +335,7 @@ onUnmounted(() => {
           aria-modal="true"
           :aria-label="t('owner.account.title')"
           :style="panelStyle"
+          @pointerdown.stop
           @click.stop
         >
           <div class="canva-account-drawer-head">
@@ -237,20 +358,37 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <label v-if="memberships.length > 1" class="canva-account-drawer-clubs">
+          <label
+            v-if="memberships.length > 1"
+            class="canva-account-drawer-clubs"
+            data-account-drawer-club
+            @pointerdown.stop="onClubControlPointerDown"
+          >
             <span class="text-[11px] font-bold text-brand-gray-500">{{ t('owner.account.myClubs') }}</span>
-            <select v-model="selectedClubId" class="canva-cal-club-select mt-1">
+            <select
+              v-model="selectedClubId"
+              class="canva-cal-club-select mt-1"
+              @pointerdown.stop="onClubControlPointerDown"
+              @mousedown="onClubControlPointerDown"
+              @touchstart.stop="onClubControlPointerDown"
+            >
               <option v-for="item in memberships" :key="item.club.id" :value="item.club.id">
                 {{ localizedField(item.club, 'nameFa', 'nameEn') }}
               </option>
             </select>
           </label>
-          <p v-else class="canva-account-drawer-clubs text-start text-sm font-bold text-brand-navy">
+          <NuxtLink
+            v-else
+            :to="settingsPath"
+            class="canva-account-drawer-clubs canva-account-drawer-club-link block text-start text-sm font-bold text-brand-navy transition hover:bg-brand-primary-soft"
+            data-account-drawer-club
+            @click="onNavigate"
+          >
             {{ t('owner.account.myClubs') }}
             <span class="mt-1 block text-xs font-bold text-brand-gray-500">
               {{ activeMembership?.club ? localizedField(activeMembership.club, 'nameFa', 'nameEn') : '—' }}
             </span>
-          </p>
+          </NuxtLink>
 
           <nav class="canva-account-menu">
             <NuxtLink
@@ -266,7 +404,12 @@ onUnmounted(() => {
               </span>
               <span class="canva-account-menu-label">{{ item.label }}</span>
             </NuxtLink>
-            <button type="button" class="canva-account-menu-item canva-account-menu-logout" @click="handleLogout">
+            <button
+              type="button"
+              class="canva-account-menu-item canva-account-menu-logout"
+              :disabled="loggingOut"
+              @click.stop.prevent="handleLogout"
+            >
               <span class="canva-account-menu-icon">
                 <AppIcon name="logout" size="sm" />
               </span>

@@ -8,7 +8,7 @@ import {
   parseEquipmentSelections,
   syncBookingEquipments,
 } from '../../utils/bookingTotal'
-import { findUserByPhone } from '../../utils/phoneAuth'
+import { ensureAthleteUserForOwnerDesk } from '../../utils/phoneAuth'
 import {
   notifyBookingConfirmed,
   notifyBookingPaid,
@@ -23,6 +23,7 @@ import { rethrowSlotConflict, SlotNotAvailableError } from '../../utils/prismaEr
 import { assignBookingPayPin } from '../../utils/payPin'
 import { payUrlForPin } from '../../utils/receipt'
 import { activeSlotBooking } from '../../utils/reservations'
+import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { clawbackOwnerForPayment, creditOwnerForPaidPayment } from '../../utils/settlement'
 import { resolveDeskCharge } from '#shared/deskCharge.ts'
@@ -73,7 +74,12 @@ export default defineEventHandler(async (event) => {
   }>(event)
   if (!body.slotId) throw createError({ statusCode: 400, statusMessage: 'slotId required' })
   const guestMobile = resolveGuestMobile(body.guestMobile)
-  const linkedUser = await findUserByPhone(guestMobile)
+  const linkedUser = guestMobile
+    ? await ensureAthleteUserForOwnerDesk(guestMobile, {
+        name: body.guestName,
+        nameFamily: body.guestFamily,
+      })
+    : null
   // Registered account name wins over desk typos for the same phone.
   const guest = linkedUser?.name?.trim()
     ? userToGuestNamePair(linkedUser)
@@ -106,6 +112,10 @@ export default defineEventHandler(async (event) => {
       if (!coach) throw createError({ statusCode: 400, statusMessage: 'Invalid coach' })
       resolvedCoachId = coach.id
       coachSessionPrice = coach.sessionPrice || 0
+      // Re-saving a booking that already carries this coach must not conflict with itself.
+      if (existing?.coachId !== coach.id) {
+        await assertCoachTimeAvailable(coach.id, slot.date, slot.startTime)
+      }
     }
   } else if (existing?.coachId) {
     const coach = await prisma.coach.findFirst({

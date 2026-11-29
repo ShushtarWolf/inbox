@@ -89,7 +89,7 @@ async function publish() {
     })
     await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
   } catch (err) {
-    actionError.value = fetchErrorMessage(err)
+    actionError.value = fetchErrorMessage(err, t('common.error'))
   } finally {
     actionPending.value = false
   }

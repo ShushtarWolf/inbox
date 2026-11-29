@@ -86,7 +86,7 @@ async function joinMatch() {
     }
     await refresh()
   } catch (err) {
-    const msg = fetchErrorMessage(err)
+    const msg = fetchErrorMessage(err, t('common.error'))
     if (msg.includes('OPEN_MATCH_LEVEL_MISMATCH') || msg.includes('UNASSESSED')) {
       showAssess.value = true
     }
@@ -130,7 +130,7 @@ async function submitPostMatch() {
     }
     await refresh()
   } catch (err) {
-    actionError.value = fetchErrorMessage(err)
+    actionError.value = fetchErrorMessage(err, t('common.error'))
   } finally {
     postMatchPending.value = false
   }
@@ -143,7 +143,7 @@ async function leaveMatch() {
     await $fetch(`/api/open-matches/${id.value}/leave`, { method: 'POST' })
     await refresh()
   } catch (err) {
-    actionError.value = fetchErrorMessage(err)
+    actionError.value = fetchErrorMessage(err, t('common.error'))
   } finally {
     actionPending.value = false
   }
@@ -163,10 +163,10 @@ async function leaveMatch() {
     <template v-else-if="detail">
       <section class="border border-brand-gray-200 bg-white p-4 space-y-2">
         <h1 class="text-lg font-bold text-brand-navy">
-          {{ localizedField(detail.match.club, 'name') }}
+          {{ localizedField(detail.match.club, 'nameFa', 'nameEn') }}
         </h1>
         <p class="text-sm text-brand-gray-500">
-          {{ localizedField(detail.match.sport, 'name') }}
+          {{ localizedField(detail.match.sport, 'nameFa', 'nameEn') }}
           ·
           <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(detail.match.slot.date) }}</bdi>
           <bdi dir="ltr" class="tabular-nums">{{ detail.match.slot.startTime }}</bdi>
@@ -281,7 +281,7 @@ async function leaveMatch() {
     </template>
 
     <p v-else-if="error" class="text-sm text-brand-primary">
-      {{ fetchErrorMessage(error) }}
+      {{ fetchErrorMessage(error, t('common.error')) }}
     </p>
     <p v-else-if="pending" class="text-sm text-brand-gray-500">
       …

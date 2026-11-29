@@ -13,7 +13,7 @@ import {
   clampBookingHorizonDays,
 } from '#shared/bookingHorizon.ts'
 import { COURT_FACILITY_OPTIONS, DEFAULT_SESSION_DURATIONS, parseFacilitiesJson, parseSessionDurationsJson } from '#shared/courtFacilities.ts'
-import { courtAudienceShowsTag, parseCourtAudience } from '#shared/courtAudience.ts'
+import { courtAudienceDisplayKey, parseCourtAudience } from '#shared/courtAudience.ts'
 import { summarizeCourtPricing, type CourtPricingSummary } from '#shared/courtPricing.ts'
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
 
@@ -104,6 +104,7 @@ const { data: courtsData, pending: courtsPending, refresh: refreshCourts } = awa
 useOwnerClubRefresh(() => { refresh(); refreshCourts() })
 
 const isOwner = computed(() => data.value?.membership?.role === 'OWNER')
+const addClubOpen = ref(false)
 const { data: staffData, refresh: refreshStaff } = await useAuthedFetch<OwnerStaffResponse>('/api/owner/staff', {
   immediate: false,
   watch: false,
@@ -573,8 +574,7 @@ function courtHoursLabel(court: Pick<OwnerCourtListItem, 'openHour' | 'closeHour
 
 function courtAudienceLabel(court: Pick<OwnerCourtListItem, 'audience'>) {
   const audience = parseCourtAudience(court.audience) || 'MIXED'
-  if (!courtAudienceShowsTag(audience)) return ''
-  return t(`owner.settingsPage.audience.${audience}`)
+  return t(`owner.settingsPage.audience.${courtAudienceDisplayKey(audience)}`)
 }
 
 const editingCourt = computed(() => {
@@ -603,7 +603,6 @@ const courtFormTitle = computed(() => {
   return t('owner.settingsPage.courtDetailsTitle')
 })
 
-const hourOptions = computed(() => Array.from({ length: 25 }, (_, i) => i))
 </script>
 
 <template>
@@ -624,14 +623,15 @@ const hourOptions = computed(() => Array.from({ length: 25 }, (_, i) => i))
     <h1 class="text-start text-2xl font-bold text-brand-navy max-[430px]:mt-1">{{ t('owner.settings') }}</h1>
     <!-- SoT owner-settings: no subtitle under h1 -->
     <OwnerActiveClubBar class="mb-2" />
-    <NuxtLink
+    <button
       v-if="isOwner"
-      :to="localePath('/register/owner')"
-      class="canva-owner-secondary-cta mb-3 flex items-center justify-center gap-2"
+      type="button"
+      class="canva-owner-secondary-cta mb-3 flex w-full items-center justify-center gap-2"
+      @click="addClubOpen = true"
     >
       <span aria-hidden="true">+</span>
       {{ t('owner.settingsPage.addClub') }}
-    </NuxtLink>
+    </button>
 
     <div class="mb-4 min-h-[2.75rem]">
       <RoleDashboardSwitcher current="CLUB_ADMIN" />
@@ -785,7 +785,7 @@ const hourOptions = computed(() => Array.from({ length: 25 }, (_, i) => i))
                   <span
                     v-if="courtAudienceLabel(court)"
                     class="canva-court-audience-tag ms-2"
-                    :class="`canva-court-audience-${parseCourtAudience(court.audience) || 'MIXED'}`"
+                    :class="`canva-court-audience-${courtAudienceDisplayKey(parseCourtAudience(court.audience) || 'MIXED')}`"
                   >{{ courtAudienceLabel(court) }}</span>
                 </p>
                 <p class="text-xs text-brand-gray-600">
@@ -817,25 +817,7 @@ const hourOptions = computed(() => Array.from({ length: 25 }, (_, i) => i))
 
         <!-- ساعات + لغو -->
         <div class="canva-panel space-y-3">
-          <h2 class="font-bold text-brand-navy">{{ t('owner.settingsPage.clubHours') }}</h2>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="block text-sm">
-              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.openHour') }}</span>
-              <select v-model.number="form.openHour" class="neo-select">
-                <option v-for="h in hourOptions.filter((x) => x < 24)" :key="`o-${h}`" :value="h">
-                  {{ String(h).padStart(2, '0') }}:00
-                </option>
-              </select>
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.closeHour') }}</span>
-              <select v-model.number="form.closeHour" class="neo-select">
-                <option v-for="h in hourOptions.filter((x) => x > 0)" :key="`c-${h}`" :value="h">
-                  {{ String(h).padStart(2, '0') }}:00
-                </option>
-              </select>
-            </label>
-          </div>
+          <OwnerClubHoursFields v-model:open-hour="form.openHour" v-model:close-hour="form.closeHour" :show-heading="false" />
 
           <div>
             <h3 class="text-sm font-bold text-brand-navy">{{ t('owner.settingsPage.cancelReschedulePolicy') }}</h3>
@@ -1084,6 +1066,19 @@ const hourOptions = computed(() => Array.from({ length: 25 }, (_, i) => i))
         </div>
       </form>
     </AppAsyncState>
+
+    <AppModal
+      :open="addClubOpen"
+      :title="t('owner.addClub.title')"
+      sheet
+      patterned
+      max-width-class="canva-phone-shell max-w-sm"
+      @close="addClubOpen = false"
+    >
+      <div class="canva-auth-body px-5 pb-6 pt-2">
+        <OwnerAddClubForm @cancel="addClubOpen = false" @success="addClubOpen = false" />
+      </div>
+    </AppModal>
 
     <AppModal
       :open="showCourtForm"

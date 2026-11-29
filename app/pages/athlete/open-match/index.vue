@@ -195,7 +195,7 @@ onMounted(async () => {
       </div>
 
       <p v-if="error" class="text-sm text-brand-primary">
-        {{ fetchErrorMessage(error) }}
+        {{ fetchErrorMessage(error, t('common.error')) }}
       </p>
 
       <CanvaEmptyState
