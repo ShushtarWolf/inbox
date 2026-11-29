@@ -217,10 +217,10 @@ onMounted(async () => {
           <div class="flex items-start justify-between gap-3">
             <div>
               <h2 class="font-semibold text-brand-navy">
-                {{ localizedField(row.club, 'name') }}
+                {{ localizedField(row.club, 'nameFa', 'nameEn') }}
               </h2>
               <span class="inline-block bg-brand-gold-soft px-2 py-0.5 text-xs text-brand-navy">
-                {{ localizedField(row.sport, 'name') }}
+                {{ localizedField(row.sport, 'nameFa', 'nameEn') }}
               </span>
               <p class="text-sm text-brand-gray-500">
                 <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(row.slot.date) }}</bdi>
