@@ -13,6 +13,7 @@ const { displayName, avatarUrl, initials, firstName, user, logout } = useAuth()
 const { formatCurrency, formatNumber, formatPhone } = useFormatters()
 const { smsLive } = useSmsCapability()
 const { pilotNoCoach, competitionsEnabled } = usePilotFlags()
+const { openMatchAthleteVisible, openMatchGateEnabled } = useOpenMatchAthleteNav()
 
 const { data: myCompetitions } = useAuthedFetch<Array<{ status: string }>>('/api/athlete/competitions', {
   immediate: competitionsEnabled.value,
@@ -82,10 +83,69 @@ const spendUnit = computed(() => {
   return t('athlete.statSpend')
 })
 
-/** Rating aggregate API does not exist yet — show em dash, never invent a score. */
-const ratingDisplay = computed(() => '—')
+const { data: skillProfile, pending: skillProfilePending, refresh: refreshSkillProfile } = useAuthedFetch<{
+  sports: Array<{ sportId: string, rating: number, assessmentStatus: string }>
+  recentMatches: unknown[]
+  hasAssessedSport: boolean
+}>('/api/athlete/skill-profile', { immediate: false, lazy: true })
+
+const { data: sportCatalog, execute: loadSportCatalog } = useFetch<Array<{ id: string, slug: string, nameFa: string }>>(
+  '/api/sports',
+  { lazy: true, immediate: false },
+)
+
+watch(openMatchGateEnabled, (on) => {
+  if (on) {
+    refreshSkillProfile()
+    loadSportCatalog()
+  }
+}, { immediate: true })
+
+const showAssess = ref(false)
+const showSportPick = ref(false)
+const assessSport = ref<{ id: string, slug: string, nameFa: string } | null>(null)
+
+function openAssessFromProfile(sport: { id: string, slug: string, nameFa: string } | null) {
+  if (sport) {
+    assessSport.value = sport
+    showAssess.value = true
+    return
+  }
+  const catalog = sportCatalog.value || []
+  if (catalog.length <= 1) {
+    assessSport.value = catalog[0] || null
+    showAssess.value = Boolean(assessSport.value)
+    return
+  }
+  showSportPick.value = true
+}
+
+function pickAssessSport(sport: { id: string, slug: string, nameFa: string }) {
+  assessSport.value = sport
+  showSportPick.value = false
+  showAssess.value = true
+}
+
+async function onAssessDone() {
+  showAssess.value = false
+  await refreshSkillProfile()
+}
+
+const ratingDisplay = computed(() => {
+  const assessed = skillProfile.value?.sports?.find((s) => s.assessmentStatus === 'ASSESSED')
+  if (!assessed) return '—'
+  return formatNumber(Math.round(assessed.rating * 100) / 100)
+})
 
 const menu = computed(() => [
+  ...(openMatchAthleteVisible.value
+    ? [{
+        to: localePath('/athlete/open-match'),
+        label: t('openMatch.nav'),
+        icon: 'groups',
+        danger: false,
+      }]
+    : []),
   ...(competitionsEnabled.value
     ? [{
         to: localePath('/athlete/competitions'),
@@ -107,16 +167,31 @@ const menu = computed(() => [
 async function handleLogout() {
   await logout()
 }
+
+const { flushPendingGuestAssessment } = usePendingGuestAssessment()
+
+onMounted(async () => {
+  const saved = await flushPendingGuestAssessment()
+  if (saved) await refreshSkillProfile()
+})
 </script>
 
 <template>
   <div class="venus-page-stack">
+    <GuestSkillAssessmentNotice class="mb-3" />
     <div class="canva-athlete-hub ath-hub-sot">
     <header class="ath-hub-head hidden md:block">
       <h2 class="ath-hub-title">{{ t('nav.profile') }}</h2>
       <p class="ath-hub-sub">{{ t('athlete.hubSubtitle') }}</p>
     </header>
     <AthleteStudentVerificationStatus class="mb-1" />
+
+    <AthleteSportProfileSection
+      :sports="skillProfile?.sports || []"
+      :recent-matches="skillProfile?.recentMatches || []"
+      :pending="skillProfilePending"
+      @assess="openAssessFromProfile"
+    />
 
     <section class="canva-dash-hero">
       <div class="flex items-center gap-4">
@@ -187,6 +262,34 @@ async function handleLogout() {
       <RoleDashboardSwitcher current="ATHLETE" />
     </div>
     </div>
+
+    <AppModal
+      :open="showSportPick"
+      :title="t('skillAssess.pickSport')"
+      @close="showSportPick = false"
+    >
+      <ul class="space-y-2">
+        <li v-for="sport in sportCatalog || []" :key="sport.id">
+          <button
+            type="button"
+            class="w-full border border-brand-gray-200 px-3 py-2 text-start text-sm font-bold text-brand-navy hover:border-brand-primary"
+            @click="pickAssessSport(sport)"
+          >
+            {{ sport.nameFa }}
+          </button>
+        </li>
+      </ul>
+    </AppModal>
+
+    <SkillAssessmentWizard
+      v-if="assessSport"
+      :open="showAssess"
+      :sport-id="assessSport.id"
+      :sport-slug="assessSport.slug"
+      :sport-name-fa="assessSport.nameFa"
+      @close="showAssess = false"
+      @done="onAssessDone"
+    />
 
     <p class="sr-only">{{ formatCurrency(spendTotal) }}</p>
   </div>

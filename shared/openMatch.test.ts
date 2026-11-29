@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import {
+  assertOpenMatchFillCutoffAllowsCreate,
+  assertOpenMatchJoinAllowed,
+  computeOpenMatchFillCutoffAt,
+  DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  defaultMaxPlayersForSportSlug,
+  isClubOnOpenMatchAllowlist,
+  isOpenMatchClubAllowlistActive,
+  MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  openMatchFillCutoffMinutes,
+  parseOpenMatchClubAllowlist,
+  splitSlotPriceToman,
+  viewerLevelCompatibleWithOpenMatch,
+} from './openMatch.ts'
+
+describe('openMatch', () => {
+  it('splits toman deterministically with exact total', () => {
+    expect(splitSlotPriceToman(1_000_001, 3)).toEqual([333_334, 333_334, 333_333])
+    expect(splitSlotPriceToman(600_000, 4)).toEqual([150_000, 150_000, 150_000, 150_000])
+    const parts = splitSlotPriceToman(500_000, 3)
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(500_000)
+  })
+
+  it('uses sport defaults for max players', () => {
+    expect(defaultMaxPlayersForSportSlug('padel')).toBe(4)
+    expect(defaultMaxPlayersForSportSlug('squash')).toBe(2)
+    expect(defaultMaxPlayersForSportSlug('unknown')).toBe(4)
+  })
+
+  it('blocks join when full or level mismatch', () => {
+    expect(assertOpenMatchJoinAllowed({
+      userGender: 'MALE',
+      courtAudience: 'MIXED',
+      userSkillRating: 2,
+      minLevel: 3,
+      maxLevel: 5,
+      activeJoinedCount: 1,
+      maxPlayers: 4,
+      status: 'OPEN',
+    })).toBe('OPEN_MATCH_LEVEL_MISMATCH')
+
+    expect(assertOpenMatchJoinAllowed({
+      userGender: 'MALE',
+      courtAudience: 'MIXED',
+      userSkillRating: 4,
+      minLevel: 3,
+      maxLevel: 5,
+      activeJoinedCount: 4,
+      maxPlayers: 4,
+      status: 'OPEN',
+    })).toBe('OPEN_MATCH_FULL')
+  })
+
+  it('parses club allowlist and gates by slug or id', () => {
+    expect(parseOpenMatchClubAllowlist({})).toEqual([])
+    expect(parseOpenMatchClubAllowlist({ OPEN_MATCH_CLUB_ALLOWLIST: ' iust-tennis , club-2 ' }))
+      .toEqual(['iust-tennis', 'club-2'])
+    expect(isOpenMatchClubAllowlistActive([])).toBe(false)
+    expect(isOpenMatchClubAllowlistActive(['a'])).toBe(true)
+    const club = { id: 'cm123', slug: 'iust-tennis' }
+    expect(isClubOnOpenMatchAllowlist(club, [])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['other'])).toBe(false)
+    expect(isClubOnOpenMatchAllowlist(club, ['iust-tennis'])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['IUST-TENNIS'])).toBe(true)
+    expect(isClubOnOpenMatchAllowlist(club, ['cm123'])).toBe(true)
+  })
+
+  it('defaults fill cutoff to 24h with env floor', () => {
+    expect(openMatchFillCutoffMinutes({})).toBe(DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES)
+    expect(openMatchFillCutoffMinutes({ OPEN_MATCH_FILL_CUTOFF_MINUTES: '90' })).toBe(90)
+    expect(openMatchFillCutoffMinutes({ OPEN_MATCH_FILL_CUTOFF_MINUTES: '15' })).toBe(
+      DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+    )
+    expect(MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES).toBe(60)
+  })
+
+  it('computes fill cutoff 24h before slot start (Tehran)', () => {
+    const at = computeOpenMatchFillCutoffAt('2026-12-01', '18:00')
+    const start = new Date('2026-12-01T18:00:00+03:30')
+    expect(at.getTime()).toBe(start.getTime() - DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES * 60_000)
+  })
+
+  it('blocks split create when slot is inside fill window', () => {
+    const slotDate = '2026-12-10'
+    const startTime = '18:00'
+    const start = new Date(`${slotDate}T${startTime}:00+03:30`)
+    const tooLate = new Date(start.getTime() - 12 * 60 * 60_000)
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'SPLIT_ONLINE',
+      now: tooLate,
+    })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT')
+
+    const ok = new Date(start.getTime() - 48 * 60 * 60_000)
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'SPLIT_ONLINE',
+      now: ok,
+    })).toBeNull()
+    expect(assertOpenMatchFillCutoffAllowsCreate({
+      slotDate,
+      startTime,
+      paymentMode: 'HOST_PAYS',
+      now: tooLate,
+    })).toBeNull()
+  })
+
+  it('filters list compatibility for viewer level', () => {
+    expect(viewerLevelCompatibleWithOpenMatch(3.5, 3, 4)).toBe(true)
+    expect(viewerLevelCompatibleWithOpenMatch(5, 3, 4)).toBe(false)
+    expect(viewerLevelCompatibleWithOpenMatch(null, 3, 4)).toBe(true)
+  })
+})

@@ -1,4 +1,8 @@
 import { normalizeCompetitionsPilotClubSlug } from '#shared/competition.ts'
+import {
+  openMatchFillCutoffMinutes,
+  parseOpenMatchClubAllowlist,
+} from '#shared/openMatch.ts'
 import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from '#shared/pilotClub.ts'
 
 /**
@@ -27,6 +31,29 @@ export default defineNitroPlugin(() => {
     } catch {
       // Frozen runtimeConfig — set NUXT_PUBLIC_PILOT_NO_COACH instead.
     }
+  }
+
+  if (process.env.NUXT_PUBLIC_OPEN_MATCH_ENABLED === 'true' || process.env.OPEN_MATCH_ENABLED === 'true') {
+    try {
+      publicConfig.openMatchEnabled = true
+    } catch {
+      // Frozen runtimeConfig — set NUXT_PUBLIC_OPEN_MATCH_ENABLED instead.
+    }
+  }
+
+  const openMatchAllowlist = parseOpenMatchClubAllowlist(process.env)
+  if (openMatchAllowlist.length > 0) {
+    try {
+      publicConfig.openMatchClubAllowlist = openMatchAllowlist
+    } catch {
+      // Frozen runtimeConfig — set NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST instead.
+    }
+  }
+
+  try {
+    publicConfig.openMatchFillCutoffMinutes = openMatchFillCutoffMinutes(process.env)
+  } catch {
+    // Frozen runtimeConfig — set NUXT_PUBLIC_OPEN_MATCH_FILL_CUTOFF_MINUTES instead.
   }
 
   if (process.env.NUXT_PUBLIC_COMPETITIONS_ENABLED === 'true' || process.env.COMPETITIONS_ENABLED === 'true') {

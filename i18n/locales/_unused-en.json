@@ -1663,6 +1663,18 @@
       "estimatedTotal": "Estimated total"
     }
   },
+  "openMatch": {
+    "splitFillCutoffHint": "Split-online open matches must be created at least {hours} hours before the session starts. If not full by then, the match is cancelled automatically.",
+    "splitFillCutoffBadge": "Must fill by {hours} hours before start",
+    "errors": {
+      "slotTooCloseForSplit": "Split-online open matches need at least 24 hours before the session (default fill cutoff). Choose a later slot or use host-pays.",
+      "cutoffPassed": "The join window for this open match has ended.",
+      "levelMismatch": "Your skill level does not match this open match.",
+      "full": "This open match is full.",
+      "alreadyExists": "An open match already exists for this slot.",
+      "notJoinable": "This open match is not joinable."
+    }
+  },
   "pwa": {
     "installTitle": "Install inbox",
     "installBody": "Add inbox to your home screen for a faster app-like booking experience.",

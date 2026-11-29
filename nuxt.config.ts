@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { normalizeCompetitionsPilotClubSlug } from './shared/competition'
+import { openMatchFillCutoffMinutes, parseOpenMatchClubAllowlist } from './shared/openMatch'
 import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
@@ -253,6 +254,11 @@ export default defineNuxtConfig({
       athleteSeasonEnabled:
         process.env.NUXT_PUBLIC_ATHLETE_SEASON_ENABLED === 'true'
         || process.env.ATHLETE_SEASON_ENABLED === 'true',
+      openMatchEnabled:
+        process.env.NUXT_PUBLIC_OPEN_MATCH_ENABLED === 'true'
+        || process.env.OPEN_MATCH_ENABLED === 'true',
+      openMatchFillCutoffMinutes: openMatchFillCutoffMinutes(process.env),
+      openMatchClubAllowlist: parseOpenMatchClubAllowlist(process.env),
       // Prefer PAYMENTS_MODE on Liara; NUXT_PUBLIC_PAYMENTS_MODE also works (runtime sync).
       paymentsMode:
         process.env.NUXT_PUBLIC_PAYMENTS_MODE
