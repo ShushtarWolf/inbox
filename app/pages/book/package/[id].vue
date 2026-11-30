@@ -32,7 +32,7 @@ const { data: pkg, pending, error, refresh } = await useAsyncData(
   { watch: [id, packagesEnabled] },
 )
 
-const booking = ref<{ id: string; paymentStatus: string } | null>(null)
+const booking = ref<{ id: string; paymentStatus: string; receiptToken: string } | null>(null)
 const trackingCode = computed(() => booking.value ? bookingTrackingCode(booking.value.id) : '')
 const actionError = ref('')
 const busy = ref(false)
@@ -67,7 +67,11 @@ async function pay(useWallet = false) {
   busy.value = true
   actionError.value = ''
   try {
-    await startCheckout({ packageBookingId: booking.value.id, useWallet })
+    const checkout = await startCheckout({ packageBookingId: booking.value.id, useWallet })
+    if (checkout.intent.status === 'PAID' && booking.value.receiptToken) {
+      await navigateTo(`/r/${encodeURIComponent(booking.value.receiptToken)}?payment=success`)
+      return
+    }
     await refresh()
   }
   catch (err: unknown) {

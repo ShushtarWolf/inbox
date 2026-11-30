@@ -27,6 +27,7 @@ const date = ref(typeof route.query.date === 'string' ? route.query.date : today
 const startTime = ref(typeof route.query.time === 'string' ? route.query.time : '')
 const done = ref(false)
 const bookedSessionId = ref('')
+const bookedReceiptToken = ref('')
 const bookedTrackingCode = computed(() => bookedSessionId.value ? bookingTrackingCode(bookedSessionId.value) : '')
 const paying = ref(false)
 const joiningWaitlist = ref(false)
@@ -156,11 +157,12 @@ async function confirm() {
     return
   }
   try {
-    const session = await $fetch<{ id: string }>('/api/bookings/coach', {
+    const session = await $fetch<{ id: string; receiptToken: string }>('/api/bookings/coach', {
       method: 'POST',
       body: { coachId: id, date: date.value, startTime: startTime.value },
     })
     bookedSessionId.value = session.id
+    bookedReceiptToken.value = session.receiptToken
     bookedPrice.value = availability.value?.sessionPrice || coach.value?.sessionPrice || null
     done.value = true
     feedbackTone.value = 'success'
@@ -186,6 +188,9 @@ async function pay(withWallet = false) {
       feedbackTone.value = 'success'
       feedback.value = useWallet ? t('booking.walletPaidSuccess') : t('booking.paymentSuccess')
       await refreshWallet()
+      if (bookedReceiptToken.value) {
+        await navigateTo(`/r/${encodeURIComponent(bookedReceiptToken.value)}?payment=success`)
+      }
     }
   } catch (error: unknown) {
     feedbackTone.value = 'error'

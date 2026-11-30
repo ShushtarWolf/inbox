@@ -1,4 +1,5 @@
 import { initialPlatformPaymentFields } from '#shared/bookingPayment.ts'
+import { signReceiptToken } from '#shared/receiptToken.ts'
 import {
   clubNotifyLocation,
   clubNotifyName,
@@ -11,6 +12,7 @@ import { requireOnlinePaymentsForAthlete } from '../../utils/requireOnlinePaymen
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { addOneHour, canManageReservation, assertSlotBookable } from '../../utils/reservations'
 import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
+import { receiptSigningSecret } from '../../utils/receipt'
 
 export default defineEventHandler(async (event) => {
   assertCoachProductEnabled(event)
@@ -103,5 +105,8 @@ export default defineEventHandler(async (event) => {
   })
   // Owner SMS waits for PAID (notifyOwnerBookingPaid in paymentSync).
 
-  return session
+  return {
+    ...session,
+    receiptToken: signReceiptToken(`coachSession:${session.id}`, receiptSigningSecret()),
+  }
 })
