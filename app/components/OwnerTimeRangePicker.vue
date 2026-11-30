@@ -6,6 +6,7 @@ const endTime = defineModel<string>('endTime', { required: true })
 
 const props = withDefaults(defineProps<{
   options?: string[]
+  endOptions?: string[]
 }>(), {
   options: () => ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00'],
 })
@@ -13,9 +14,11 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 const { formatTimeLabel } = useFormatters()
 
+const availableEndTimes = computed(() => props.endOptions || [...new Set([...props.options, '23:00'])])
+
 const endOptions = computed(() => {
   const startH = hourFromTime(startTime.value)
-  return props.options.filter((time) => hourFromTime(time) > startH)
+  return availableEndTimes.value.filter((time) => hourFromTime(time) > startH)
 })
 
 function selectStart(time: string) {
