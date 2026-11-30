@@ -20,7 +20,7 @@ const startOptions = computed(() =>
 
 const availableEndTimes = computed(() => props.endOptions || [...new Set([...props.options, '23:00'])])
 
-const endOptions = computed(() => {
+const filteredEndOptions = computed(() => {
   const startMin = timeToMinutes(startTime.value)
   return availableEndTimes.value.filter((time) => timeToMinutes(time) > startMin)
 })
@@ -29,7 +29,7 @@ function onStartChange(event: Event) {
   const start = (event.target as HTMLSelectElement).value
   startTime.value = start
   if (!isEndAfterStart(start, endTime.value)) {
-    endTime.value = endOptions.value[0] || start
+    endTime.value = filteredEndOptions.value[0] || start
   }
 }
 
@@ -57,7 +57,7 @@ function onEndChange(event: Event) {
         dir="ltr"
         @change="onEndChange"
       >
-        <option v-for="time in endOptions" :key="`end-${time}`" :value="time">{{ formatTimeLabel(time) }}</option>
+        <option v-for="time in filteredEndOptions" :key="`end-${time}`" :value="time">{{ formatTimeLabel(time) }}</option>
       </select>
     </AppFormField>
   </div>

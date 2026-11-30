@@ -16,7 +16,7 @@ const { formatTimeLabel } = useFormatters()
 
 const availableEndTimes = computed(() => props.endOptions || [...new Set([...props.options, '23:00'])])
 
-const endOptions = computed(() => {
+const filteredEndOptions = computed(() => {
   const startH = hourFromTime(startTime.value)
   return availableEndTimes.value.filter((time) => hourFromTime(time) > startH)
 })
@@ -24,7 +24,7 @@ const endOptions = computed(() => {
 function selectStart(time: string) {
   startTime.value = time
   if (hourFromTime(endTime.value) <= hourFromTime(time)) {
-    endTime.value = endOptions.value[0] || time
+    endTime.value = filteredEndOptions.value[0] || time
   }
 }
 
@@ -59,7 +59,7 @@ function selectEnd(time: string) {
         {{ t('owner.seasonPage.endTime') }}
       </h3>
       <ul class="max-h-[min(200px,28dvh)] space-y-1 overflow-y-auto overscroll-contain">
-        <li v-for="time in endOptions" :key="`end-${time}`">
+        <li v-for="time in filteredEndOptions" :key="`end-${time}`">
           <button
             type="button"
             class="block w-full rounded-venus px-3 py-2 text-start text-sm font-semibold transition"
