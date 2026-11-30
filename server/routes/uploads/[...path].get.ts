@@ -1,5 +1,6 @@
 import { createReadStream, existsSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
+import type { Readable } from 'node:stream'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { createS3ClientForReads, localUploadsRoot } from '../../utils/storage'
 
@@ -59,10 +60,15 @@ export default defineEventHandler(async (event) => {
       const out = await s3.client.send(new GetObjectCommand({ Bucket: s3.bucket, Key: raw }))
       const type = contentTypeFor(raw) || out.ContentType || 'application/octet-stream'
       setHeader(event, 'Content-Type', type)
-      setHeader(event, 'Cache-Control', 'public, max-age=31536000, immutable')
+      setHeader(event, 'Cache-Control', 'public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400, immutable')
       if (out.Body) {
-        const bytes = Buffer.from(await out.Body.transformToByteArray())
-        return bytes
+        if (out.ContentLength !== undefined) {
+          setHeader(event, 'Content-Length', out.ContentLength)
+        }
+        // Avoid buffering the full object before sending anything. This is especially
+        // important for uploads served from S3 after an app restart, when no local
+        // copy exists and clients otherwise wait for the entire object-store read.
+        return sendStream(event, out.Body as Readable)
       }
     } catch {
       // fall through to 404
