@@ -809,10 +809,17 @@ async function onSlotConflict() {
 }
 
 const mapEmbedSrc = computed(() => {
-  const coords = club.value?.coordinates
-  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return ''
-  const pad = 0.012
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - pad}%2C${coords.lat - pad}%2C${coords.lng + pad}%2C${coords.lat + pad}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
+  const currentClub = club.value
+  if (!currentClub) return ''
+  const coords = currentClub.coordinates
+  if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+    const pad = 0.012
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - pad}%2C${coords.lat - pad}%2C${coords.lng + pad}%2C${coords.lat + pad}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
+  }
+  const address = localizedField(currentClub, 'addressFa', 'addressEn')
+  const query = [address, currentClub.district, currentClub.city].filter(Boolean).join('، ')
+  if (!query) return ''
+  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed`
 })
 
 const osmLink = computed(() => {

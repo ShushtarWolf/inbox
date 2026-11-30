@@ -2408,7 +2408,7 @@
     @apply w-[46%] shrink-0;
   }
   .canva-club-more-map-frame {
-    @apply w-full border-0;
+    @apply pointer-events-none w-full border-0;
     height: clamp(9rem, 24vw, 16rem);
     border-radius: var(--sz-canva-radius);
   }
