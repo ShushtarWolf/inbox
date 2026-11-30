@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
       avatarUrl: true,
       coachProfile: { select: { photo: true, approvalStatus: true } },
       memberships: {
-        where: { active: true },
+        where: { active: true, club: { isUnlisted: false } },
         select: {
           role: true,
           isPrimary: true,
