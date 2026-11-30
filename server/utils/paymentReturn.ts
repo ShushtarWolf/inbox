@@ -4,6 +4,8 @@ type PaymentReturn = {
   purpose?: string | null
   metadataJson?: string | null
   bookingId?: string | null
+  coachSessionId?: string | null
+  packageBookingId?: string | null
 }
 
 export function paymentReturnPath(
@@ -16,6 +18,12 @@ export function paymentReturnPath(
   }
   if (payment?.purpose === 'competition') {
     return `/athlete/competitions?payment=${outcome}`
+  }
+  if (payment?.coachSessionId) {
+    return `/athlete/bookings?payment=${outcome}&coachSession=${encodeURIComponent(payment.coachSessionId)}`
+  }
+  if (payment?.packageBookingId) {
+    return `/athlete/bookings?payment=${outcome}&packageBooking=${encodeURIComponent(payment.packageBookingId)}`
   }
   const signingSecret = typeof secret === 'function' ? secret() : secret
 

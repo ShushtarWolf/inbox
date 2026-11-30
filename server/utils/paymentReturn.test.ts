@@ -31,6 +31,13 @@ describe('paymentReturnPath', () => {
       .toBe('/athlete/competitions?payment=error')
   })
 
+  it('returns coach and package payments to the matching booking-history item', () => {
+    expect(paymentReturnPath({ coachSessionId: 'coach-session-1' }, 'success', secret))
+      .toBe('/athlete/bookings?payment=success&coachSession=coach-session-1')
+    expect(paymentReturnPath({ packageBookingId: 'package-booking-1' }, 'success', secret))
+      .toBe('/athlete/bookings?payment=success&packageBooking=package-booking-1')
+  })
+
   it('does not request the receipt secret for top-up or competition returns', () => {
     const secretUnavailable = () => { throw new Error('receipt secret should not be read') }
     expect(paymentReturnPath({ purpose: 'topup' }, 'success', secretUnavailable))

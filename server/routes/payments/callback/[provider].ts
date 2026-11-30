@@ -43,6 +43,8 @@ export default defineEventHandler(async (event) => {
     select: {
       id: true,
       bookingId: true,
+      coachSessionId: true,
+      packageBookingId: true,
       provider: true,
       purpose: true,
       metadataJson: true,
