@@ -136,8 +136,8 @@ export default defineEventHandler(async (event) => {
         href: '/owner/discounts?tab=requests',
       },
     }).catch(() => null)
-    const athleteName = (isStudent ? (fullName || user.name) : user.name || '').trim()
-    if (athleteName && (isStudent || proofUrls.length > 0)) {
+    if (isStudent) {
+      const athleteName = (fullName || user.name || '').trim()
       await notifyOwnerStudentCardSubmitted({
         clubId: program.clubId,
         clubName: program.club.nameFa || '',
