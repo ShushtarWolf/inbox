@@ -39,6 +39,7 @@ import {
 import { serializeJsonLd } from '#shared/jsonLd.ts'
 import { buildReturnTo } from '#shared/returnTo.ts'
 import { normalizeTod, slotMatchesTod } from '#shared/timeOfDay.ts'
+import { buildClubGallerySlides } from '#shared/clubGallery.ts'
 
 type ClubSlot = {
   id: string
@@ -55,6 +56,8 @@ type ClubCourt = {
   id: string
   nameFa: string
   nameEn?: string
+  image?: string | null
+  imagesJson?: string | null
   price?: number
   pricingJson?: string | null
   audience?: string | null
@@ -269,14 +272,20 @@ function onLockedSlotTap(slot: ClubSlot) {
 
 const gallerySlides = computed(() => {
   if (!club.value) return [] as string[]
-  const urls = [
-    club.value.image,
-    ...(club.value.media || []).map((m) => m.url),
-  ].filter((u): u is string => Boolean(u))
-  return urls.length ? [...new Set(urls)] : ['/placeholders/club.svg']
+  const court = club.value.courts?.find((item) => item.id === focusedCourtId.value)
+  return buildClubGallerySlides({
+    courtImage: court?.image,
+    courtImagesJson: court?.imagesJson,
+    clubImage: club.value.image,
+    clubMedia: club.value.media,
+  })
 })
 
 const activeGallery = computed(() => gallerySlides.value[gallerySlide.value] || gallerySlides.value[0])
+
+watch(focusedCourtId, () => {
+  gallerySlide.value = 0
+})
 
 const ratingDisplay = computed(() => {
   if (!club.value) return '—'
