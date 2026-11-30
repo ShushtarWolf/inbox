@@ -5,6 +5,7 @@ import { requireOnlinePaymentsForAthlete } from '../../utils/requireOnlinePaymen
 import { createSeasonSessions } from '../../utils/seasonReserve'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
+import { bookingTrackingCode } from '../../utils/receipt'
 
 export default defineEventHandler(async (event) => {
   assertAthleteSeasonEnabled(event)
@@ -83,6 +84,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     id: result.primaryBookingId,
+    trackingCode: bookingTrackingCode(result.primaryBookingId),
     paymentStatus: primary.paymentStatus,
     bookingIds: result.bookingIds,
     totalAmount: result.totalAmount,

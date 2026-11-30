@@ -12,14 +12,6 @@ import {
   MAX_ATHLETE_SEASON_OCCURRENCES,
 } from '#shared/athleteSeason.ts'
 
-/** Client-safe display code — must not import `#shared/receiptToken` (node:crypto breaks Vite). */
-function displayTrackingCode(bookingId: string) {
-  let n = 0
-  const s = `track:${bookingId}`
-  for (let i = 0; i < s.length; i++) n = (Math.imul(n, 31) + s.charCodeAt(i)) | 0
-  return String(1000000 + (Math.abs(n) % 9000000))
-}
-
 export type ConfirmSlot = {
   id: string
   /** ISO date — required for multi-day baskets; falls back to props.date. */
@@ -83,6 +75,7 @@ const {
   done,
   onlineEnabled,
   createdBookingId,
+  createdTrackingCode,
   lastPaymentStatus,
   resetBookingState,
   gateGuestAuth,
@@ -746,10 +739,10 @@ async function submit(preferWallet = false) {
             <p class="canva-confirm-success-body" :class="{ 'text-red-600': feedbackTone === 'error' }" :role="feedbackTone === 'error' ? 'alert' : undefined">
               {{ feedback || t('booking.successPaidBody', { club: clubName }) }}
             </p>
-            <div v-if="createdBookingId" class="canva-confirm-success-code">
+            <div v-if="createdBookingId && createdTrackingCode" class="canva-confirm-success-code">
               <p class="text-xs font-medium text-brand-gray-600">{{ t('booking.trackingCodeLabel') }}</p>
               <b dir="ltr" class="mt-1 block text-xl font-black tabular-nums tracking-wide text-brand-navy">
-                {{ t('booking.trackingCodePrefix') }}-{{ displayTrackingCode(createdBookingId) }}
+                {{ t('booking.trackingCodePrefix') }}-{{ createdTrackingCode }}
               </b>
               <small>{{ t('booking.trackingCodeHint') }}</small>
             </div>
