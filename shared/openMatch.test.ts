@@ -52,6 +52,25 @@ describe('openMatch', () => {
     })).toBe('OPEN_MATCH_FULL')
   })
 
+  it('allows a player of any gender to join a men- or women-designated court', () => {
+    for (const [userGender, courtAudience] of [
+      ['MALE', 'WOMEN'],
+      ['FEMALE', 'MEN'],
+      [null, 'WOMEN'],
+    ] as const) {
+      expect(assertOpenMatchJoinAllowed({
+        userGender,
+        courtAudience,
+        userSkillRating: 4,
+        minLevel: 3,
+        maxLevel: 5,
+        activeJoinedCount: 1,
+        maxPlayers: 4,
+        status: 'OPEN',
+      })).toBeNull()
+    }
+  })
+
   it('parses club allowlist and gates by slug or id', () => {
     expect(parseOpenMatchClubAllowlist({})).toEqual([])
     expect(parseOpenMatchClubAllowlist({ OPEN_MATCH_CLUB_ALLOWLIST: ' iust-tennis , club-2 ' }))

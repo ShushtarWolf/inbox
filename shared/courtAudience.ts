@@ -1,6 +1,6 @@
 import type { GenderValue } from './gender.ts'
 
-/** Who may book / use a court. MIXED = no gender restriction (legacy default). */
+/** Informational designation for the court; reservation access is not gender-restricted. */
 export type CourtAudience = 'MIXED' | 'MEN' | 'WOMEN' | 'FAMILY'
 
 export const COURT_AUDIENCE_VALUES: CourtAudience[] = ['MIXED', 'MEN', 'WOMEN', 'FAMILY']
@@ -56,34 +56,21 @@ export function courtAudienceShowsTag(audience: CourtAudience | null | undefined
   return true
 }
 
-/**
- * Whether a booker's gender may reserve this court.
- * MIXED/FAMILY: anyone (including unknown gender).
- * MEN/WOMEN: require matching gender; unknown gender is denied.
- */
+/** Court audience is informational only; club-specific notices do not block reservations. */
 export function courtAudienceAllowsGender(
-  audience: CourtAudience | null | undefined,
-  gender: GenderValue | null | undefined,
+  _audience: CourtAudience | null | undefined,
+  _gender: GenderValue | null | undefined,
 ): boolean {
-  const policy = audience || 'MIXED'
-  if (policy === 'MIXED' || policy === 'FAMILY') return true
-  if (!gender) return false
-  if (policy === 'MEN') return gender === 'MALE'
-  if (policy === 'WOMEN') return gender === 'FEMALE'
   return true
 }
 
 export type CourtAudienceBlockReason = 'gender_required' | 'men_only' | 'women_only' | null
 
+/** Retained for compatibility with callers; gender never blocks a court reservation. */
 export function courtAudienceBlockReason(
-  audience: CourtAudience | null | undefined,
-  gender: GenderValue | null | undefined,
+  _audience: CourtAudience | null | undefined,
+  _gender: GenderValue | null | undefined,
 ): CourtAudienceBlockReason {
-  const policy = audience || 'MIXED'
-  if (policy === 'MIXED' || policy === 'FAMILY') return null
-  if (!gender) return 'gender_required'
-  if (policy === 'MEN' && gender !== 'MALE') return 'men_only'
-  if (policy === 'WOMEN' && gender !== 'FEMALE') return 'women_only'
   return null
 }
 

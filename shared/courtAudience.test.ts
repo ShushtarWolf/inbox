@@ -46,25 +46,20 @@ describe('courtAudience selection mapping', () => {
 })
 
 describe('courtAudienceAllowsGender', () => {
-  it('MIXED and FAMILY allow anyone', () => {
-    expect(courtAudienceAllowsGender('MIXED', null)).toBe(true)
-    expect(courtAudienceAllowsGender('FAMILY', 'MALE')).toBe(true)
-    expect(courtAudienceAllowsGender('FAMILY', null)).toBe(true)
-  })
-
-  it('MEN/WOMEN require matching gender', () => {
-    expect(courtAudienceAllowsGender('MEN', 'MALE')).toBe(true)
-    expect(courtAudienceAllowsGender('MEN', 'FEMALE')).toBe(false)
-    expect(courtAudienceAllowsGender('MEN', null)).toBe(false)
-    expect(courtAudienceAllowsGender('WOMEN', 'FEMALE')).toBe(true)
-    expect(courtAudienceAllowsGender('WOMEN', 'MALE')).toBe(false)
+  it('allows either gender, or an unspecified gender, for every court audience', () => {
+    for (const audience of ['MIXED', 'FAMILY', 'MEN', 'WOMEN'] as const) {
+      expect(courtAudienceAllowsGender(audience, 'MALE')).toBe(true)
+      expect(courtAudienceAllowsGender(audience, 'FEMALE')).toBe(true)
+      expect(courtAudienceAllowsGender(audience, null)).toBe(true)
+    }
   })
 })
 
 describe('courtAudienceBlockReason / showsTag', () => {
-  it('maps deny reasons and tags', () => {
-    expect(courtAudienceBlockReason('WOMEN', 'MALE')).toBe('women_only')
-    expect(courtAudienceBlockReason('MEN', null)).toBe('gender_required')
+  it('never blocks reservations and keeps audience tags available for warnings', () => {
+    expect(courtAudienceBlockReason('WOMEN', 'MALE')).toBeNull()
+    expect(courtAudienceBlockReason('MEN', 'FEMALE')).toBeNull()
+    expect(courtAudienceBlockReason('MEN', null)).toBeNull()
     expect(courtAudienceBlockReason('FAMILY', 'MALE')).toBeNull()
     expect(courtAudienceShowsTag('MIXED')).toBe(true)
     expect(courtAudienceShowsTag('WOMEN')).toBe(true)
@@ -79,15 +74,15 @@ describe('basket audience helpers', () => {
   }
   const lookup = (id: string) => audiences[id]
 
-  it('blocks male booker when basket spans mixed + women courts (Semnan-style mix)', () => {
+  it('allows a male booker when the basket spans mixed + women courts', () => {
     expect(
       firstAudienceBlockForCourtIds(['mixed', 'women'], lookup, 'MALE'),
-    ).toBe('women_only')
+    ).toBeNull()
   })
 
-  it('allows female booker on women-only basket', () => {
+  it('allows a female booker on a men-only basket', () => {
     expect(
-      firstAudienceBlockForCourtIds(['women'], lookup, 'FEMALE'),
+      firstAudienceBlockForCourtIds(['men'], lookup, 'FEMALE'),
     ).toBeNull()
   })
 
