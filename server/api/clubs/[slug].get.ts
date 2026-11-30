@@ -16,6 +16,9 @@ export default defineEventHandler(async (event) => {
     where: { slug },
     select: {
       ...PUBLIC_CLUB_SELECT,
+      // Reuse the receipt contact on the public booking page without exposing
+      // the private receiptPhone field in the response.
+      receiptPhone: true,
       courts: { include: { sport: true }, orderBy: { nameFa: 'asc' } },
       media: { orderBy: { sortOrder: 'asc' } },
       reviews: { orderBy: { publishedAt: 'desc' }, take: 6, select: PUBLIC_REVIEW_SELECT },
@@ -57,8 +60,10 @@ export default defineEventHandler(async (event) => {
 
   const summary = reviewSummary(club.reviews)
   const liveRange = clubCatalogPriceRange(club.courts)
+  const { receiptPhone, ...publicClub } = club
   return {
-    ...club,
+    ...publicClub,
+    phone: receiptPhone?.trim() || club.phone,
     priceFrom: liveRange.priceFrom ?? club.priceFrom,
     priceTo: liveRange.priceTo ?? club.priceTo,
     // Schema default is 4.5 — only expose a score when reviews exist.

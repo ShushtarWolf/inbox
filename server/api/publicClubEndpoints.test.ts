@@ -134,8 +134,8 @@ describe('public club endpoints never leak private club fields', () => {
     expect(res).not.toHaveProperty('ownerId')
     expect(res).not.toHaveProperty('receiptPhone')
     expect(res).not.toHaveProperty('bookingNotifyPhone')
-    // Club contact phone and page fields stay.
-    expect(res.phone).toBe('02100000000')
+    // Booking contact matches the receipt setting without exposing that field.
+    expect(res.phone).toBe('09120000000')
     expect(res.nameFa).toBe('باشگاه')
     expect(Array.isArray(res.courts)).toBe(true)
     const court = (res.courts as Array<Record<string, unknown>>)[0]!
@@ -143,6 +143,20 @@ describe('public club endpoints never leak private club fields', () => {
     const testimonial = (res.testimonials as Array<Record<string, unknown>>)[0]!
     expect(testimonial).not.toHaveProperty('authorUserId')
     expect(testimonial).not.toHaveProperty('bookingId')
+  })
+
+  it('GET /api/clubs/[slug]: falls back to the club phone when no receipt phone is configured', async () => {
+    const handler = (await import('./clubs/[slug].get')).default as (e: unknown) => Promise<Record<string, unknown>>
+    const receiptPhone = fullClub.receiptPhone
+    Object.assign(fullClub, { receiptPhone: null })
+    try {
+      const res = await handler({})
+      expect(res.phone).toBe('02100000000')
+      expect(res).not.toHaveProperty('receiptPhone')
+    }
+    finally {
+      Object.assign(fullClub, { receiptPhone })
+    }
   })
 
   it('GET /api/coaches: nested club is a summary; coach account link and notes removed', async () => {
