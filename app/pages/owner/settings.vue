@@ -31,6 +31,8 @@ interface OwnerSettingsClub {
   district?: string | null
   addressFa: string
   addressEn?: string | null
+  lat?: number | null
+  lng?: number | null
   phone?: string | null
   receiptPhone?: string | null
   bookingNotifyPhone?: string | null
@@ -140,6 +142,8 @@ const saving = ref(false)
 const savingImage = ref(false)
 const saveError = ref('')
 const saveSuccess = ref(false)
+const locatingClub = ref(false)
+const locationError = ref('')
 const imageError = ref('')
 const courtSaving = ref(false)
 const courtError = ref('')
@@ -157,6 +161,8 @@ const form = reactive({
   sloganFa: '',
   addressFa: '',
   addressEn: '',
+  lat: null as number | null,
+  lng: null as number | null,
   city: '',
   district: '',
   openHour: 8,
@@ -305,6 +311,8 @@ function applyClubData() {
   form.sloganFa = club.descriptionFa || ''
   form.addressFa = club.addressFa || ''
   form.addressEn = club.addressEn || ''
+  form.lat = club.lat ?? null
+  form.lng = club.lng ?? null
   form.city = club.city || ''
   form.district = club.district || ''
   form.openHour = club.openHour ?? 8
@@ -336,6 +344,8 @@ function formSnapshot() {
     sloganFa: form.sloganFa,
     addressFa: form.addressFa,
     addressEn: form.addressEn,
+    lat: form.lat,
+    lng: form.lng,
     city: form.city,
     district: form.district,
     openHour: form.openHour,
@@ -364,7 +374,38 @@ let loadedImage: string | null = null
 function isFormDirty() {
   return Boolean(lastAppliedSnapshot) && formSnapshot() !== lastAppliedSnapshot
 }
-
+const locationPreviewSrc = computed(() => {
+  if (form.lat == null || form.lng == null
+    || !Number.isFinite(form.lat) || !Number.isFinite(form.lng)
+    || form.lat < -90 || form.lat > 90 || form.lng < -180 || form.lng > 180) return ''
+  const pad = 0.012
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${form.lng - pad}%2C${form.lat - pad}%2C${form.lng + pad}%2C${form.lat + pad}&layer=mapnik&marker=${form.lat}%2C${form.lng}`
+})
+function useCurrentLocation() {
+  locationError.value = ''
+  if (!navigator.geolocation) {
+    locationError.value = t('owner.settingsPage.locationUnavailable')
+    return
+  }
+  locatingClub.value = true
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      form.lat = Number(coords.latitude.toFixed(6))
+      form.lng = Number(coords.longitude.toFixed(6))
+      locatingClub.value = false
+    },
+    () => {
+      locationError.value = t('owner.settingsPage.locationFailed')
+      locatingClub.value = false
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+  )
+}
+function setCoordinate(axis: 'lat' | 'lng', event: Event) {
+  const raw = (event.target as HTMLInputElement).value.trim()
+  form[axis] = raw === '' ? null : Number(raw)
+  locationError.value = ''
+}
 function toggleAmenity(slug: string) {
   if (form.amenities.includes(slug)) {
     form.amenities = form.amenities.filter((item) => item !== slug)
@@ -520,8 +561,17 @@ watch(data, () => {
 }, { immediate: true })
 
 async function save() {
+  const hasLat = form.lat != null
+  const hasLng = form.lng != null
+  if (hasLat !== hasLng
+    || (hasLat && (!Number.isFinite(form.lat) || form.lat! < -90 || form.lat! > 90))
+    || (hasLng && (!Number.isFinite(form.lng) || form.lng! < -180 || form.lng! > 180))) {
+    locationError.value = t('owner.settingsPage.coordinatesInvalid')
+    return
+  }
   saving.value = true
   saveError.value = ''
+  locationError.value = ''
   imageError.value = ''
   saveSuccess.value = false
   try {
@@ -531,6 +581,8 @@ async function save() {
       descriptionFa: form.sloganFa || null,
       addressFa: form.addressFa,
       addressEn: form.addressEn || form.addressFa,
+      lat: form.lat,
+      lng: form.lng,
       city: form.city,
       district: form.district || null,
       openHour: Number(form.openHour),
@@ -692,6 +744,36 @@ const courtFormTitle = computed(() => {
             <span class="mb-1 block font-bold">{{ t('owner.settingsPage.addressExact') }}</span>
             <input v-model="form.addressFa" required class="neo-input">
           </label>
+          <div class="space-y-2 rounded-xl border border-brand-gray-200 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-sm font-bold">{{ t('owner.settingsPage.mapLocation') }}</p>
+                <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.settingsPage.mapLocationHint') }}</p>
+              </div>
+              <button type="button" class="rounded-lg border border-brand-primary px-3 py-2 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white disabled:opacity-60" :disabled="locatingClub" @click="useCurrentLocation">
+                {{ locatingClub ? t('common.loading') : t('owner.settingsPage.useCurrentLocation') }}
+              </button>
+            </div>
+            <p v-if="locationError" class="text-xs text-red-700">{{ locationError }}</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block text-sm">
+                <span class="mb-1 block font-bold">{{ t('owner.settingsPage.latitude') }}</span>
+                <input :value="form.lat ?? ''" type="number" step="any" min="-90" max="90" inputmode="decimal" dir="ltr" class="neo-input tabular-nums" @input="setCoordinate('lat', $event)">
+              </label>
+              <label class="block text-sm">
+                <span class="mb-1 block font-bold">{{ t('owner.settingsPage.longitude') }}</span>
+                <input :value="form.lng ?? ''" type="number" step="any" min="-180" max="180" inputmode="decimal" dir="ltr" class="neo-input tabular-nums" @input="setCoordinate('lng', $event)">
+              </label>
+            </div>
+            <iframe
+              v-if="locationPreviewSrc"
+              :src="locationPreviewSrc"
+              :title="t('owner.settingsPage.mapLocation')"
+              class="owner-location-preview"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+            />
+          </div>
           <div class="grid grid-cols-2 gap-2 owner-settings-pair">
             <label class="block text-sm">
               <span class="mb-1 block font-bold">{{ t('common.mobile') }}</span>

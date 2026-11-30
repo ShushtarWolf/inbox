@@ -808,6 +808,13 @@ async function onSlotConflict() {
   await refreshSlots()
 }
 
+const mapEmbedSrc = computed(() => {
+  const coords = club.value?.coordinates
+  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return ''
+  const pad = 0.012
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - pad}%2C${coords.lat - pad}%2C${coords.lng + pad}%2C${coords.lat + pad}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
+})
+
 const osmLink = computed(() => {
   const coords = club.value?.coordinates
   if (coords) {
@@ -1535,9 +1542,17 @@ async function shareClub() {
               </div>
             </div>
             <div class="canva-club-more-map">
+              <iframe
+                v-if="mapEmbedSrc"
+                :src="mapEmbedSrc"
+                :title="t('clubs.map')"
+                class="canva-club-more-map-frame"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              />
               <a
                 v-if="osmLink"
-                class="canva-club-more-map-open"
+                class="canva-club-more-map-open mt-2"
                 :href="osmLink"
                 target="_blank"
                 rel="noreferrer"

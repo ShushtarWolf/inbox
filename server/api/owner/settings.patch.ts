@@ -12,6 +12,8 @@ export default defineEventHandler(async (event) => {
     addressEn?: string
     city?: string
     district?: string | null
+    lat?: number | null
+    lng?: number | null
     openHour?: number
     closeHour?: number
     cancellationWindowHours?: number
@@ -61,6 +63,23 @@ export default defineEventHandler(async (event) => {
     data.city = value
   }
   if (body.district !== undefined) data.district = body.district?.trim() || null
+  if (body.lat !== undefined || body.lng !== undefined) {
+    if (body.lat === null && body.lng === null) {
+      data.lat = null
+      data.lng = null
+    } else {
+      const lat = body.lat
+      const lng = body.lng
+      if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90) {
+        throw createError({ statusCode: 400, statusMessage: 'lat must be between -90 and 90' })
+      }
+      if (typeof lng !== 'number' || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+        throw createError({ statusCode: 400, statusMessage: 'lng must be between -180 and 180' })
+      }
+      data.lat = lat
+      data.lng = lng
+    }
+  }
   if (body.phone !== undefined) data.phone = body.phone?.trim() || null
   if (body.receiptPhone !== undefined) data.receiptPhone = body.receiptPhone?.trim() || null
   if (body.bookingNotifyPhone !== undefined) data.bookingNotifyPhone = body.bookingNotifyPhone?.trim() || null
@@ -135,6 +154,8 @@ export default defineEventHandler(async (event) => {
     district: updated.district,
     addressFa: updated.addressFa,
     addressEn: updated.addressEn,
+    lat: updated.lat,
+    lng: updated.lng,
     phone: updated.phone,
     receiptPhone: updated.receiptPhone,
     bookingNotifyPhone: updated.bookingNotifyPhone,

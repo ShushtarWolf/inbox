@@ -2407,12 +2407,21 @@
   .canva-club-more-map {
     @apply w-[46%] shrink-0;
   }
+  .canva-club-more-map-frame {
+    @apply w-full border-0;
+    height: clamp(9rem, 24vw, 16rem);
+    border-radius: var(--sz-canva-radius);
+  }
   .canva-club-more-map-empty {
     @apply flex min-h-12 items-center justify-center px-2 text-center text-xs font-bold text-brand-gray-600;
     border-radius: var(--sz-canva-radius);
   }
   .canva-club-more-map-open {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-primary px-5 py-3 text-sm font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary;
+  }
+  .owner-location-preview {
+    @apply h-48 w-full border-0;
+    border-radius: var(--sz-canva-radius);
   }
 
   .canva-club-reviews {

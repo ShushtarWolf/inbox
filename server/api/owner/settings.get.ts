@@ -16,6 +16,8 @@ export default defineEventHandler(async (event) => {
       district: club.district,
       addressFa: club.addressFa,
       addressEn: club.addressEn,
+      lat: club.lat,
+      lng: club.lng,
       phone: club.phone,
       receiptPhone: club.receiptPhone,
       bookingNotifyPhone: club.bookingNotifyPhone,
