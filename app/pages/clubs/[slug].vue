@@ -1176,7 +1176,7 @@ async function shareClub() {
     <AppVenusSpinner :label="t('common.loading')" />
   </div>
   <div v-else-if="error || !club" class="space-y-4">
-    <CanvaPublicChrome back-to="/clubs" />
+    <CanvaPublicChrome back-to="/clubs" hide-role-switch />
     <div class="canva-result-sheet mx-auto max-w-sm space-y-4 p-6 text-center">
       <p class="text-lg font-bold text-brand-navy">{{ t('clubs.notFoundTitle') }}</p>
       <p class="text-sm text-brand-gray-600">{{ t('clubs.notFoundBody') }}</p>
@@ -1186,7 +1186,7 @@ async function shareClub() {
     </div>
   </div>
   <div v-else-if="club" class="tail-page-enter space-y-3">
-    <CanvaPublicChrome back-to="/clubs" />
+    <CanvaPublicChrome back-to="/clubs" hide-role-switch />
     <div class="canva-club-detail">
       <!-- 1. Gallery: full-bleed, arrows, red active dots -->
       <section
