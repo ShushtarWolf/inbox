@@ -3,6 +3,7 @@
  * Soft-land when class packages are off; otherwise load OPEN package detail for booking.
  */
 import { fetchErrorMessage } from '~/composables/useFetchError'
+import { bookingTrackingCode } from '#shared/receiptToken.ts'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -32,6 +33,7 @@ const { data: pkg, pending, error, refresh } = await useAsyncData(
 )
 
 const booking = ref<{ id: string; paymentStatus: string } | null>(null)
+const trackingCode = computed(() => booking.value ? bookingTrackingCode(booking.value.id) : '')
 const actionError = ref('')
 const busy = ref(false)
 
@@ -115,6 +117,13 @@ async function pay(useWallet = false) {
         </button>
         <template v-else>
           <p class="text-sm font-bold text-brand-navy">{{ t('booking.successCourtOnline') }}</p>
+          <div v-if="trackingCode" class="canva-confirm-success-code">
+            <p class="text-xs font-medium text-brand-gray-600">{{ t('booking.trackingCodeLabel') }}</p>
+            <b dir="ltr" class="mt-1 block text-xl font-black tabular-nums tracking-wide text-brand-navy">
+              {{ t('booking.trackingCodePrefix') }}-{{ trackingCode }}
+            </b>
+            <small>{{ t('booking.trackingCodeHint') }}</small>
+          </div>
           <p v-if="!onlineEnabled" class="text-sm text-brand-error">{{ t('booking.onlinePaymentsRequired') }}</p>
           <button
             v-if="onlineEnabled"

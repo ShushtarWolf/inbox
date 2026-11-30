@@ -7,6 +7,7 @@ import { PERSIAN_MONTHS, isoToJalaali, jalaaliDaysInMonth, jalaaliToIso } from '
 import { canCancelReservation } from '#shared/cancelPolicy.ts'
 import { athleteCancelConfirmKey, athleteCancelErrorNoticeKey, athleteCancelNoticeKey, isCashPaidBooking } from '#shared/cancelNotice.ts'
 import { canManageReservation } from '#shared/localDate.ts'
+import { bookingTrackingCode } from '#shared/receiptToken.ts'
 import { isHoldExpiredPaymentFailure, readPaymentFailReason } from '#shared/onlinePaymentHold.ts'
 import {
   athleteBookingPaymentStatus,
@@ -74,6 +75,30 @@ interface CoachSessionRow {
   }
 }
 
+interface PackageBookingRow {
+  id: string
+  status: string
+  createdAt: string
+  price: number
+  paymentStatus?: string | null
+  payment?: { status?: string; amount?: number; method?: string | null } | null
+  package: {
+    title: string
+    startDate?: string | null
+    timesJson?: string | null
+    club: {
+      slug: string
+      nameFa?: string
+      nameEn?: string
+      addressFa?: string | null
+      addressEn?: string | null
+      phone?: string | null
+      image?: string | null
+    }
+    court?: { image?: string | null } | null
+  }
+}
+
 type HistoryKind = 'court' | 'coach' | 'package'
 type HistoryItem = {
   id: string
@@ -88,6 +113,7 @@ type HistoryItem = {
   startTime: string
   sessionTieBreaker: string
   price: number
+  trackingCode: string
   paymentStatus?: string | null
   /** Cash at the club (active, or cancelled with a desk-cash return) — never a wallet refund. */
   cashAtClub?: boolean
@@ -112,7 +138,7 @@ const { pilotNoCoach } = usePilotFlags()
 const { data, pending, error, refresh } = await useAuthedFetch<{
   courtBookings?: CourtBooking[]
   coachSessions?: CoachSessionRow[]
-  packageBookings?: unknown[]
+  packageBookings?: PackageBookingRow[]
 }>('/api/bookings/mine')
 const { data: wallet } = await useAuthedFetch<{ balance?: number }>('/api/wallet', { lazy: true })
 const {
@@ -214,6 +240,7 @@ const route = useRoute()
 const highlightBookingId = computed(() => {
   if (typeof route.query.booking === 'string') return route.query.booking
   if (typeof route.query.coachSession === 'string') return route.query.coachSession
+  if (typeof route.query.packageBooking === 'string') return route.query.packageBooking
   return ''
 })
 
@@ -510,6 +537,7 @@ const historyItems = computed((): HistoryItem[] => {
         paymentAmount: b.payment?.amount,
         slotPrice: b.slot.price || 0,
       }),
+      trackingCode: bookingTrackingCode(b.id),
       paymentStatus: payStatus,
       paymentMethod: b.payment?.method ?? null,
       bookingPaymentMethod: b.paymentMethod ?? null,
@@ -556,6 +584,7 @@ const historyItems = computed((): HistoryItem[] => {
           paymentAmount: s.payment?.amount,
           slotPrice: s.price || 0,
         }),
+        trackingCode: bookingTrackingCode(s.id),
         paymentStatus: athleteBookingPaymentStatus(s),
         coachId: s.coach.id,
         image: s.coach.photo || '/placeholders/coach.svg',
@@ -564,6 +593,49 @@ const historyItems = computed((): HistoryItem[] => {
         raw: null,
       })
     }
+  }
+  for (const p of data.value?.packageBookings || []) {
+    const date = p.package.startDate || p.createdAt.slice(0, 10)
+    let startTime = ''
+    if (p.package.timesJson) {
+      try {
+        const times = JSON.parse(p.package.timesJson) as unknown
+        if (Array.isArray(times) && typeof times[0] === 'string') startTime = times[0].slice(0, 5)
+        else if (times && typeof times === 'object') {
+          const firstDay = Object.values(times as Record<string, unknown>)[0]
+          if (Array.isArray(firstDay) && typeof firstDay[0] === 'string') startTime = firstDay[0].slice(0, 5)
+          else if (firstDay && typeof firstDay === 'object') {
+            startTime = String((firstDay as { startTime?: unknown }).startTime || '').slice(0, 5)
+          }
+        }
+      }
+      catch {
+        startTime = ''
+      }
+    }
+    const clubName = localizedField(p.package.club, 'nameFa', 'nameEn')
+    items.push({
+      id: p.id,
+      kind: 'package',
+      status: p.status,
+      date,
+      title: clubName || p.package.title,
+      subtitle: p.package.title,
+      address: localizedField(p.package.club, 'addressFa', 'addressEn') || '',
+      phone: p.package.club.phone || '',
+      timeLabel: startTime ? formatTimeLabel(startTime) : '',
+      startTime,
+      sessionTieBreaker: p.package.title,
+      price: p.payment?.amount ?? p.price,
+      trackingCode: bookingTrackingCode(p.id),
+      paymentStatus: p.payment?.status || p.paymentStatus,
+      paymentMethod: p.payment?.method || null,
+      slug: p.package.club.slug,
+      image: p.package.court?.image || p.package.club.image || '/placeholders/club.svg',
+      equipmentLines: [],
+      seasonLabel: '',
+      raw: null,
+    })
   }
   return items
 })
@@ -874,6 +946,7 @@ function canRebook(item: HistoryItem) {
 }
 
 function dateLine(item: HistoryItem) {
+  if (!item.timeLabel) return formatIsoDate(item.date)
   return `${formatIsoDate(item.date)} · ${t('athlete.historyAtTime')} ${item.timeLabel}`
 }
 </script>
@@ -1066,6 +1139,9 @@ function dateLine(item: HistoryItem) {
               <span class="canva-history-card-meta">
                 <template v-if="item.subtitle">{{ item.subtitle }} · </template>{{ dateLine(item) }}
               </span>
+              <span class="canva-history-card-meta">
+                {{ t('booking.trackingCodeLabel') }}: <bdi dir="ltr" class="font-bold tabular-nums">{{ t('booking.trackingCodePrefix') }}-{{ formatFaDigits(item.trackingCode) }}</bdi>
+              </span>
               <span class="canva-history-card-foot">
                 <span class="canva-history-card-price">{{ formatCurrency(item.price) }}</span>
                 <span class="canva-history-card-more">{{ t('athlete.historyDetails') }} ←</span>
@@ -1133,6 +1209,10 @@ function dateLine(item: HistoryItem) {
         </div>
 
         <div class="canva-history-sh-rows">
+          <div class="canva-history-sh-row">
+            <span>{{ t('booking.trackingCodeLabel') }}</span>
+            <b dir="ltr" class="tabular-nums">{{ t('booking.trackingCodePrefix') }}-{{ formatFaDigits(detailItem.trackingCode) }}</b>
+          </div>
           <div class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowCourt') }}</span>
             <b>{{ detailItem.subtitle }}</b>

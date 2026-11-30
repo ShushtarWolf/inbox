@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mustSwitchToAthletePanel } from '#shared/roles.ts'
+import { bookingTrackingCode } from '#shared/receiptToken.ts'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,6 +23,7 @@ const date = ref(typeof route.query.date === 'string' ? route.query.date : today
 const startTime = ref(typeof route.query.time === 'string' ? route.query.time : '')
 const done = ref(false)
 const bookedSessionId = ref('')
+const bookedTrackingCode = computed(() => bookedSessionId.value ? bookingTrackingCode(bookedSessionId.value) : '')
 const paying = ref(false)
 const joiningWaitlist = ref(false)
 const feedback = ref('')
@@ -289,6 +291,13 @@ onMounted(() => {
 
     <div v-if="done" class="canva-panel space-y-2 text-center">
       <p class="font-bold text-brand-primary">✓ {{ t('booking.successCoachOnline') }}</p>
+      <div v-if="bookedTrackingCode" class="canva-confirm-success-code">
+        <p class="text-xs font-medium text-brand-gray-600">{{ t('booking.trackingCodeLabel') }}</p>
+        <b dir="ltr" class="mt-1 block text-xl font-black tabular-nums tracking-wide text-brand-navy">
+          {{ t('booking.trackingCodePrefix') }}-{{ bookedTrackingCode }}
+        </b>
+        <small>{{ t('booking.trackingCodeHint') }}</small>
+      </div>
       <p
         v-if="!user?.phone?.trim()"
         class="text-sm text-brand-gray-600"

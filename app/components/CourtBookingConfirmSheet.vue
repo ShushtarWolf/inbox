@@ -3,6 +3,7 @@ import { PERSIAN_MONTHS, isoToJalaali } from '#shared/jalali.ts'
 import { applyDiscountPercent, normalizeDiscountCode } from '#shared/discountCode.ts'
 import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { uniqueOrdered } from '#shared/courtSlotSelection.ts'
+import { bookingTrackingCode } from '#shared/receiptToken.ts'
 import {
   minAvailableEquipmentAcrossTimes,
   normalizeSlotTime,
@@ -536,6 +537,9 @@ watch([equipmentQuantities, () => props.slots], () => {
 })
 
 const payBusy = computed(() => confirming.value || paying.value)
+const visibleTrackingCode = computed(() =>
+  createdTrackingCode.value || (createdBookingId.value ? bookingTrackingCode(createdBookingId.value) : ''),
+)
 
 const needsGatewayPay = computed(() =>
   totalAmount.value > 0
@@ -739,10 +743,10 @@ async function submit(preferWallet = false) {
             <p class="canva-confirm-success-body" :class="{ 'text-red-600': feedbackTone === 'error' }" :role="feedbackTone === 'error' ? 'alert' : undefined">
               {{ feedback || t('booking.successPaidBody', { club: clubName }) }}
             </p>
-            <div v-if="createdBookingId && createdTrackingCode" class="canva-confirm-success-code">
+            <div v-if="createdBookingId && visibleTrackingCode" class="canva-confirm-success-code">
               <p class="text-xs font-medium text-brand-gray-600">{{ t('booking.trackingCodeLabel') }}</p>
               <b dir="ltr" class="mt-1 block text-xl font-black tabular-nums tracking-wide text-brand-navy">
-                {{ t('booking.trackingCodePrefix') }}-{{ createdTrackingCode }}
+                {{ t('booking.trackingCodePrefix') }}-{{ visibleTrackingCode }}
               </b>
               <small>{{ t('booking.trackingCodeHint') }}</small>
             </div>
