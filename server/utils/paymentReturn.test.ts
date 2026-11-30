@@ -31,11 +31,21 @@ describe('paymentReturnPath', () => {
       .toBe('/athlete/competitions?payment=error')
   })
 
-  it('returns coach and package payments to the matching booking-history item', () => {
-    expect(paymentReturnPath({ coachSessionId: 'coach-session-1' }, 'success', secret))
-      .toBe('/athlete/bookings?payment=success&coachSession=coach-session-1')
-    expect(paymentReturnPath({ packageBookingId: 'package-booking-1' }, 'success', secret))
-      .toBe('/athlete/bookings?payment=success&packageBooking=package-booking-1')
+  it('returns successful coach and package payments to the shared branded receipt', () => {
+    const coachPath = paymentReturnPath({ coachSessionId: 'coach-session-1' }, 'success', secret)
+    const coachToken = coachPath.match(/^\/r\/([^?]+)\?payment=success$/)?.[1]
+    expect(parseReceiptToken(decodeURIComponent(coachToken || ''), secret)).toBe('coachSession:coach-session-1')
+
+    const packagePath = paymentReturnPath({ packageBookingId: 'package-booking-1' }, 'success', secret)
+    const packageToken = packagePath.match(/^\/r\/([^?]+)\?payment=success$/)?.[1]
+    expect(parseReceiptToken(decodeURIComponent(packageToken || ''), secret)).toBe('packageBooking:package-booking-1')
+  })
+
+  it('keeps failed and cancelled coach/package payments on booking history for retry', () => {
+    expect(paymentReturnPath({ coachSessionId: 'coach-session-1' }, 'cancelled', secret))
+      .toBe('/athlete/bookings?payment=cancelled&coachSession=coach-session-1')
+    expect(paymentReturnPath({ packageBookingId: 'package-booking-1' }, 'error', secret))
+      .toBe('/athlete/bookings?payment=error&packageBooking=package-booking-1')
   })
 
   it('does not request the receipt secret for top-up or competition returns', () => {

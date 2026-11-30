@@ -19,13 +19,21 @@ export function paymentReturnPath(
   if (payment?.purpose === 'competition') {
     return `/athlete/competitions?payment=${outcome}`
   }
+  const signingSecret = typeof secret === 'function' ? secret() : secret
   if (payment?.coachSessionId) {
+    if (outcome === 'success') {
+      const token = signReceiptToken(`coachSession:${payment.coachSessionId}`, signingSecret)
+      return `/r/${encodeURIComponent(token)}?payment=${outcome}`
+    }
     return `/athlete/bookings?payment=${outcome}&coachSession=${encodeURIComponent(payment.coachSessionId)}`
   }
   if (payment?.packageBookingId) {
+    if (outcome === 'success') {
+      const token = signReceiptToken(`packageBooking:${payment.packageBookingId}`, signingSecret)
+      return `/r/${encodeURIComponent(token)}?payment=${outcome}`
+    }
     return `/athlete/bookings?payment=${outcome}&packageBooking=${encodeURIComponent(payment.packageBookingId)}`
   }
-  const signingSecret = typeof secret === 'function' ? secret() : secret
 
   let receiptToken = ''
   if (payment?.metadataJson) {

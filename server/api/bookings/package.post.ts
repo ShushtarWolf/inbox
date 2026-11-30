@@ -1,4 +1,5 @@
 import { assertPackagesEnabled } from '../../utils/packagesGate'
+import { signReceiptToken } from '#shared/receiptToken.ts'
 import { bookPackageSeat, expandPackageSessions } from '../../utils/packages'
 import {
   clubNotifyLocation,
@@ -8,6 +9,7 @@ import {
   personNotifyName,
 } from '../../utils/bookingNotify'
 import { requireOnlinePaymentsForAthlete } from '../../utils/requireOnlinePayments'
+import { receiptSigningSecret } from '../../utils/receipt'
 
 export default defineEventHandler(async (event) => {
   assertPackagesEnabled(event)
@@ -76,12 +78,15 @@ export default defineEventHandler(async (event) => {
       })),
       paymentPaid: false,
       guestName,
-      // Package seats use athlete bookings dashboard, not court receipt tokens.
+      // Public payment-return receipts use typed signed tokens; this notification omits the link.
       receiptUrl: '',
       ...clubNotifyLocation(pkg.club),
     })
     // Owner SMS waits for PAID (notifyOwnerBookingPaid in paymentSync).
   }
 
-  return booking
+  return {
+    ...booking,
+    receiptToken: signReceiptToken(`packageBooking:${booking.id}`, receiptSigningSecret()),
+  }
 })
