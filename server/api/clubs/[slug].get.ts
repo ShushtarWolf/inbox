@@ -88,6 +88,7 @@ export default defineEventHandler(async (event) => {
     coordinates: lat != null && lng != null ? { lat, lng } : null,
     nextSlots: slots.map((s) => ({
       id: s.id,
+      date: s.date,
       startTime: s.startTime,
       endTime: s.endTime,
       price: s.price,

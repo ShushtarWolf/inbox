@@ -28,7 +28,7 @@ Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`.
 | Empty / unset | All clubs (when open match is enabled). |
 | Non-empty | Create, list, join, detail, checkout, and mutations only for allowlisted clubs (404 otherwise). Athlete nav shows only if at least one **ACTIVE** club matches. |
 
-IUST pilot club slug: **`iust-tennis`** (`shared/pilotClub.ts` — دانشگاه علم و صنعت).
+Example allowlist entry: **`your-club-slug`** (comma-separated with club ids as needed). Live pilot slug: `PILOT_CLUB_SLUG` in `shared/pilotClub.ts` (دانشگاه علم و صنعت).
 
 `GET /api/open-matches/gate` exposes `athleteNavVisible` for the client shell (fail closed on fetch error). Athlete nav does **not** treat an empty client allowlist as “all clubs”.
 
