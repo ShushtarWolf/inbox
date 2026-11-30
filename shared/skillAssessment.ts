@@ -139,10 +139,10 @@ const SPORT_SPECIFIC: Record<SkillAssessmentSportKey, AssessmentQuestion[]> = {
       kind: 'sport',
       title: 'سرویس و شروع امتیاز را چطور می‌بینید؟',
       options: [
-        { label: 'ناپایدار', description: 'سرویس داخل سخت است', weight: 0 },
-        { label: 'پایه', description: 'سرویس ساده داخل می‌رود', weight: 1 },
+        { label: 'ضعیف', description: 'سرویس داخل سخت است', weight: 0 },
+        { label: 'متوسط', description: 'سرویس ساده داخل می‌رود', weight: 1 },
         { label: 'قوی', description: 'سرویس اول قابل اتکا و گاهی امتیاز', weight: 2 },
-        { label: 'سلاح', description: 'سرویس برای حمله و کنترل بازی', weight: 3 },
+        { label: 'بسیار قوی', description: 'سرویس برای حمله و کنترل بازی', weight: 3 },
       ],
     },
     {
@@ -150,16 +150,16 @@ const SPORT_SPECIFIC: Record<SkillAssessmentSportKey, AssessmentQuestion[]> = {
       kind: 'sport',
       title: 'ضربات زمینی و رالی از خط عقب؟',
       options: [
-        { label: 'کوتاه', description: 'رالی طولانی سخت است', weight: 0 },
+        { label: 'ضعیف', description: 'رالی طولانی سخت است', weight: 0 },
         { label: 'متوسط', description: 'فورهند/بک‌هند پایه', weight: 1 },
-        { label: 'پایدار', description: 'رالی منسجم و جهت‌دار', weight: 2 },
-        { label: 'تهاجمی', description: 'زاویه، اسپین و تمپو بالا', weight: 3 },
+        { label: 'قوی', description: 'رالی منسجم و جهت‌دار', weight: 2 },
+        { label: 'خیلی قوی', description: 'زاویه، اسپین و سرعت بالا', weight: 3 },
       ],
     },
     {
       id: 'tennis-net',
       kind: 'sport',
-      title: 'بازی شبکه و امتیاز تمام‌کن؟',
+      title: 'در شبکه چقدر راحت امتیاز می‌گیرید؟',
       options: [
         { label: 'به‌ندرت', description: 'ترجیح خط عقب', weight: 0 },
         { label: 'گاهی', description: 'اسماش و والی ساده', weight: 1 },
@@ -233,7 +233,7 @@ const SPORT_SPECIFIC: Record<SkillAssessmentSportKey, AssessmentQuestion[]> = {
       options: [
         { label: 'خسته‌کننده', description: 'رالی طولانی سخت است', weight: 0 },
         { label: 'متوسط', description: 'چند رالی پرفشار', weight: 1 },
-        { label: 'خوب', description: 'تمپو بالا را نگه می‌دارم', weight: 2 },
+        { label: 'خوب', description: 'سرعت بالا را نگه می‌دارم', weight: 2 },
         { label: 'عالی', description: 'خواندن حریف زیر فشار', weight: 3 },
       ],
     },
