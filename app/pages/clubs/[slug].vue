@@ -798,13 +798,6 @@ async function onSlotConflict() {
   waitlistFeedback.value = ''
   await refreshSlots()
 }
-const mapEmbedSrc = computed(() => {
-  const coords = club.value?.coordinates
-  if (!coords) return ''
-  const { lat, lng } = coords
-  const pad = 0.012
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${lng - pad}%2C${lat - pad}%2C${lng + pad}%2C${lat + pad}&layer=mapnik&marker=${lat}%2C${lng}`
-})
 
 const osmLink = computed(() => {
   const coords = club.value?.coordinates
@@ -1533,31 +1526,14 @@ async function shareClub() {
               </div>
             </div>
             <div class="canva-club-more-map">
-              <iframe
-                v-if="mapEmbedSrc"
-                :src="mapEmbedSrc"
-                title="map"
-                class="canva-club-more-map-frame"
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-              />
               <a
-                v-else-if="osmLink"
-                class="canva-club-more-map-empty canva-club-more-map-cta"
-                :href="osmLink"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {{ t('clubs.openMap') }}
-              </a>
-              <div v-else class="canva-club-more-map-empty">{{ t('clubs.mapUnavailable') }}</div>
-              <a
-                v-if="osmLink && mapEmbedSrc"
-                class="canva-club-detail-link mt-2"
+                v-if="osmLink"
+                class="canva-club-more-map-open"
                 :href="osmLink"
                 target="_blank"
                 rel="noreferrer"
               >{{ t('clubs.openMap') }}</a>
+              <div v-else class="canva-club-more-map-empty">{{ t('clubs.mapUnavailable') }}</div>
             </div>
           </div>
         </section>

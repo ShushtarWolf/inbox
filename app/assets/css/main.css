@@ -2407,18 +2407,12 @@
   .canva-club-more-map {
     @apply w-[46%] shrink-0;
   }
-  .canva-club-more-map-frame {
-    /* Decorative embed — «باز کردن نقشه» is the real control. pointer-events-none
-       stops OSM iframe from stealing sticky CTA taps on Windows Chrome. */
-    @apply pointer-events-none h-36 w-full border-0;
-    border-radius: var(--sz-canva-radius);
-  }
   .canva-club-more-map-empty {
-    @apply flex h-36 items-center justify-center bg-[#e8e4de] px-2 text-center text-xs font-bold text-brand-gray-600;
+    @apply flex min-h-12 items-center justify-center px-2 text-center text-xs font-bold text-brand-gray-600;
     border-radius: var(--sz-canva-radius);
   }
-  .canva-club-more-map-cta {
-    @apply text-brand-primary underline-offset-2 hover:underline;
+  .canva-club-more-map-open {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-primary px-5 py-3 text-sm font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary;
   }
 
   .canva-club-reviews {
@@ -3885,10 +3879,6 @@
     position: static;
     top: auto;
   }
-  .canva-club-more-map-frame,
-  .canva-club-more-map-empty {
-    height: 14rem;
-  }
   .canva-selection-bar {
     bottom: 0;
     inset-inline-start: var(--sz-side-nav-width);
@@ -4012,10 +4002,6 @@
 @media (min-width: 1024px) {
   .canva-club-more-map {
     width: 42%;
-  }
-  .canva-club-more-map-frame,
-  .canva-club-more-map-empty {
-    height: 16rem;
   }
   .canva-court-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4944,8 +4930,6 @@
   .canva-club-detail .canva-club-more { display: flex !important; flex-direction: column; align-items: flex-start; gap: 14px; }
   .canva-club-detail .canva-club-more-copy { width: 100%; }
   .canva-club-detail .canva-club-more-map { width: 420px; max-width: 100%; order: 2; }
-  .canva-club-detail .canva-club-more-map-frame,
-  .canva-club-detail .canva-club-more-map-empty { height: 230px !important; width: 100%; }
 }
 
 /* Owner calendar (/owner/calendar) — SoT .ph / .seg / .legend / .card chrome (desktop) — visual only */
