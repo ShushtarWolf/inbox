@@ -144,6 +144,11 @@ const saveError = ref('')
 const saveSuccess = ref(false)
 const locatingClub = ref(false)
 const locationError = ref('')
+const locationSearchQuery = ref('')
+const locationSearchBusy = ref(false)
+const locationSearchError = ref('')
+const locationSearchResults = ref<{ lat: number; lng: number; label: string }[]>([])
+const selectedPlaceLabel = ref('')
 const imageError = ref('')
 const courtSaving = ref(false)
 const courtError = ref('')
@@ -311,6 +316,9 @@ function applyClubData() {
   form.sloganFa = club.descriptionFa || ''
   form.addressFa = club.addressFa || ''
   form.addressEn = club.addressEn || ''
+  locationSearchQuery.value = [club.addressFa, club.district, club.city].filter(Boolean).join(', ')
+  locationSearchResults.value = []
+  selectedPlaceLabel.value = ''
   form.lat = club.lat ?? null
   form.lng = club.lng ?? null
   form.city = club.city || ''
@@ -401,9 +409,38 @@ function useCurrentLocation() {
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
   )
 }
+async function searchClubLocation() {
+  const query = locationSearchQuery.value.trim()
+  locationSearchError.value = ''
+  locationSearchResults.value = []
+  if (query.length < 3) {
+    locationSearchError.value = t('owner.settingsPage.locationSearchTooShort')
+    return
+  }
+  locationSearchBusy.value = true
+  try {
+    const response = await $fetch<{ results: { lat: number; lng: number; label: string }[] }>('/api/owner/location-search', {
+      method: 'POST',
+      body: { query },
+    })
+    locationSearchResults.value = response.results
+    if (!response.results.length) locationSearchError.value = t('owner.settingsPage.locationSearchEmpty')
+  } catch {
+    locationSearchError.value = t('owner.settingsPage.locationSearchFailed')
+  } finally {
+    locationSearchBusy.value = false
+  }
+}
+function selectClubLocation(place: { lat: number; lng: number; label: string }) {
+  form.lat = place.lat
+  form.lng = place.lng
+  selectedPlaceLabel.value = place.label
+  locationError.value = ''
+}
 function setCoordinate(axis: 'lat' | 'lng', event: Event) {
   const raw = (event.target as HTMLInputElement).value.trim()
   form[axis] = raw === '' ? null : Number(raw)
+  selectedPlaceLabel.value = ''
   locationError.value = ''
 }
 function toggleAmenity(slug: string) {
@@ -754,6 +791,20 @@ const courtFormTitle = computed(() => {
                 {{ locatingClub ? t('common.loading') : t('owner.settingsPage.useCurrentLocation') }}
               </button>
             </div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input v-model="locationSearchQuery" type="search" maxlength="160" class="neo-input min-w-0 flex-1" :placeholder="t('owner.settingsPage.locationSearchPlaceholder')" @keydown.enter.prevent="searchClubLocation">
+              <button type="button" class="rounded-lg border border-brand-primary px-3 py-2 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white disabled:opacity-60" :disabled="locationSearchBusy" @click="searchClubLocation">
+                {{ locationSearchBusy ? t('common.loading') : t('owner.settingsPage.locationSearchButton') }}
+              </button>
+            </div>
+            <p v-if="locationSearchError" class="text-xs text-red-700" role="status">{{ locationSearchError }}</p>
+            <div v-if="locationSearchResults.length" class="space-y-1" aria-live="polite">
+              <button v-for="place in locationSearchResults" :key="`${place.lat},${place.lng}`" type="button" class="block w-full rounded-lg border px-3 py-2 text-start text-xs hover:border-brand-primary hover:bg-brand-primary/5" :class="selectedPlaceLabel === place.label ? 'border-brand-primary bg-brand-primary/5' : 'border-brand-gray-200'" @click="selectClubLocation(place)">
+                {{ place.label }}
+              </button>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="block text-[10px] text-brand-gray-600">© OpenStreetMap contributors</a>
+            </div>
+            <p v-if="selectedPlaceLabel" class="text-xs text-brand-primary">{{ t('owner.settingsPage.locationSelected') }}: {{ selectedPlaceLabel }}</p>
             <p v-if="locationError" class="text-xs text-red-700">{{ locationError }}</p>
             <div class="grid grid-cols-2 gap-2">
               <label class="block text-sm">
