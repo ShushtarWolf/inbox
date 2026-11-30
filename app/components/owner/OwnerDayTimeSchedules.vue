@@ -29,7 +29,7 @@ const sharedRange = computed(() => {
 
 function endAfter(start: string, end: string): string {
   if (isEndAfterStart(start, end)) return end
-  const options = props.options || ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00']
+  const options = props.options || ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00']
   const startMin = timeToMinutes(start)
   const next = options.find((time) => timeToMinutes(time) > startMin)
   return next || start

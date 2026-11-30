@@ -1,30 +1,11 @@
 import { confirmPaymentAndSync, markPaymentFailedAndSync } from '../../../utils/paymentSync'
 import { isDefinitivePaymentFailure } from '#shared/paymentFailure.ts'
 import { isPaymentCallbackOk, readPaymentCallbackFields } from '#shared/paymentCallback.ts'
+import { paymentReturnPath } from '../../../utils/paymentReturn'
+import { receiptSigningSecret } from '../../../utils/receipt'
 
 /** Only bank/IPG providers may confirm via the public browser return URL. */
 const PUBLIC_CALLBACK_PROVIDERS = new Set(['sep'])
-
-function redirectForPayment(
-  payment: { purpose?: string | null; metadataJson?: string | null } | null | undefined,
-  outcome: 'success' | 'cancelled' | 'error',
-) {
-  if (payment?.purpose === 'topup') {
-    return `/athlete/wallet?payment=${outcome}`
-  }
-  if (payment?.purpose === 'competition') {
-    return `/athlete/competitions?payment=${outcome}`
-  }
-  if (payment?.metadataJson) {
-    try {
-      const meta = JSON.parse(payment.metadataJson) as { receiptToken?: string }
-      if (meta.receiptToken) return `/r/${encodeURIComponent(meta.receiptToken)}?payment=${outcome}`
-    } catch {
-      // fall through
-    }
-  }
-  return `/athlete/bookings?payment=${outcome}`
-}
 
 /**
  * IPG return URL (GET or POST).
@@ -61,6 +42,7 @@ export default defineEventHandler(async (event) => {
     where: { providerRef },
     select: {
       id: true,
+      bookingId: true,
       provider: true,
       purpose: true,
       metadataJson: true,
@@ -79,7 +61,7 @@ export default defineEventHandler(async (event) => {
     } catch (err) {
       console.error('[payments:callback:fail]', paymentRow.provider, providerRef, err)
     }
-    return sendRedirect(event, redirectForPayment(paymentRow, 'cancelled'))
+    return sendRedirect(event, paymentReturnPath(paymentRow, 'cancelled', receiptSigningSecret))
   }
 
   try {
@@ -88,7 +70,7 @@ export default defineEventHandler(async (event) => {
       paymentRow.provider,
       refNum ? { refNum } : undefined,
     )
-    return sendRedirect(event, redirectForPayment(paymentRow, 'success'))
+    return sendRedirect(event, paymentReturnPath(paymentRow, 'success', receiptSigningSecret))
   } catch (err) {
     console.error('[payments:callback:confirm]', paymentRow.provider, providerRef, err)
     // Transport errors, foreign RefNums, and incomplete verify bodies stay payable.
@@ -100,6 +82,6 @@ export default defineEventHandler(async (event) => {
         // ignore secondary failure
       }
     }
-    return sendRedirect(event, redirectForPayment(paymentRow, 'error'))
+    return sendRedirect(event, paymentReturnPath(paymentRow, 'error', receiptSigningSecret))
   }
 })
