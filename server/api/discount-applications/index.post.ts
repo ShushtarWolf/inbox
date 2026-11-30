@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
     if (!proofUrls.length) {
       throw createError({ statusCode: 400, statusMessage: 'At least one proof image required' })
     }
-    if (!Boolean(body?.ownershipConfirmed)) {
+    if (!body?.ownershipConfirmed) {
       throw createError({ statusCode: 400, statusMessage: 'OWNERSHIP_REQUIRED' })
     }
   }
