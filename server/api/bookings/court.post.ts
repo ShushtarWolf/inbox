@@ -42,6 +42,7 @@ import { rethrowSlotConflict, SlotNotAvailableError } from '../../utils/prismaEr
 import { assertSlotBookable } from '../../utils/reservations'
 import { assertExternalBookingAllowedIfEnabled } from '../../utils/externalBookingGuard'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
+import { bookingTrackingCode } from '../../utils/receipt'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -401,6 +402,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     id: primaryBookingId,
+    trackingCode: bookingTrackingCode(primaryBookingId),
     paymentStatus,
     bookingIds,
     totalAmount,

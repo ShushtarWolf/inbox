@@ -25,6 +25,7 @@ export function useCourtBooking() {
   const feedbackTone = ref<'success' | 'error'>('success')
   const createdBookingId = ref<string | null>(null)
   const createdBookingIds = ref<string[]>([])
+  const createdTrackingCode = ref('')
   const lastPaymentStatus = ref<string | null>(null)
   const bookedTotal = ref<number | null>(null)
   const done = ref(false)
@@ -46,6 +47,7 @@ export function useCourtBooking() {
     feedbackTone.value = 'success'
     createdBookingId.value = null
     createdBookingIds.value = []
+    createdTrackingCode.value = ''
     lastPaymentStatus.value = null
     bookedTotal.value = null
     done.value = false
@@ -150,6 +152,7 @@ export function useCourtBooking() {
     try {
       const result = await $fetch<{
         id: string
+        trackingCode: string
         paymentStatus: string
         bookingIds?: string[]
         totalAmount?: number
@@ -221,6 +224,7 @@ export function useCourtBooking() {
     try {
       const result = await $fetch<{
         id: string
+        trackingCode: string
         paymentStatus: string
         bookingIds?: string[]
         totalAmount?: number
@@ -259,6 +263,7 @@ export function useCourtBooking() {
   async function afterBookingCreated(
     result: {
       id: string
+      trackingCode: string
       paymentStatus: string
       bookingIds?: string[]
       totalAmount?: number
@@ -267,6 +272,7 @@ export function useCourtBooking() {
   ) {
     createdBookingId.value = result.id
     createdBookingIds.value = result.bookingIds?.length ? result.bookingIds : [result.id]
+    createdTrackingCode.value = result.trackingCode
     lastPaymentStatus.value = result.paymentStatus
     bookedTotal.value = result.totalAmount ?? null
     feedbackTone.value = 'success'
@@ -386,6 +392,7 @@ export function useCourtBooking() {
     feedbackTone,
     createdBookingId,
     createdBookingIds,
+    createdTrackingCode,
     lastPaymentStatus,
     bookedTotal,
     done,

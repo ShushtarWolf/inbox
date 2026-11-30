@@ -1,0 +1,45 @@
+import { parseReceiptToken, signReceiptToken } from '#shared/receiptToken.ts'
+
+type PaymentReturn = {
+  purpose?: string | null
+  metadataJson?: string | null
+  bookingId?: string | null
+}
+
+export function paymentReturnPath(
+  payment: PaymentReturn | null | undefined,
+  outcome: 'success' | 'cancelled' | 'error',
+  secret: string | (() => string),
+) {
+  if (payment?.purpose === 'topup') {
+    return `/athlete/wallet?payment=${outcome}`
+  }
+  if (payment?.purpose === 'competition') {
+    return `/athlete/competitions?payment=${outcome}`
+  }
+  const signingSecret = typeof secret === 'function' ? secret() : secret
+
+  let receiptToken = ''
+  if (payment?.metadataJson) {
+    try {
+      const meta = JSON.parse(payment.metadataJson) as { receiptToken?: unknown }
+      if (typeof meta.receiptToken === 'string') receiptToken = meta.receiptToken.trim()
+    }
+    catch {
+      // Older or malformed payment metadata may not contain a receipt token.
+    }
+  }
+
+  // Keep a valid existing token (including a season's primary booking token).
+  if (receiptToken && parseReceiptToken(receiptToken, signingSecret)) {
+    return `/r/${encodeURIComponent(receiptToken)}?payment=${outcome}`
+  }
+
+  // Booking payments created before receipt tokens were persisted still have bookingId.
+  if (payment?.bookingId) {
+    const token = signReceiptToken(payment.bookingId, signingSecret)
+    return `/r/${encodeURIComponent(token)}?payment=${outcome}`
+  }
+
+  return `/athlete/bookings?payment=${outcome}`
+}
