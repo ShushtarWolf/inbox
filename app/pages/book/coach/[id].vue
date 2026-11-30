@@ -8,7 +8,11 @@ const localePath = useLocalePath()
 const id = route.params.id as string
 const { user, fetch: fetchAuth } = useAuth()
 const { activeRole, heldRoles, rememberRole } = usePlatformRoles()
-const { onlineEnabled, startCheckout } = useCheckout()
+const { onlineEnabled, startCheckout, canCoverWithWallet, canSplitWithWallet } = useCheckout()
+const { data: walletData, refresh: refreshWallet } = useAuthedFetch<{ balance?: number }>('/api/wallet', {
+  immediate: false,
+  watch: false,
+})
 const { smsPhase, multiReady } = useSmsCapability()
 const { formatCurrency, formatTimeRange, formatHours } = useFormatters()
 const { today } = useLocalDate()
@@ -27,6 +31,18 @@ const joiningWaitlist = ref(false)
 const feedback = ref('')
 const feedbackTone = ref<'success' | 'error'>('success')
 const bookedPrice = ref<number | null>(null)
+const useWalletCredit = ref(false)
+const walletBalance = computed(() => Number(walletData.value?.balance || 0))
+const sessionPrice = computed(() => Number(availability.value?.sessionPrice || coach.value?.sessionPrice || 0))
+const walletCoversSession = computed(() => canCoverWithWallet(walletBalance.value, sessionPrice.value, 'PENDING_ONLINE'))
+const walletSplitsSession = computed(() => canSplitWithWallet(walletBalance.value, sessionPrice.value, 'PENDING_ONLINE'))
+const showWalletChoice = computed(() => Boolean(user.value) && onlineEnabled.value && (walletCoversSession.value || walletSplitsSession.value))
+const walletChoiceLabel = computed(() => walletSplitsSession.value
+  ? t('booking.payFromWalletAndGateway', {
+      wallet: formatCurrency(Math.min(walletBalance.value, sessionPrice.value)),
+      remainder: formatCurrency(Math.max(0, sessionPrice.value - walletBalance.value)),
+    })
+  : t('booking.payFromWallet'))
 
 type CoachBookingClub = {
   slug?: string
@@ -98,6 +114,14 @@ watch(startTime, () => {
   syncBookingQuery()
 })
 
+watch(
+  () => Boolean(user.value),
+  (loggedIn) => {
+    if (loggedIn) refreshWallet()
+  },
+  { immediate: true },
+)
+
 function selectedAvailabilitySlot() {
   return availability.value?.slots?.find((slot: { startTime: string }) => slot.startTime === startTime.value)
     || availability.value?.slots?.[0]
@@ -140,19 +164,27 @@ async function confirm() {
     feedbackTone.value = 'success'
     feedback.value = t('booking.successCoachOnline')
     // Payment required → straight to the gateway (Pay button stays as retry on stall).
-    await pay()
+    await pay(useWalletCredit.value)
   } catch (error: unknown) {
     feedbackTone.value = 'error'
     feedback.value = fetchErrorMessage(error, t('booking.actionFailed'))
   }
 }
 
-async function pay() {
+async function pay(withWallet = false) {
   if (!bookedSessionId.value || paying.value) return
   paying.value = true
   feedback.value = ''
   try {
-    await startCheckout({ coachSessionId: bookedSessionId.value })
+    const useWallet = withWallet
+      ? walletCoversSession.value ? true : walletSplitsSession.value ? 'partial' : false
+      : false
+    const checkout = await startCheckout({ coachSessionId: bookedSessionId.value, useWallet })
+    if (checkout.intent.status === 'PAID') {
+      feedbackTone.value = 'success'
+      feedback.value = useWallet ? t('booking.walletPaidSuccess') : t('booking.paymentSuccess')
+      await refreshWallet()
+    }
   } catch (error: unknown) {
     feedbackTone.value = 'error'
     feedback.value = fetchErrorMessage(error, t('booking.actionFailed'))
@@ -264,6 +296,15 @@ onMounted(() => {
         :cancel-note="t('booking.costCancelHint')"
       />
 
+      <label
+        v-if="!done && showWalletChoice"
+        for="coach-book-use-wallet"
+        class="canva-panel flex cursor-pointer items-start gap-3 text-sm"
+      >
+        <input id="coach-book-use-wallet" v-model="useWalletCredit" type="checkbox" class="mt-1 accent-brand-primary">
+        <span class="font-medium text-brand-navy">{{ walletChoiceLabel }}</span>
+      </label>
+
       <div
         v-if="!done"
         class="venus-sticky-action space-y-2"
@@ -308,7 +349,7 @@ onMounted(() => {
         class="canva-gate-btn-primary mt-2 w-full"
         :class="{ 'canva-cta-busy': paying }"
         :aria-busy="paying"
-        @click="pay"
+        @click="pay(useWalletCredit)"
       >{{ paying ? t('booking.redirectingToGateway') : t('booking.payNow') }}</button>
       <p v-else-if="!onlineEnabled" class="text-sm text-brand-error">{{ t('booking.onlinePaymentsRequired') }}</p>
       <NuxtLink

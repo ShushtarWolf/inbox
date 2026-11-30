@@ -12,7 +12,7 @@ export function useCourtBooking() {
   const { user } = useAuth()
   const { openLogin } = useAuthFlow()
   const { fetchErrorMessage } = useFetchError()
-  const { onlineEnabled, startCheckout, canPayOnline, canCoverWithWallet } = useCheckout()
+  const { onlineEnabled, startCheckout, canPayOnline, canCoverWithWallet, canSplitWithWallet } = useCheckout()
   const { smsLive } = useSmsCapability()
   const { data: walletData, refresh: refreshWallet } = useAuthedFetch<{ balance?: number }>('/api/wallet', {
     immediate: false,
@@ -99,6 +99,12 @@ export function useCourtBooking() {
   /** Pre-booking: balance covers amount (no payment row yet). */
   function walletCoversAmount(amount?: number | null) {
     return canCoverBookingWithWallet(walletBalance.value, Number(amount || 0))
+  }
+
+  function canUseWalletForAmount(amount?: number | null, paymentStatus?: string | null) {
+    const value = Number(amount || 0)
+    return canCoverWithWallet(walletBalance.value, value, paymentStatus)
+      || canSplitWithWallet(walletBalance.value, value, paymentStatus)
   }
 
   function bookingSuccessFeedback(
@@ -279,12 +285,19 @@ export function useCourtBooking() {
     feedback.value = bookingSuccessFeedback(result, opts)
 
     const amount = result.totalAmount ?? 0
-    const useWallet = Boolean(
+    const fullWalletCheckout = Boolean(
       opts.preferWallet
       && canCoverWithWallet(walletBalance.value, amount, result.paymentStatus),
     )
+    const partialWalletCheckout = Boolean(
+      opts.preferWallet
+      && !fullWalletCheckout
+      && canSplitWithWallet(walletBalance.value, amount, result.paymentStatus),
+    )
+    const useWallet = fullWalletCheckout || partialWalletCheckout
+    const useWalletMode = fullWalletCheckout ? true : partialWalletCheckout ? 'partial' : false
     const payAtClub = result.paymentStatus === 'PAY_AT_CLUB' && amount > 0
-    const goGateway = !payAtClub && !useWallet && onlineEnabled.value && canPayOnline(result.paymentStatus)
+    const goGateway = !payAtClub && !fullWalletCheckout && onlineEnabled.value && canPayOnline(result.paymentStatus)
     const confirmFree = !payAtClub && !useWallet && amount === 0 && canPayOnline(result.paymentStatus)
     // Payment required → go straight to the gateway; don't flip to the done
     // («مشاهده رزروها») state first. On stall the Pay CTA re-checkouts the same booking.
@@ -293,10 +306,12 @@ export function useCourtBooking() {
     if (useWallet) {
       paying.value = true
       try {
-        await startCheckout({ bookingId: result.id, useWallet: true })
-        lastPaymentStatus.value = 'PAID'
-        feedback.value = t('booking.walletPaidSuccess')
-        await refreshWallet()
+        const checkout = await startCheckout({ bookingId: result.id, useWallet: useWalletMode })
+        if (checkout.intent.status === 'PAID') {
+          lastPaymentStatus.value = 'PAID'
+          feedback.value = t('booking.walletPaidSuccess')
+          await refreshWallet()
+        }
       }
       catch (checkoutError: unknown) {
         feedbackTone.value = 'error'
@@ -363,9 +378,18 @@ export function useCourtBooking() {
     if (!id) return
     paying.value = true
     try {
-      await startCheckout({ bookingId: id, useWallet: true })
-      feedbackTone.value = 'success'
-      feedback.value = t('booking.walletPaidSuccess')
+      const amount = bookedTotal.value
+      const useWalletMode = canCoverWithWallet(walletBalance.value, amount, lastPaymentStatus.value)
+        ? true
+        : canSplitWithWallet(walletBalance.value, amount, lastPaymentStatus.value)
+          ? 'partial'
+          : true
+      const checkout = await startCheckout({ bookingId: id, useWallet: useWalletMode })
+      if (checkout.intent.status === 'PAID') {
+        feedbackTone.value = 'success'
+        feedback.value = t('booking.walletPaidSuccess')
+        await refreshWallet()
+      }
     }
     catch (error: unknown) {
       feedbackTone.value = 'error'
@@ -398,6 +422,7 @@ export function useCourtBooking() {
     done,
     onlineEnabled,
     walletBalance,
+    canUseWalletForAmount,
     resetBookingState,
     bookingReturnTo,
     gateGuestAuth,

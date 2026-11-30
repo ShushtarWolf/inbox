@@ -74,6 +74,7 @@ const {
   feedbackTone,
   done,
   onlineEnabled,
+  walletBalance,
   createdBookingId,
   createdTrackingCode,
   lastPaymentStatus,
@@ -83,6 +84,7 @@ const {
   createSeasonBookings,
   payBooking,
   payBookingWithWallet,
+  canUseWalletForAmount,
   walletCoversAmount,
 } = useCourtBooking()
 
@@ -403,8 +405,18 @@ const showCashAtClubChoice = computed(() =>
 const showWalletCta = computed(() =>
   paymentChoice.value !== 'cash_at_club'
   && Boolean(user.value)
-  && walletCoversAmount(totalAmount.value),
+  && canUseWalletForAmount(totalAmount.value, lastPaymentStatus.value || 'PENDING_ONLINE')
+  && (!seasonActive.value || walletCoversAmount(totalAmount.value)),
 )
+const walletCtaLabel = computed(() => {
+  if (payBusy.value) return t('common.loading')
+  if (walletCoversAmount(totalAmount.value)) return t('booking.payFromWallet')
+  const walletPart = Math.min(Math.max(0, walletBalance.value), totalAmount.value)
+  return t('booking.payFromWalletAndGateway', {
+    wallet: formatCurrency(walletPart),
+    remainder: formatCurrency(totalAmount.value - walletPart),
+  })
+})
 
 const slotCourtIds = computed(() =>
   uniqueOrdered(props.slots.map((s) => s.courtId).filter((id): id is string => Boolean(id))),
@@ -1107,7 +1119,7 @@ async function submit(preferWallet = false) {
             :aria-busy="payBusy"
             @click="submit(true)"
           >
-            {{ payBusy ? t('common.loading') : t('booking.payFromWallet') }}
+            {{ walletCtaLabel }}
           </button>
         </template>
       </div>
