@@ -1,0 +1,38 @@
+import { financeIncomeAmount } from './bookingPayment.ts'
+import { countsTowardCollectedRevenue } from './ownerRevenue.ts'
+
+export type FinanceLedgerIncomePayment = {
+  amount: number
+  method?: string | null
+  status?: string | null
+  metadataJson?: string | null
+}
+
+/**
+ * Income column for owner finance ledger (list, Excel, detail sheet).
+ * Active rows: same as {@link financeIncomeAmount} (receivables + charged checkouts).
+ * Cancelled rows: only PAID money that still counts toward collected revenue (kept in-window
+ * online cancel). Expired IPG holds, FAILED/REFUNDED, and never-paid cancels show 0 — not
+ * checkout intent or slot list price.
+ */
+export function financeLedgerIncomeAmount(
+  bookingStatus: string,
+  payment: FinanceLedgerIncomePayment | null | undefined,
+  listPrice: number,
+  opts?: { deskHold?: boolean; clubDeskHold?: boolean },
+): number {
+  if (bookingStatus === 'CANCELLED') {
+    if (!payment || payment.status !== 'PAID') return 0
+    if (!countsTowardCollectedRevenue({
+      amount: payment.amount,
+      method: payment.method,
+      status: payment.status,
+      bookingStatus: 'CANCELLED',
+      metadataJson: payment.metadataJson,
+    })) {
+      return 0
+    }
+    return payment.amount
+  }
+  return financeIncomeAmount(payment, listPrice, opts)
+}

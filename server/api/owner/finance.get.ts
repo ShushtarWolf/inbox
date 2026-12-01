@@ -5,6 +5,7 @@ import {
   seriesRegisteredSessionCount,
 } from '#shared/athleteSeason.ts'
 import { countsTowardRevenue, financeIncomeAmount, financeSessionValue, isUnpaidPaymentStatus } from '#shared/bookingPayment.ts'
+import { financeLedgerIncomeAmount } from '#shared/financeLedgerIncome.ts'
 import { parsePaymentMetadata, readDeskCashReturn } from '#shared/cancelRefund.ts'
 import { resolveFinanceDiscount } from '#shared/financeDiscount.ts'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
@@ -117,21 +118,27 @@ export default defineEventHandler(async (event) => {
   }
 
   function amountOfBooking(booking: {
+    status: string
     source?: string | null
     packageDraftId?: string | null
     coachId?: string | null
-    payment?: { amount: number; id?: string } | null
+    payment?: { amount: number; status?: string; method?: string; metadataJson?: string | null; id?: string } | null
     slot: { price: number; displayStatus?: string | null }
   }) {
     const clubDeskHold = isClubDeskHoldBooking(booking)
-    return financeIncomeAmount(booking.payment, booking.slot.price, {
+    const holdOpts = {
       deskHold: booking.slot.displayStatus === 'BLOCKED',
       clubDeskHold,
-    })
+    }
+    return financeLedgerIncomeAmount(booking.status, booking.payment, booking.slot.price, holdOpts)
   }
 
-  function amountOfSession(session: { payment?: { amount: number } | null; price: number }) {
-    return financeIncomeAmount(session.payment, session.price)
+  function amountOfSession(session: {
+    status: string
+    payment?: { amount: number; status?: string; method?: string; metadataJson?: string | null } | null
+    price: number
+  }) {
+    return financeLedgerIncomeAmount(session.status, session.payment, session.price)
   }
 
   /** Ops-only list value — never folded into collected income. */
