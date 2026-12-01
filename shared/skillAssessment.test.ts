@@ -26,6 +26,15 @@ describe('skillAssessment wizard', () => {
     }
   })
 
+  it('uses staff tennis serve and ground-stroke labels', () => {
+    const q = getSkillAssessmentQuestionnaire('tennis')
+    const serve = q.find((row) => row.id === 'tennis-serve')!
+    const ground = q.find((row) => row.id === 'tennis-ground')!
+    expect(serve.options.map((o) => o.label)).toEqual(['ضعیف', 'متوسط', 'قوی', 'بسیار قوی'])
+    expect(ground.options.map((o) => o.label)).toEqual(['ضعیف', 'متوسط', 'قوی', 'خیلی قوی'])
+    expect(ground.options[3]?.description).toContain('سرعت بالا')
+  })
+
   it('scores beginner below intermediate and advanced', () => {
     const beginner = computeRatingFromWizard('padel', [0, 0, 0, 0, 0, 0])
     const mid = computeRatingFromWizard('padel', [1, 1, 1, 1, 1, 1])

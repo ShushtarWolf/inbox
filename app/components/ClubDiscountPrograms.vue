@@ -47,6 +47,7 @@ const loading = ref(false)
 const applyProgram = ref<Program | null>(null)
 const proofUrls = ref<string[]>([])
 const note = ref('')
+const ownershipConfirmed = ref(false)
 const submitting = ref(false)
 const formError = ref('')
 const proofSlot = ref(0)
@@ -86,6 +87,7 @@ function openApply(program: Program) {
   applyProgram.value = program
   proofUrls.value = []
   note.value = ''
+  ownershipConfirmed.value = false
   formError.value = ''
   proofSlot.value = 0
 }
@@ -110,6 +112,10 @@ async function submitApply() {
     formError.value = t('clubs.discountProofRequired')
     return
   }
+  if (!ownershipConfirmed.value) {
+    formError.value = t('clubs.discountOwnershipRequired')
+    return
+  }
   submitting.value = true
   formError.value = ''
   try {
@@ -119,6 +125,7 @@ async function submitApply() {
         programId: applyProgram.value.id,
         proofUrls: proofUrls.value,
         note: note.value.trim() || null,
+        ownershipConfirmed: ownershipConfirmed.value,
       },
     })
     submitting.value = false
@@ -234,11 +241,30 @@ async function submitApply() {
           <input v-model="note" class="neo-input" :placeholder="t('clubs.discountNotePlaceholder')">
         </AppFormField>
 
+        <p class="text-xs leading-relaxed text-brand-gray-600">
+          {{ t('clubs.discountOwnershipHint') }}
+        </p>
+
+        <label
+          for="club-discount-ownership"
+          class="flex items-start gap-2 text-sm leading-relaxed text-brand-navy"
+        >
+          <input
+            id="club-discount-ownership"
+            v-model="ownershipConfirmed"
+            type="checkbox"
+            class="mt-0.5 size-4 shrink-0 accent-brand-primary"
+            :disabled="submitting"
+            :aria-invalid="Boolean(formError) && !ownershipConfirmed"
+          >
+          <span>{{ t('clubs.discountOwnershipConfirm') }}</span>
+        </label>
+
         <p v-if="formError" class="venus-alert-error">{{ formError }}</p>
         <button
           type="button"
           class="canva-black-cta"
-          :disabled="submitting || !proofUrls.length"
+          :disabled="submitting || !proofUrls.length || !ownershipConfirmed"
           @click="submitApply"
         >
           {{ submitting ? t('common.loading') : t('clubs.discountSubmit') }}

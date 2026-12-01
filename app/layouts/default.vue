@@ -60,6 +60,17 @@ onMounted(() => {
     class="flex min-h-dvh flex-col min-[431px]:pb-0"
     :class="reserveTabBar ? 'pb-[calc(var(--sz-tab-bar-height)+var(--sz-safe-bottom))]' : ''"
   >
+    <div
+      v-if="user && canSwitchRole"
+      class="hidden max-[430px]:flex items-center justify-end border-b border-brand-gray-200 bg-brand-cream px-4 py-2"
+    >
+      <NuxtLink
+        :to="localePath('/choose-role')"
+        class="text-xs font-semibold text-brand-primary"
+      >
+        {{ t('auth.changeRole') }}
+      </NuxtLink>
+    </div>
     <div class="hidden min-[431px]:block">
       <AppTopBar :nav="nav" variant="publicHead" max-width-class="max-w-[1180px]">
         <template #actions>

@@ -3,10 +3,14 @@
  * Shared public phone chrome: inboxs logo (always → home) + login / signed-in shortcut.
  * Optional backTo keeps funnel pages escapable without relying only on bottom nav.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** Locale path or path+query for back (e.g. `/clubs` or `/clubs/foo`). */
   backTo?: string
-}>()
+  /** Hide multi-role switcher (club detail keeps role change in account chrome). */
+  hideRoleSwitch?: boolean
+}>(), {
+  hideRoleSwitch: false,
+})
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -68,7 +72,7 @@ onMounted(() => {
         {{ welcomeLabel }}
       </NuxtLink>
       <NuxtLink
-        v-if="canSwitchRole"
+        v-if="canSwitchRole && !hideRoleSwitch"
         :to="localePath('/choose-role')"
         class="text-center text-[11px] font-semibold text-brand-primary"
       >

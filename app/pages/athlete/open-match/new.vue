@@ -4,19 +4,24 @@ definePageMeta({ layout: 'dashboard-athlete', middleware: ['auth', 'role'], role
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
-const { formatFaDigits } = useFormatters()
-const { openMatchFillCutoffHours, openMatchClubAllowlist } = usePilotFlags()
-const { openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
+const { formatFaDigits, formatIsoDate, formatTimeLabel } = useFormatters()
+const { openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchGate, openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
 
 const clubSlug = computed(() => {
   const fromQuery = route.query.club
   if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim()
-  if (openMatchClubAllowlist.value[0]) return openMatchClubAllowlist.value[0]!
-  return 'iust-tennis'
+  const allowlist = openMatchGate.value?.allowlist || []
+  if (allowlist.length > 0) return allowlist[0]!
+  return ''
 })
 
+const canLoadClub = computed(() => openMatchGateEnabled.value && Boolean(clubSlug.value))
+
 const { data: clubData, pending, execute: loadClub } = useFetch<{
+  nameFa: string
+  nameEn?: string | null
   courts: Array<{
     id: string
     nameFa: string
@@ -25,13 +30,14 @@ const { data: clubData, pending, execute: loadClub } = useFetch<{
   }>
   nextSlots: Array<{
     id: string
+    date: string
     startTime: string
     endTime: string
     courtNameFa: string
   }>
-}>(() => `/api/clubs/${clubSlug.value}`, { immediate: false, lazy: true })
+}>(() => (clubSlug.value ? `/api/clubs/${clubSlug.value}` : null), { immediate: false, lazy: true })
 
-watch(openMatchGateEnabled, (on) => {
+watch(canLoadClub, (on) => {
   if (on) loadClub()
 }, { immediate: true })
 
@@ -54,6 +60,8 @@ const courtByName = computed(() => {
   return map
 })
 
+const clubNameFa = computed(() => clubData.value?.nameFa?.trim() || '')
+
 const slots = computed(() => {
   return (clubData.value?.nextSlots || []).map((s) => {
     const court = courtByName.value.get(s.courtNameFa)
@@ -63,10 +71,20 @@ const slots = computed(() => {
       endTime: s.endTime,
       courtName: s.courtNameFa,
       sportId: court?.sportId || '',
-      date: '',
+      date: s.date || '',
     }
   })
 })
+
+function slotOptionLabel(s: { courtName: string, date: string, startTime: string }) {
+  const parts: string[] = []
+  if (clubNameFa.value) parts.push(clubNameFa.value)
+  if (s.date) parts.push(formatIsoDate(s.date))
+  parts.push(s.courtName)
+  const head = parts.join(' · ')
+  const time = formatTimeLabel(s.startTime)
+  return `${head} — ${time}`
+}
 
 watch(slots, (list) => {
   if (!form.slotId && list[0]) {
@@ -83,6 +101,15 @@ watch(() => form.slotId, (id) => {
 const actionError = ref('')
 const actionPending = ref(false)
 
+function openMatchPublishError(err: unknown) {
+  const extracted = extractHttpError(err)
+  const statusMessage = extracted.statusMessage
+  if (statusMessage) {
+    return fetchErrorMessage({ data: { statusMessage } }, t('common.error'))
+  }
+  return fetchErrorMessage(err, t('common.error'))
+}
+
 async function publish() {
   actionError.value = ''
   actionPending.value = true
@@ -93,7 +120,7 @@ async function publish() {
     })
     await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
   } catch (err) {
-    actionError.value = fetchErrorMessage(err, t('common.error'))
+    actionError.value = openMatchPublishError(err)
   } finally {
     actionPending.value = false
   }
@@ -114,6 +141,12 @@ async function publish() {
       icon="groups"
     />
 
+    <CanvaEmptyState
+      v-else-if="!clubSlug"
+      :title="t('openMatch.noPilotClub')"
+      icon="groups"
+    />
+
     <section v-else-if="pending" class="text-sm text-silver">
       …
     </section>
@@ -123,8 +156,7 @@ async function publish() {
         {{ t('openMatch.selectSlot') }}
         <select v-model="form.slotId" class="mt-1 w-full border border-brand-gray-200 p-2 bg-white text-sm" dir="rtl">
           <option v-for="s in slots" :key="s.id" :value="s.id">
-            {{ s.courtName }} —
-            <bdi dir="ltr">{{ s.date }} {{ s.startTime }}</bdi>
+            {{ slotOptionLabel(s) }}
           </option>
         </select>
       </label>

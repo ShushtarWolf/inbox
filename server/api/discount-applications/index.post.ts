@@ -53,8 +53,13 @@ export default defineEventHandler(async (event) => {
       excludeUserId: user.id,
     })
   }
-  else if (!proofUrls.length) {
-    throw createError({ statusCode: 400, statusMessage: 'At least one proof image required' })
+  else {
+    if (!proofUrls.length) {
+      throw createError({ statusCode: 400, statusMessage: 'At least one proof image required' })
+    }
+    if (!body?.ownershipConfirmed) {
+      throw createError({ statusCode: 400, statusMessage: 'OWNERSHIP_REQUIRED' })
+    }
   }
 
   const existingMembership = await prisma.discountMembership.findFirst({
@@ -80,7 +85,7 @@ export default defineEventHandler(async (event) => {
   const proofUrlsJson = JSON.stringify(proofUrls)
   const fullName = isStudent ? normalizeApplicantFullName(body?.fullName || '') : null
   const studentNumber = isStudent ? normalizeStudentNumber(body?.studentNumber || '') : null
-  const ownershipConfirmed = isStudent ? Boolean(body?.ownershipConfirmed) : false
+  const ownershipConfirmed = Boolean(body?.ownershipConfirmed)
   const ownershipConfirmedAt = ownershipConfirmed ? new Date() : null
 
   const row = existing
