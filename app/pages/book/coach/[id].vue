@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mustSwitchToAthletePanel } from '#shared/roles.ts'
-import { bookingTrackingCode } from '#shared/receiptToken.ts'
+import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 
 const route = useRoute()
 const router = useRouter()

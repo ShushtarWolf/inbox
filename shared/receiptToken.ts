@@ -1,9 +1,6 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 
-export function bookingTrackingCode(bookingId: string) {
-  const n = parseInt(createHash('sha256').update(`track:${bookingId}`).digest('hex').slice(0, 8), 16)
-  return String(1000000 + (n % 9000000))
-}
+export { bookingTrackingCode } from './bookingTrackingCode.ts'
 
 export function signReceiptToken(bookingId: string, secret: string) {
   const sig = createHmac('sha256', secret).update(bookingId).digest('base64url').slice(0, 10)
