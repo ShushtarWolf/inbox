@@ -3,7 +3,7 @@ import { PERSIAN_MONTHS, isoToJalaali } from '#shared/jalali.ts'
 import { applyDiscountPercent, normalizeDiscountCode } from '#shared/discountCode.ts'
 import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { uniqueOrdered } from '#shared/courtSlotSelection.ts'
-import { bookingTrackingCode } from '#shared/receiptToken.ts'
+import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 import {
   minAvailableEquipmentAcrossTimes,
   normalizeSlotTime,

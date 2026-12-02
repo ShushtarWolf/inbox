@@ -3,7 +3,7 @@
  * Soft-land when class packages are off; otherwise load OPEN package detail for booking.
  */
 import { fetchErrorMessage } from '~/composables/useFetchError'
-import { bookingTrackingCode } from '#shared/receiptToken.ts'
+import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
