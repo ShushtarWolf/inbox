@@ -5,7 +5,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const { formatCurrency, formatIsoDate, formatFaDigits } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchFillCutoffHours, openMatchSplitEnabled } = usePilotFlags()
 const {
   openMatchAthleteVisible,
   openMatchGateEnabled,
@@ -15,6 +15,10 @@ const { fetchErrorMessage } = useFetchError()
 
 const sportFilter = ref('all')
 const paymentFilter = ref('all')
+
+watch(openMatchSplitEnabled, (on) => {
+  if (!on) paymentFilter.value = 'all'
+}, { immediate: true })
 
 const { data: skills, refresh: refreshSkills, execute: loadSkills } = useAuthedFetch<Array<{
   sportId: string
@@ -159,8 +163,11 @@ onMounted(async () => {
     />
 
     <template v-else>
-      <p class="text-xs leading-relaxed text-brand-gray-500">
+      <p v-if="openMatchSplitEnabled" class="text-xs leading-relaxed text-brand-gray-500">
         {{ t('openMatch.splitFillCutoffHint', { hours: formatFaDigits(String(openMatchFillCutoffHours)) }) }}
+      </p>
+      <p v-else class="text-xs leading-relaxed text-brand-gray-500">
+        {{ t('openMatch.pilotHostPaysOnly') }}
       </p>
       <div class="flex flex-wrap gap-2 text-sm">
         <button
@@ -182,7 +189,7 @@ onMounted(async () => {
           {{ s.nameFa }}
         </button>
       </div>
-      <div class="flex flex-wrap gap-2 text-sm">
+      <div v-if="openMatchSplitEnabled" class="flex flex-wrap gap-2 text-sm">
         <button
           type="button"
           class="border border-brand-gray-200 px-3 py-1"

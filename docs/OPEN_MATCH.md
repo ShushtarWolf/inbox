@@ -1,24 +1,33 @@
 # Open match (هم‌بازی)
 
-## Fill cutoff (SPLIT_ONLINE)
+## Pilot defaults (1-club)
 
-Unfilled **split-online** matches are auto-cancelled when `fillCutoffAt` passes (admin/cron: `POST /api/admin/open-matches/expire-unfilled`).
-
-| Setting | Default | Floor |
+| Env | Default | Notes |
 | --- | --- | --- |
-| `OPEN_MATCH_FILL_CUTOFF_MINUTES` / `NUXT_PUBLIC_OPEN_MATCH_FILL_CUTOFF_MINUTES` | **1440** (24 hours before slot start) | **60** |
+| `OPEN_MATCH_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_ENABLED` | off | Master gate |
+| `OPEN_MATCH_SPLIT_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED` | **off** | HOST_PAYS-only pilot; creating `SPLIT_ONLINE` returns `OPEN_MATCH_SPLIT_DISABLED` |
+| `OPEN_MATCH_CLUB_ALLOWLIST` | empty = all clubs | Production pilot: `iust-tennis` (`PILOT_CLUB_SLUG`) |
 
-Implementation: `shared/openMatch.ts` → `openMatchFillCutoffMinutes`, `computeOpenMatchFillCutoffAt`.
+## Fill cutoff
+
+| Mode | Default cutoff before slot start | Auto-expire |
+| --- | --- | --- |
+| **HOST_PAYS** | **60 minutes** (fixed) | No — browse/join hide after cutoff |
+| **SPLIT_ONLINE** | **1440 minutes** (24h), env override, floor 60 | Yes — `POST /api/admin/open-matches/expire-unfilled` (money-jobs cron) |
+
+Env for split window: `OPEN_MATCH_FILL_CUTOFF_MINUTES` / `NUXT_PUBLIC_OPEN_MATCH_FILL_CUTOFF_MINUTES`.
+
+Implementation: `shared/openMatch.ts` → `openMatchFillCutoffMinutes`, `openMatchFillCutoffMinutesForMode`, `computeOpenMatchFillCutoffAt(slotDate, startTime, paymentMode)`.
 
 ## Creating a split match inside the window
 
 If the slot starts in less than the fill-cutoff window (default &lt; 24h), `fillCutoffAt` is already in the past. Creating **SPLIT_ONLINE** is rejected with `OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT` (HTTP 409) so the match is not created and instantly expired/hidden.
 
-**HOST_PAYS** is not blocked by this guard (no auto-expire job), but browse still hides matches with `fillCutoffAt` in the past.
+**HOST_PAYS** is not blocked by the create guard (no auto-expire job). Browse still hides matches with `fillCutoffAt` in the past (60m for host-pays).
 
 ## Join
 
-Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`.
+Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`. Capacity is re-checked inside the join transaction.
 
 ## Club allowlist (production pilot)
 
@@ -28,7 +37,7 @@ Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`.
 | Empty / unset | All clubs (when open match is enabled). |
 | Non-empty | Create, list, join, detail, checkout, and mutations only for allowlisted clubs (404 otherwise). Athlete nav shows only if at least one **ACTIVE** club matches. |
 
-Example allowlist entry: **`your-club-slug`** (comma-separated with club ids as needed). Live pilot slug: `PILOT_CLUB_SLUG` in `shared/pilotClub.ts` (دانشگاه علم و صنعت).
+Example allowlist entry: **`iust-tennis`**. Live pilot slug: `PILOT_CLUB_SLUG` in `shared/pilotClub.ts` (دانشگاه علم و صنعت).
 
 `GET /api/open-matches/gate` exposes `athleteNavVisible` for the client shell (fail closed on fetch error). Athlete nav does **not** treat an empty client allowlist as “all clubs”.
 
@@ -39,4 +48,4 @@ GitHub Actions → **Set open-match pilot** (`.github/workflows/set-open-match-p
 - **set** — requires non-empty `allowlist` input; sets `OPEN_MATCH_ENABLED`, `NUXT_PUBLIC_OPEN_MATCH_ENABLED`, `OPEN_MATCH_CLUB_ALLOWLIST`, `NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST`, then restarts the app.
 - **unset** — removes all four (rollback).
 
-Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mirrors allowlist + flags into `runtimeConfig.public` on each request.
+Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mirrors allowlist + flags into `runtimeConfig.public` on each request. Split remains off unless `OPEN_MATCH_SPLIT_ENABLED` is set separately.

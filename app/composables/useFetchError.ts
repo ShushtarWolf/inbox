@@ -171,6 +171,12 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     OPEN_MATCH_FULL: 'openMatch.errors.full',
     OPEN_MATCH_EXISTS: 'openMatch.errors.alreadyExists',
     OPEN_MATCH_NOT_JOINABLE: 'openMatch.errors.notJoinable',
+    OPEN_MATCH_SPLIT_DISABLED: 'openMatch.errors.splitDisabled',
+    ONLINE_PAYMENTS_REQUIRED: 'openMatch.errors.onlinePaymentsRequired',
+    OPEN_MATCH_NOT_SPLIT: 'openMatch.errors.notSplit',
+    OPEN_MATCH_NOT_READY: 'openMatch.errors.notReady',
+    OPEN_MATCH_NOT_COMPLETED: 'openMatch.errors.notCompleted',
+    BOOKING_LINK_HOST_PAYS_ONLY: 'openMatch.errors.bookingLinkHostPaysOnly',
   }
   const i18nKey = errorKeyMap[raw]
   if (i18nKey && translate) return translate(i18nKey)

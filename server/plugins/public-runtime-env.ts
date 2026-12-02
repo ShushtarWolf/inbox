@@ -41,6 +41,17 @@ export default defineNitroPlugin(() => {
     }
   }
 
+  if (
+    process.env.NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED === 'true'
+    || process.env.OPEN_MATCH_SPLIT_ENABLED === 'true'
+  ) {
+    try {
+      publicConfig.openMatchSplitEnabled = true
+    } catch {
+      // Frozen runtimeConfig — set NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED instead.
+    }
+  }
+
   const openMatchAllowlist = parseOpenMatchClubAllowlist(process.env)
   if (openMatchAllowlist.length > 0) {
     try {

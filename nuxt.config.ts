@@ -257,6 +257,10 @@ export default defineNuxtConfig({
       openMatchEnabled:
         process.env.NUXT_PUBLIC_OPEN_MATCH_ENABLED === 'true'
         || process.env.OPEN_MATCH_ENABLED === 'true',
+      // HOST_PAYS-only pilot default; set true to unlock SPLIT_ONLINE create/browse UI.
+      openMatchSplitEnabled:
+        process.env.NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED === 'true'
+        || process.env.OPEN_MATCH_SPLIT_ENABLED === 'true',
       openMatchFillCutoffMinutes: openMatchFillCutoffMinutes(process.env),
       openMatchClubAllowlist: parseOpenMatchClubAllowlist(process.env),
       // Prefer PAYMENTS_MODE on Liara; NUXT_PUBLIC_PAYMENTS_MODE also works (runtime sync).
