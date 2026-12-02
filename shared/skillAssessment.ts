@@ -159,12 +159,12 @@ const SPORT_SPECIFIC: Record<SkillAssessmentSportKey, AssessmentQuestion[]> = {
     {
       id: 'tennis-net',
       kind: 'sport',
-      title: 'در شبکه چقدر راحت امتیاز می‌گیرید؟',
+      title: 'وقتی نزدیک تور بازی می‌کنید، کدام گزینه بیشتر شبیه بازی شماست؟',
       options: [
-        { label: 'به‌ندرت', description: 'ترجیح خط عقب', weight: 0 },
-        { label: 'گاهی', description: 'اسماش و والی ساده', weight: 1 },
-        { label: 'فعال', description: 'آمدن به شبکه در فرصت مناسب', weight: 2 },
-        { label: 'تهاجمی', description: 'والی پوچ و پوینت در شبکه', weight: 3 },
+        { label: 'بیشتر از انتهای زمین بازی می‌کنم', description: 'به‌ندرت به تور نزدیک می‌شوم.', weight: 0 },
+        { label: 'گاهی نزدیک تور بازی می‌کنم', description: 'می‌توانم والی و اسمش ساده بزنم.', weight: 1 },
+        { label: 'در فرصت مناسب به تور می‌آیم', description: 'وقتی توپ کوتاه می‌شود، جلو می‌آیم و با والی سعی می‌کنم امتیاز را ببرم.', weight: 2 },
+        { label: 'نزدیک تور هجومی بازی می‌کنم', description: 'با والی‌های هدف‌دار امتیاز می‌گیرم و در دوبل، گاهی توپِ سمت هم‌تیمی‌ام را با والی قطع می‌کنم.', weight: 3 },
       ],
     },
   ],
