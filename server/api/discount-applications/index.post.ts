@@ -136,8 +136,9 @@ export default defineEventHandler(async (event) => {
         href: '/owner/discounts?tab=requests',
       },
     }).catch(() => null)
-    if (isStudent) {
-      const athleteName = (fullName || user.name || '').trim()
+    // Student programs always SMS; GENERIC club-modal card uploads also SMS when proof is present.
+    const athleteName = (isStudent ? (fullName || user.name) : user.name || '').trim()
+    if (athleteName && (isStudent || proofUrls.length > 0)) {
       await notifyOwnerStudentCardSubmitted({
         clubId: program.clubId,
         clubName: program.club.nameFa || '',
