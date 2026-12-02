@@ -151,3 +151,45 @@ describe('owner financeIncomeAmount (desk holds / BLOCKED)', () => {
     expect(financeIncomeAmount({ amount: 600_000 }, 600_000, { deskHold: true })).toBe(0)
   })
 })
+
+describe('owner financeIncomeAmount (cancelled unpaid)', () => {
+  it('zeros cancelled rows that were never PAID (no phantom درآمد)', () => {
+    // Afghah-style: CANCELLED + pending/failed intent still had Payment.amount 870k.
+    expect(financeIncomeAmount(
+      { amount: 870_000 },
+      600_000,
+      { bookingStatus: 'CANCELLED', paymentStatus: 'PENDING_ONLINE' },
+    )).toBe(0)
+    expect(financeIncomeAmount(
+      { amount: 870_000 },
+      600_000,
+      { bookingStatus: 'CANCELLED', paymentStatus: 'FAILED' },
+    )).toBe(0)
+    expect(financeIncomeAmount(
+      { amount: 2_125 },
+      5_000,
+      { bookingStatus: 'CANCELLED', paymentStatus: 'REFUNDED' },
+    )).toBe(0)
+    expect(financeIncomeAmount(
+      null,
+      600_000,
+      { bookingStatus: 'CANCELLED', paymentStatus: 'PAY_AT_CLUB' },
+    )).toBe(0)
+  })
+
+  it('keeps cancelled + PAID amount (money kept when no refund)', () => {
+    expect(financeIncomeAmount(
+      { amount: 500_000 },
+      500_000,
+      { bookingStatus: 'CANCELLED', paymentStatus: 'PAID' },
+    )).toBe(500_000)
+  })
+
+  it('still shows open unpaid receivable amounts', () => {
+    expect(financeIncomeAmount(
+      { amount: 600_000 },
+      600_000,
+      { bookingStatus: 'CONFIRMED', paymentStatus: 'PAY_AT_CLUB' },
+    )).toBe(600_000)
+  })
+})

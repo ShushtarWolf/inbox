@@ -117,21 +117,33 @@ export default defineEventHandler(async (event) => {
   }
 
   function amountOfBooking(booking: {
+    status?: string
     source?: string | null
     packageDraftId?: string | null
     coachId?: string | null
-    payment?: { amount: number; id?: string } | null
+    payment?: { amount: number; id?: string; status?: string } | null
+    paymentStatus?: string
     slot: { price: number; displayStatus?: string | null }
   }) {
     const clubDeskHold = isClubDeskHoldBooking(booking)
     return financeIncomeAmount(booking.payment, booking.slot.price, {
       deskHold: booking.slot.displayStatus === 'BLOCKED',
       clubDeskHold,
+      bookingStatus: booking.status,
+      paymentStatus: paymentStatusOf(booking),
     })
   }
 
-  function amountOfSession(session: { payment?: { amount: number } | null; price: number }) {
-    return financeIncomeAmount(session.payment, session.price)
+  function amountOfSession(session: {
+    status?: string
+    payment?: { amount: number; status?: string } | null
+    paymentStatus?: string
+    price: number
+  }) {
+    return financeIncomeAmount(session.payment, session.price, {
+      bookingStatus: session.status,
+      paymentStatus: paymentStatusOf(session),
+    })
   }
 
   /** Ops-only list value — never folded into collected income. */

@@ -128,13 +128,21 @@ export function settledSpendAmount(row: AthleteSpendRow): number {
  * coveredByBookingId, comps). Never `payment?.amount || listPrice` — that turns
  * sibling zeros into phantom court/session list prices.
  * Desk holds (BLOCKED) are not receivables — always 0 income, never list price.
+ * Cancelled + not PAID is never income (pending/failed/refunded intents must not
+ * print as درآمد). Cancelled + PAID stays (money kept when no refund).
  */
 export function financeIncomeAmount(
   payment: { amount: number } | null | undefined,
   listPrice: number,
-  opts?: { deskHold?: boolean; clubDeskHold?: boolean },
+  opts?: {
+    deskHold?: boolean
+    clubDeskHold?: boolean
+    bookingStatus?: string | null
+    paymentStatus?: string | null
+  },
 ): number {
   if (opts?.deskHold || opts?.clubDeskHold) return 0
+  if (opts?.bookingStatus === 'CANCELLED' && !isPaidPaymentStatus(opts?.paymentStatus)) return 0
   return payment ? payment.amount : listPrice
 }
 
