@@ -24,6 +24,11 @@ on:
         required: false
         type: string
         default: ''
+      split_enabled:
+        description: Enable SPLIT_ONLINE / دنگ (OPEN_MATCH_SPLIT_ENABLED). Default true for pilot.
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   set:
@@ -39,6 +44,7 @@ jobs:
           APP: ${{ inputs.app }}
           ACTION: ${{ inputs.action }}
           ALLOWLIST_INPUT: ${{ inputs.allowlist }}
+          SPLIT_ENABLED: ${{ inputs.split_enabled }}
         run: |
           set -euo pipefail
           npm i -g @liara/cli@9
@@ -49,17 +55,25 @@ jobs:
               echo "Refusing to enable open-match without a non-empty allowlist (workflow input allowlist)."
               exit 1
             fi
-            echo "Enabling open-match on ${APP} with allowlist=${ALLOWLIST}"
+            SPLIT_FLAG=false
+            if [ "$SPLIT_ENABLED" = "true" ]; then
+              SPLIT_FLAG=true
+            fi
+            echo "Enabling open-match on ${APP} with allowlist=${ALLOWLIST} split=${SPLIT_FLAG}"
             liara env set --app="$APP" --api-token="$LIARA_TOKEN" --force \
               "OPEN_MATCH_ENABLED=true" \
               "NUXT_PUBLIC_OPEN_MATCH_ENABLED=true" \
+              "OPEN_MATCH_SPLIT_ENABLED=${SPLIT_FLAG}" \
+              "NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED=${SPLIT_FLAG}" \
               "OPEN_MATCH_CLUB_ALLOWLIST=${ALLOWLIST}" \
               "NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST=${ALLOWLIST}"
           elif [ "$ACTION" = "unset" ]; then
-            echo "Disabling open-match on ${APP} (unset four env vars)"
+            echo "Disabling open-match on ${APP} (unset open-match env vars)"
             liara env unset --app="$APP" --api-token="$LIARA_TOKEN" --force \
               OPEN_MATCH_ENABLED \
               NUXT_PUBLIC_OPEN_MATCH_ENABLED \
+              OPEN_MATCH_SPLIT_ENABLED \
+              NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED \
               OPEN_MATCH_CLUB_ALLOWLIST \
               NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST
           else

@@ -3,6 +3,7 @@ import {
   assertOpenMatchFillCutoffAllowsCreate,
   assertOpenMatchJoinAllowed,
   computeOpenMatchFillCutoffAt,
+  computeShareForParticipant,
   DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
   DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES,
   defaultMaxPlayersForSportSlug,
@@ -140,6 +141,16 @@ describe('openMatch', () => {
     expect(isOpenMatchSplitEnabled({ env: { OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(true)
     expect(isOpenMatchSplitEnabled({ env: { NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(true)
     expect(isOpenMatchSplitEnabled({ enabled: false, env: { OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(false)
+  })
+
+  it('assigns host seat-0 share and joiner seats that sum to slot total', () => {
+    const total = 600_001
+    const maxPlayers = 4
+    const shares = Array.from({ length: maxPlayers }, (_, i) =>
+      computeShareForParticipant(total, maxPlayers, i),
+    )
+    expect(shares[0]).toBe(150_001)
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(total)
   })
 
   it('filters list compatibility for viewer level', () => {

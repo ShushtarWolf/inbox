@@ -123,7 +123,10 @@ export async function createOpenMatch(opts: {
       8,
     ),
   )
-  const minPlayers = Math.max(2, Math.min(opts.minPlayers || 2, maxPlayers))
+  // SPLIT_ONLINE uses a fixed maxPlayers toman split — confirm needs a full paid roster.
+  const minPlayers = opts.paymentMode === 'SPLIT_ONLINE'
+    ? maxPlayers
+    : Math.max(2, Math.min(opts.minPlayers || 2, maxPlayers))
 
   const fillBlock = assertOpenMatchFillCutoffAllowsCreate({
     slotDate: slot.date,
@@ -226,7 +229,7 @@ export async function createOpenMatch(opts: {
         ? computeShareForParticipant(slotTotalPrice, maxPlayers, 0)
         : 0
 
-      await tx.openMatchParticipant.create({
+      const hostParticipant = await tx.openMatchParticipant.create({
         data: {
           openMatchId: openMatch.id,
           userId: opts.hostUserId,
@@ -235,7 +238,43 @@ export async function createOpenMatch(opts: {
         },
       })
 
-      return { openMatch, bookingId, hostShare }
+      let hostPaymentId: string | null = null
+      if (opts.paymentMode === 'SPLIT_ONLINE' && hostShare > 0) {
+        const platformFields = initialPlatformPaymentFields(hostShare)
+        const idempotencyKey = openMatchJoinIdempotencyKey(
+          openMatch.id,
+          opts.hostUserId,
+          hostParticipant.id,
+        )
+        const hostPayment = await tx.payment.create({
+          data: {
+            userId: opts.hostUserId,
+            purpose: 'open_match',
+            idempotencyKey,
+            ...platformFields.payment,
+            metadataJson: JSON.stringify({
+              openMatchId: openMatch.id,
+              openMatchParticipantId: hostParticipant.id,
+              shareAmount: hostShare,
+              slotTotalPrice,
+              hostShare: true,
+            }),
+          },
+        })
+        await tx.openMatchParticipant.update({
+          where: { id: hostParticipant.id },
+          data: { paymentId: hostPayment.id },
+        })
+        hostPaymentId = hostPayment.id
+      }
+
+      return {
+        openMatch,
+        bookingId,
+        hostShare,
+        hostParticipantId: hostParticipant.id,
+        hostPaymentId,
+      }
     })
   } catch (err) {
     rethrowSlotConflict(err)
@@ -389,6 +428,17 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
     && isHost
     && hostBookingPaymentStatus !== 'PAID'
     && hostBookingPaymentStatus !== 'PAY_AT_CLUB'
+  const viewerShareAmount = viewerParticipant
+    ? (viewerParticipant.shareAmount || 0)
+    : 0
+  const viewerPaymentStatus = viewerParticipant?.payment?.status || null
+  const needsSharePayment = Boolean(
+    match.paymentMode === 'SPLIT_ONLINE'
+    && isJoined
+    && viewerShareAmount > 0
+    && viewerPaymentStatus !== 'PAID'
+    && ['OPEN', 'FULL'].includes(match.status),
+  )
   const slotEnded = (() => {
     const end = new Date(`${match.slot.date}T${match.slot.endTime || match.slot.startTime}:00+03:30`)
     return Date.now() >= end.getTime()
@@ -413,7 +463,9 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
       isHost,
       isJoined,
       participantId: viewerParticipant?.id || null,
-      paymentStatus: viewerParticipant?.payment?.status || null,
+      paymentStatus: viewerPaymentStatus,
+      shareAmount: viewerShareAmount,
+      needsSharePayment,
       hostNeedsCourtPayment,
       bookingId: isHost ? match.bookingId : null,
       canRatePeers,
@@ -464,12 +516,7 @@ export async function joinOpenMatch(opts: {
   })
   if (block) throw createError({ statusCode: 403, statusMessage: block })
 
-  const seatIndex = match.participants.length
-  const shareAmount = match.paymentMode === 'SPLIT_ONLINE'
-    ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, seatIndex)
-    : 0
-
-  const participant = await prisma.$transaction(async (tx) => {
+  const { participant, shareAmount } = await prisma.$transaction(async (tx) => {
     const liveJoined = await tx.openMatchParticipant.count({
       where: { openMatchId: match.id, status: 'JOINED' },
     })
@@ -477,18 +524,22 @@ export async function joinOpenMatch(opts: {
       throw createError({ statusCode: 403, statusMessage: 'OPEN_MATCH_FULL' })
     }
 
+    const seatShare = match.paymentMode === 'SPLIT_ONLINE'
+      ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, liveJoined)
+      : 0
+
     const row = await tx.openMatchParticipant.upsert({
       where: { openMatchId_userId: { openMatchId: match.id, userId: opts.userId } },
       create: {
         openMatchId: match.id,
         userId: opts.userId,
-        shareAmount,
+        shareAmount: seatShare,
         status: 'JOINED',
         leftAt: null,
       },
       update: {
         status: 'JOINED',
-        shareAmount,
+        shareAmount: seatShare,
         leftAt: null,
       },
     })
@@ -502,7 +553,7 @@ export async function joinOpenMatch(opts: {
         data: { status: 'FULL' },
       })
     }
-    return row
+    return { participant: row, shareAmount: seatShare }
   })
 
   if (opts.userId !== match.hostUserId) {
@@ -701,9 +752,8 @@ export async function maybeConfirmOpenMatch(openMatchId: string, db: DbClient = 
     return db.openMatch.findUnique({ where: { id: match.id } })
   }
 
+  // Every JOINED share (including host) must be PAID before confirm.
   const unpaid = match.participants.some((p) => {
-    // Host share is charged via booking in a later split fix; pilot keeps split off.
-    if (p.isHost) return false
     if (p.shareAmount <= 0) return false
     if (!p.paymentId) return true
     return p.payment?.status !== 'PAID'
@@ -711,8 +761,10 @@ export async function maybeConfirmOpenMatch(openMatchId: string, db: DbClient = 
   if (unpaid) return null
 
   const paidSum = match.participants.reduce((sum, p) => sum + (p.payment?.status === 'PAID' ? p.payment.amount : 0), 0)
+  // Only confirm when paid shares cover the full slot (fixed maxPlayers split).
   if (paidSum !== match.slotTotalPrice) {
-    console.warn('[openMatch] share sum mismatch', openMatchId, paidSum, match.slotTotalPrice)
+    console.warn('[openMatch] share sum mismatch — defer confirm', openMatchId, paidSum, match.slotTotalPrice)
+    return null
   }
 
   await db.booking.update({

@@ -5,7 +5,7 @@
 | Env | Default | Notes |
 | --- | --- | --- |
 | `OPEN_MATCH_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_ENABLED` | off | Master gate |
-| `OPEN_MATCH_SPLIT_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED` | **off** | HOST_PAYS-only pilot; creating `SPLIT_ONLINE` returns `OPEN_MATCH_SPLIT_DISABLED` |
+| `OPEN_MATCH_SPLIT_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED` | off until ops sets it | When **on**, create defaults to `SPLIT_ONLINE` (دنگ); host + joiners each pay a fixed `maxPlayers` share; `minPlayers` is forced to `maxPlayers` |
 | `OPEN_MATCH_CLUB_ALLOWLIST` | empty = all clubs | Production pilot: `iust-tennis` (`PILOT_CLUB_SLUG`) |
 
 ## Fill cutoff
@@ -45,7 +45,15 @@ Example allowlist entry: **`iust-tennis`**. Live pilot slug: `PILOT_CLUB_SLUG` i
 
 GitHub Actions → **Set open-match pilot** (`.github/workflows/set-open-match-pilot.yml`):
 
-- **set** — requires non-empty `allowlist` input; sets `OPEN_MATCH_ENABLED`, `NUXT_PUBLIC_OPEN_MATCH_ENABLED`, `OPEN_MATCH_CLUB_ALLOWLIST`, `NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST`, then restarts the app.
-- **unset** — removes all four (rollback).
+- **set** — requires non-empty `allowlist`; sets enable + allowlist + `OPEN_MATCH_SPLIT_ENABLED` (workflow input `split_enabled`, default **true**), then restarts.
+- **unset** — removes enable, split, and allowlist env vars (rollback).
 
-Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mirrors allowlist + flags into `runtimeConfig.public` on each request. Split remains off unless `OPEN_MATCH_SPLIT_ENABLED` is set separately.
+Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mirrors allowlist + flags into `runtimeConfig.public` on each request.
+
+### SPLIT_ONLINE money rules
+
+- Host gets seat 0 share + `purpose=open_match` payment on create; UI starts checkout (or «پرداخت سهم من» on detail).
+- Joiners get the next seat share inside the join transaction; unpaid join → checkout.
+- `maybeConfirmOpenMatch` requires **every** JOINED share PAID and `paidSum === slotTotalPrice` (full roster).
+- Abandoned `PENDING_ONLINE` → `FAILED` via expire-pending releases the seat (`LEFT`).
+- Unfilled after `fillCutoffAt` → `expire-unfilled` (money-jobs cron).

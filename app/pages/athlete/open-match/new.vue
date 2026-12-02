@@ -8,6 +8,7 @@ const { formatFaDigits, formatIsoDate, formatTimeLabel } = useFormatters()
 const { openMatchFillCutoffHours, openMatchSplitEnabled } = usePilotFlags()
 const { openMatchGate, openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
+const { startCheckout } = useCheckout()
 
 const clubSlug = computed(() => {
   const fromQuery = route.query.club
@@ -44,7 +45,7 @@ watch(canLoadClub, (on) => {
 const form = reactive({
   slotId: '',
   sportId: '',
-  paymentMode: 'HOST_PAYS' as 'HOST_PAYS' | 'SPLIT_ONLINE',
+  paymentMode: 'SPLIT_ONLINE' as 'HOST_PAYS' | 'SPLIT_ONLINE',
   matchType: 'FRIENDLY' as 'FRIENDLY' | 'COMPETITIVE',
   maxPlayers: 4,
   minLevel: 3,
@@ -53,7 +54,8 @@ const form = reactive({
 })
 
 watch(openMatchSplitEnabled, (on) => {
-  if (!on && form.paymentMode === 'SPLIT_ONLINE') form.paymentMode = 'HOST_PAYS'
+  if (on) form.paymentMode = 'SPLIT_ONLINE'
+  else form.paymentMode = 'HOST_PAYS'
 }, { immediate: true })
 
 const courtByName = computed(() => {
@@ -118,10 +120,25 @@ async function publish() {
   actionError.value = ''
   actionPending.value = true
   try {
-    const result = await $fetch<{ openMatch: { id: string } }>('/api/open-matches', {
+    const result = await $fetch<{
+      openMatch: { id: string }
+      hostParticipantId?: string | null
+      hostPaymentId?: string | null
+    }>('/api/open-matches', {
       method: 'POST',
       body: { ...form },
     })
+    if (result.hostParticipantId && result.hostPaymentId) {
+      try {
+        await startCheckout({ openMatchParticipantId: result.hostParticipantId, useWallet: true })
+        return
+      } catch (payErr) {
+        // Match exists — land on detail so host can retry pay-share.
+        actionError.value = openMatchPublishError(payErr)
+        await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
+        return
+      }
+    }
     await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
   } catch (err) {
     actionError.value = openMatchPublishError(err)

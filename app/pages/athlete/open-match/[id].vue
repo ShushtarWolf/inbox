@@ -36,6 +36,8 @@ type OpenMatchDetailPayload = {
     isJoined: boolean
     participantId: string | null
     paymentStatus: string | null
+    shareAmount?: number
+    needsSharePayment?: boolean
     hostNeedsCourtPayment: boolean
     bookingId: string | null
     canRatePeers: boolean
@@ -136,6 +138,21 @@ async function payHostCourt() {
   actionPending.value = true
   try {
     await startCheckout({ bookingId, useWallet: true })
+    await refresh()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+  } finally {
+    actionPending.value = false
+  }
+}
+
+async function payMyShare() {
+  const participantId = viewer.value?.participantId
+  if (!participantId) return
+  actionError.value = ''
+  actionPending.value = true
+  try {
+    await startCheckout({ openMatchParticipantId: participantId, useWallet: true })
     await refresh()
   } catch (err) {
     actionError.value = fetchErrorMessage(err, t('common.error'))
@@ -257,6 +274,12 @@ const canJoin = computed(() => {
         <p v-if="viewer?.isJoined" class="text-sm font-semibold text-brand-navy">
           {{ viewer.isHost ? t('openMatch.youAreHost') : t('openMatch.youAreIn') }}
         </p>
+        <p v-if="viewer?.needsSharePayment" class="text-sm text-brand-primary">
+          {{ t('openMatch.paymentPending') }}
+          <span v-if="viewer.shareAmount" class="tabular-nums">
+            — {{ formatCurrency(viewer.shareAmount) }}
+          </span>
+        </p>
       </section>
 
       <section class="border border-brand-gray-200 bg-white p-4">
@@ -339,6 +362,15 @@ const canJoin = computed(() => {
           @click="payHostCourt"
         >
           {{ t('openMatch.payCourtCta') }}
+        </button>
+        <button
+          v-if="viewer?.needsSharePayment"
+          type="button"
+          class="bg-brand-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          :disabled="actionPending"
+          @click="payMyShare"
+        >
+          {{ t('openMatch.payShareCta') }}
         </button>
         <button
           v-if="viewer?.isJoined"
