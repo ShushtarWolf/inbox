@@ -19,9 +19,24 @@ type AthleteDiscountReviewOpts = {
   rejectReason?: string | null
 }
 
-/** Fail-soft: never throws — discount application is already saved. */
+/**
+ * Fail-soft: never throws — discount application is already saved.
+ * Recipients: owner account mobile + bookingNotifyPhone (booking path) + public Club.phone
+ * when it is a mobile. Booking SMS still excludes Club.phone via clubSideNotifyPhones.
+ */
 export async function notifyOwnerStudentCardSubmitted(opts: OwnerStudentCardOpts) {
   const phones = await clubSideNotifyPhones(undefined, opts.clubId)
+  try {
+    const club = await prisma.club.findUnique({
+      where: { id: opts.clubId },
+      select: { phone: true },
+    })
+    const publicMobile = normalizeIranPhone(club?.phone)
+    if (publicMobile && !phones.includes(publicMobile)) phones.push(publicMobile)
+  }
+  catch (err) {
+    console.error('[discountNotify:club_public_phone]', err)
+  }
   if (!phones.length) return
   const data: Record<string, unknown> = {
     clubName: clubNotifyName({ nameFa: opts.clubName }),

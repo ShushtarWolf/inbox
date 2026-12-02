@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const clubSideNotifyPhones = vi.fn()
 const notifySmsSoft = vi.fn()
 const userFindUnique = vi.fn()
+const clubFindUnique = vi.fn()
 
 vi.mock('./prisma', () => ({
   prisma: {
     user: { findUnique: (...args: unknown[]) => userFindUnique(...args) },
+    club: { findUnique: (...args: unknown[]) => clubFindUnique(...args) },
   },
 }))
 
@@ -20,6 +22,7 @@ describe('notifyOwnerStudentCardSubmitted', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     clubSideNotifyPhones.mockResolvedValue(['09121111111'])
+    clubFindUnique.mockResolvedValue({ phone: null })
     notifySmsSoft.mockResolvedValue(true)
     userFindUnique.mockResolvedValue({ phone: '09121234567' })
   })
@@ -45,8 +48,56 @@ describe('notifyOwnerStudentCardSubmitted', () => {
     )
   })
 
-  it('skips SMS when no club-side phones', async () => {
+  it('also SMS public Club.phone when it is a distinct mobile', async () => {
+    clubFindUnique.mockResolvedValue({ phone: '09123334455' })
+    const { notifyOwnerStudentCardSubmitted } = await import('./discountApplicationNotify.ts')
+    await notifyOwnerStudentCardSubmitted({
+      clubId: 'club-1',
+      clubName: 'علم و صنعت',
+      programTitle: 'تخفیف باشگاهی',
+      athleteName: 'Test User',
+    })
+    expect(clubFindUnique).toHaveBeenCalledWith({
+      where: { id: 'club-1' },
+      select: { phone: true },
+    })
+    expect(notifySmsSoft).toHaveBeenCalledTimes(2)
+    expect(notifySmsSoft).toHaveBeenCalledWith(
+      '09121111111',
+      'OWNER_STUDENT_CARD_SUBMITTED',
+      expect.any(Object),
+      'club-1',
+    )
+    expect(notifySmsSoft).toHaveBeenCalledWith(
+      '09123334455',
+      'OWNER_STUDENT_CARD_SUBMITTED',
+      expect.any(Object),
+      'club-1',
+    )
+  })
+
+  it('skips landline Club.phone and does not duplicate owner mobile', async () => {
+    clubSideNotifyPhones.mockResolvedValue(['09121111111'])
+    clubFindUnique.mockResolvedValue({ phone: '02188776655' })
+    const { notifyOwnerStudentCardSubmitted } = await import('./discountApplicationNotify.ts')
+    await notifyOwnerStudentCardSubmitted({
+      clubId: 'club-1',
+      clubName: 'تست',
+      programTitle: 'طرح',
+      athleteName: 'کاربر',
+    })
+    expect(notifySmsSoft).toHaveBeenCalledTimes(1)
+    expect(notifySmsSoft).toHaveBeenCalledWith(
+      '09121111111',
+      'OWNER_STUDENT_CARD_SUBMITTED',
+      expect.any(Object),
+      'club-1',
+    )
+  })
+
+  it('skips SMS when no club-side phones and no public mobile', async () => {
     clubSideNotifyPhones.mockResolvedValue([])
+    clubFindUnique.mockResolvedValue({ phone: null })
     const { notifyOwnerStudentCardSubmitted } = await import('./discountApplicationNotify.ts')
     await notifyOwnerStudentCardSubmitted({
       clubId: 'club-1',
