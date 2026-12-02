@@ -80,6 +80,32 @@ describe('POST /api/discount-applications owner SMS', () => {
     )
   })
 
+  it('notifies owner SMS on non-student club discount card upload', async () => {
+    findFirstProgram.mockResolvedValue({
+      id: 'prog-member',
+      clubId: 'club-1',
+      titleFa: 'تخفیف باشگاهی',
+      active: true,
+      verificationKind: 'GENERIC',
+      club: { id: 'club-1', nameFa: 'علم و صنعت', ownerId: 'owner-1' },
+    })
+    createApplication.mockResolvedValue({ id: 'app-2', status: 'PENDING', programId: 'prog-member' })
+    vi.stubGlobal('readBody', async () => ({
+      programId: 'prog-member',
+      proofUrls: ['https://cdn.example/card.jpg'],
+      ownershipConfirmed: true,
+    }))
+    const { default: handler } = await import('./index.post.ts')
+    await handler({} as never)
+    expect(notifyOwnerStudentCardSubmitted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clubId: 'club-1',
+        athleteName: 'Test User',
+        programTitle: 'تخفیف باشگاهی',
+      }),
+    )
+  })
+
   it('notifies owner via in-app and SMS on successful student submit', async () => {
     vi.stubGlobal('readBody', async () => ({
       programId: 'prog-student',
