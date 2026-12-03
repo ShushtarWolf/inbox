@@ -1506,10 +1506,16 @@ function measureSelectionBarClearance() {
     selectionBarClearancePx.value = 0
     return
   }
-  const styles = getComputedStyle(bar)
-  const marginBottom = Number.parseFloat(styles.marginBottom || '0') || 0
-  // Bar is fixed above bottom nav; page padding must clear the whole overlay stack.
-  selectionBarClearancePx.value = Math.ceil(bar.getBoundingClientRect().height + marginBottom + 12)
+  const barHeight = bar.getBoundingClientRect().height
+  const root = document.documentElement
+  const rootStyles = getComputedStyle(root)
+  const tab = Number.parseFloat(rootStyles.getPropertyValue('--sz-tab-bar-height') || '0') || 56
+  const safe = Number.parseFloat(rootStyles.getPropertyValue('--sz-safe-bottom') || '0') || 0
+  const desk = window.matchMedia('(min-width: 1024px)').matches
+  // Fixed bar sits above bottom nav on phone; page padding must clear tab + safe + bar.
+  selectionBarClearancePx.value = desk
+    ? Math.ceil(barHeight + 16)
+    : Math.ceil(barHeight + tab + safe + 16)
 }
 
 function stopSelectionBarClearanceObserver() {
@@ -4290,6 +4296,7 @@ onMounted(() => {
   <div
     class="venus-page-stack owner-cal-page"
     :class="{ 'calendar-page-has-selection': selectedSlotIds.length && !showMenu }"
+    :style="selectionBarClearancePx ? { paddingBottom: `${selectionBarClearancePx}px` } : undefined"
   >
     <p v-if="flashMessage" class="mx-4 mb-2 bg-brand-lavender px-3 py-2 text-start text-sm font-bold text-brand-navy" style="border-radius: var(--sz-canva-radius);">
       {{ flashMessage }}
@@ -4640,15 +4647,18 @@ onMounted(() => {
           </template>
         </aside>
         </div>
+      </div>
+    </section>
 
-        <div
-          v-if="showOwnerSelectionBar"
-          ref="selectionBarRef"
-          class="canva-selection-bar canva-selection-bar-inflow"
-          :class="selectionBarDetailsOpen ? 'canva-selection-bar-expanded' : 'canva-selection-bar-compact'"
-          role="region"
-          :aria-label="t('owner.selectionBar.title')"
-        >
+    <Teleport to="body">
+      <div
+        v-if="showOwnerSelectionBar"
+        ref="selectionBarRef"
+        class="canva-selection-bar canva-selection-bar-owner-cal"
+        :class="selectionBarDetailsOpen ? 'canva-selection-bar-expanded' : 'canva-selection-bar-compact'"
+        role="region"
+        :aria-label="t('owner.selectionBar.title')"
+      >
         <div class="canva-selection-bar-inner">
           <div class="min-w-0 flex-1">
             <div class="canva-selection-bar-head flex items-start justify-between gap-2">
@@ -4747,9 +4757,8 @@ onMounted(() => {
             </button>
           </div>
         </div>
-        </div>
       </div>
-    </section>
+    </Teleport>
 
     <OwnerLegalFooter />
 
@@ -6374,10 +6383,6 @@ onMounted(() => {
   gap: 0.5rem;
 }
 
-.calendar-page-has-selection {
-  padding-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 0.5rem);
-}
-
 .calendar-page-has-selection :deep(.canva-cal-grid-scroll) {
   padding-bottom: 0.75rem;
 }
@@ -6404,9 +6409,6 @@ onMounted(() => {
     shrink: 0;
   }
 
-  .calendar-page-has-selection {
-    padding-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 1rem);
-  }
 }
 
 .calendar-slot-time {

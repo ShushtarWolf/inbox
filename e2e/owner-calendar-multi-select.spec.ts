@@ -62,15 +62,20 @@ test.describe('owner calendar multi-select', () => {
     await expect(page.locator('.canva-selection-bar')).toContainText('(2)', { timeout: 5_000 })
   })
 
-  test('selection bar is in document flow (not a fixed overlay on the grid)', async ({ page }) => {
-    const first = page.locator('.canva-cal-grid-cell:has(.canva-cal-grid-check)').first()
-    await first.click()
-    const bar = page.locator('.canva-selection-bar-inflow')
+  test('selection bar stays fixed above bottom chrome while scrolling the grid', async ({ page }) => {
+    const selectable = page.locator('button.canva-cal-grid-cell:has(.canva-cal-grid-check)')
+    const count = await selectable.count()
+    test.skip(count < 1, 'no selectable cells')
+
+    await selectable.first().click()
+    const bar = page.locator('.canva-selection-bar-owner-cal')
     await expect(bar).toBeVisible()
     const position = await bar.evaluate((el) => getComputedStyle(el).position)
-    expect(position).toBe('relative')
-    const gridBottom = await page.locator('.canva-cal-grid').evaluate((el) => el.getBoundingClientRect().bottom)
-    const barTop = await bar.evaluate((el) => el.getBoundingClientRect().top)
-    expect(barTop).toBeGreaterThanOrEqual(gridBottom - 4)
+    expect(position).toBe('fixed')
+
+    const lastCell = selectable.last()
+    await lastCell.scrollIntoViewIfNeeded()
+    await expect(bar).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'رزرو', exact: true })).toBeInViewport()
   })
 })
