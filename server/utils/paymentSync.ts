@@ -440,6 +440,47 @@ export async function notifyPaymentPaidIfNeeded(paymentId: string, previousStatu
   return notifyPaidIfNeeded(paymentId, previousStatus)
 }
 
+/**
+ * Booking was still active at callback snapshot but was cancelled before PAID bookkeeping.
+ * Refund instead of confirming the seat (court hold or package).
+ */
+async function refundLatePayIfParentCancelled(paymentId: string): Promise<boolean> {
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      booking: { select: { id: true, status: true, userId: true } },
+      packageBooking: { select: { id: true, status: true, athleteId: true } },
+    },
+  })
+  if (!payment || payment.status !== 'PAID') return false
+
+  let userId = payment.userId
+  let bookingId: string | undefined
+  let reason: string | null = null
+
+  if (payment.booking?.status === 'CANCELLED') {
+    userId = payment.userId || payment.booking.userId
+    bookingId = payment.booking.id
+    reason = 'Late pay after cancelled hold'
+  }
+  else if (payment.packageBooking?.status === 'CANCELLED') {
+    userId = payment.userId || payment.packageBooking.athleteId
+    reason = 'Late pay after cancelled package'
+  }
+  else {
+    return false
+  }
+
+  const { refundPaymentForCancellation } = await import('./refunds')
+  await refundPaymentForCancellation({
+    paymentId: payment.id,
+    userId,
+    reason: reason || 'Late pay after cancelled hold',
+    bookingId,
+  })
+  return true
+}
+
 export async function confirmPaymentAndSync(
   providerRef: string,
   providerName?: string,
@@ -542,6 +583,11 @@ export async function confirmPaymentAndSync(
     await syncPaymentToParent(intent.id)
   }
   if (intent.status === 'PAID') {
+    const racedCancelRefund = await refundLatePayIfParentCancelled(intent.id)
+    if (racedCancelRefund) {
+      const after = await prisma.payment.findUnique({ where: { id: intent.id } })
+      return toSafeIntent(after || { ...intent, status: 'REFUNDED', providerRef: intent.providerRef ?? null })
+    }
     await runPaidBookkeepingThenNotify(intent.id, previousStatus, async () => {
       await syncPaymentToParent(intent.id)
       const { enqueueMoneyJobsForPaidPayment } = await import('./moneyJobs')
