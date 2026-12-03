@@ -32,6 +32,8 @@ export default defineEventHandler(async (event) => {
   })
   if (!club) throw createError({ statusCode: 404, statusMessage: 'Club not found' })
 
+  await releaseExpiredOnlinePaymentHolds({ clubId })
+
   const preview = await previewAthleteWeeklySeason({
     clubId,
     courtId: String(body.courtId || '').trim(),
@@ -48,9 +50,6 @@ export default defineEventHandler(async (event) => {
       data: { conflicts: preview.conflicts, skippedCount: preview.skippedCount },
     })
   }
-
-  // Free stale unpaid holds that might block the same clock times.
-  await releaseExpiredOnlinePaymentHolds({ clubId })
 
   const dbUser = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
   const guest = userToGuestNamePair(dbUser)
