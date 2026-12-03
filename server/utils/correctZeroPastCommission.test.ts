@@ -25,6 +25,14 @@ vi.mock('./prisma', () => {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
         state.ledgers.find((l) => l.id === where.id) ?? null),
       update: vi.fn(async ({ where }: { where: { id: string } }) => { state.ledgerUpdates.push(where.id) }),
+      updateMany: vi.fn(async ({ where, data }: { where: { id: string; commission?: { gt: number } }; data: Record<string, unknown> }) => {
+        const row = state.ledgers.find((l) => l.id === where.id)
+        if (!row || row.clawedBackAt) return { count: 0 }
+        if (where.commission?.gt != null && row.commission <= where.commission.gt) return { count: 0 }
+        Object.assign(row, data)
+        state.ledgerUpdates.push(where.id)
+        return { count: 1 }
+      }),
     },
     clubWalletTransaction: {
       findFirst: vi.fn(async () => null),

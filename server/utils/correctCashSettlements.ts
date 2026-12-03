@@ -43,17 +43,18 @@ export async function correctOpenCashSettlements(opts?: { apply?: boolean }): Pr
 
   for (const row of rows) {
     try {
-      await prisma.$transaction(async (tx) => {
-        const entry = await tx.settlementLedgerEntry.findUnique({ where: { paymentId: row.paymentId } })
-        if (!entry || entry.clawedBackAt) return
-        await tx.settlementLedgerEntry.update({
-          where: { id: entry.id },
+      const applied = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.settlementLedgerEntry.updateMany({
+          where: { paymentId: row.paymentId, clawedBackAt: null },
           data: { clawedBackAt: new Date() },
         })
-        if (entry.ownerNet <= 0) return
+        if (claimed.count !== 1) return false
+        const entry = await tx.settlementLedgerEntry.findUnique({ where: { paymentId: row.paymentId } })
+        if (!entry) return false
+        if (entry.ownerNet <= 0) return true
         if (entry.coachId) {
           const coach = await tx.coach.findUnique({ where: { id: entry.coachId }, select: { userId: true } })
-          if (!coach?.userId) return
+          if (!coach?.userId) return true
           const wallet = await tx.wallet.upsert({
             where: { userId: coach.userId },
             update: {},
@@ -101,8 +102,9 @@ export async function correctOpenCashSettlements(opts?: { apply?: boolean }): Pr
             },
           })
         }
+        return true
       })
-      summary.ok += 1
+      if (applied) summary.ok += 1
     }
     catch (err) {
       console.error('[correctCashSettlements]', row.paymentId, err)

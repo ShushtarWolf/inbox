@@ -150,6 +150,17 @@ export async function correctSeriesOverCredit(opts: {
   if (!apply) return base
 
   await prisma.$transaction(async (tx) => {
+    const existingAthlete = await tx.walletTransaction.findFirst({
+      where: {
+        paymentId,
+        type: 'ADJUSTMENT',
+        note,
+        amount: { lt: 0 },
+      },
+      select: { id: true },
+    })
+    if (existingAthlete) return
+
     await debitWallet(athleteUserId, math.over, {
       type: 'ADJUSTMENT',
       paymentId,
