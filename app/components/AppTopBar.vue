@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isNavItemActive, type NavItem } from '#shared/nav.ts'
+import { primaryNavAriaCurrent } from '#shared/primaryNavA11y.ts'
 
 const NuxtLink = resolveComponent('NuxtLink')
 const route = useRoute()
@@ -35,12 +36,17 @@ function isActive(to: string) {
       <div class="flex min-w-0 items-center gap-4 min-[431px]:gap-[22px]">
         <!-- Brand → home -->
         <InboxBrandLockup home-link :height-class="variant === 'publicHead' ? 'h-8 min-[431px]:h-[31px] min-[431px]:w-[96px]' : 'h-8'" />
-        <nav v-if="nav.length" class="hidden items-center gap-1.5 min-[431px]:flex">
+        <nav
+          v-if="nav.length"
+          class="hidden items-center gap-1.5 min-[431px]:flex"
+          :aria-label="t('nav.landmarkTop')"
+        >
           <component
             :is="item.action ? 'button' : NuxtLink"
             v-for="item in nav"
             :key="item.to + item.label"
             v-bind="item.action ? { type: 'button' } : { to: item.to }"
+            :aria-current="item.action ? undefined : primaryNavAriaCurrent(isActive(item.to), false)"
             class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold transition"
             style="border-radius: var(--sz-canva-radius);"
             :class="variant === 'publicHead'

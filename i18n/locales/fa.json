@@ -55,6 +55,8 @@
     "carouselNext": "اسلاید بعدی"
   },
   "nav": {
+    "landmarkTop": "ناوبری اصلی بالا",
+    "landmarkBottom": "ناوبری اصلی پایین",
     "home": "خانه",
     "clubs": "باشگاه‌ها",
     "coaches": "مربیان",
