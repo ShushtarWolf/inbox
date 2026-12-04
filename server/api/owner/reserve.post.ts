@@ -114,7 +114,7 @@ export default defineEventHandler(async (event) => {
       coachSessionPrice = coach.sessionPrice || 0
       // Re-saving a booking that already carries this coach must not conflict with itself.
       if (existing?.coachId !== coach.id) {
-        await assertCoachTimeAvailable(coach.id, slot.date, slot.startTime)
+        await assertCoachTimeAvailable(coach.id, slot.date, slot.startTime, prisma, slot.endTime)
       }
     }
   } else if (existing?.coachId) {
