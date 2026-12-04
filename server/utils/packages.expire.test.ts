@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const findManyBookings = vi.fn()
-const updateBooking = vi.fn()
-const updatePayment = vi.fn()
+const updateManyBooking = vi.fn()
+const updateManyPayment = vi.fn()
 const transaction = vi.fn()
 
 vi.mock('./prisma', () => ({
   prisma: {
     packageBooking: {
       findMany: (...args: unknown[]) => findManyBookings(...args),
-      update: (...args: unknown[]) => updateBooking(...args),
+      updateMany: (...args: unknown[]) => updateManyBooking(...args),
     },
     payment: {
-      update: (...args: unknown[]) => updatePayment(...args),
+      updateMany: (...args: unknown[]) => updateManyPayment(...args),
     },
     $transaction: (...args: unknown[]) => transaction(...args),
   },
@@ -46,11 +46,11 @@ describe('expireStalePendingPackageBookings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     transaction.mockImplementation(async (fn: (tx: {
-      packageBooking: { update: typeof updateBooking }
-      payment: { update: typeof updatePayment }
+      packageBooking: { updateMany: typeof updateManyBooking }
+      payment: { updateMany: typeof updateManyPayment }
     }) => unknown) => fn({
-      packageBooking: { update: updateBooking },
-      payment: { update: updatePayment },
+      packageBooking: { updateMany: updateManyBooking },
+      payment: { updateMany: updateManyPayment },
     }))
   })
 
@@ -65,16 +65,20 @@ describe('expireStalePendingPackageBookings', () => {
         payment: { id: 'pay-1', status: 'PENDING_ONLINE' },
       },
     ])
-    updateBooking.mockResolvedValue({})
-    updatePayment.mockResolvedValue({})
+    updateManyBooking.mockResolvedValue({ count: 1 })
+    updateManyPayment.mockResolvedValue({ count: 1 })
 
     const now = new Date('2026-08-30T12:00:00Z')
     const result = await expireStalePendingPackageBookings(now)
 
     expect(result).toEqual({ expired: 1, scanned: 1 })
-    expect(updateBooking).toHaveBeenCalledWith(
+    expect(updateManyBooking).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'pb-1' },
+        where: expect.objectContaining({
+          id: 'pb-1',
+          status: 'PENDING',
+          paymentStatus: { in: ['PENDING_ONLINE', 'FAILED'] },
+        }),
         data: expect.objectContaining({
           status: 'CANCELLED',
           cancelledAt: now,
@@ -82,12 +86,27 @@ describe('expireStalePendingPackageBookings', () => {
         }),
       }),
     )
-    expect(updatePayment).toHaveBeenCalledWith(
+    expect(updateManyPayment).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'pay-1' },
+        where: { id: 'pay-1', status: { in: ['PENDING_ONLINE', 'FAILED'] } },
         data: { status: 'FAILED' },
       }),
     )
+  })
+
+  it('regression: skips expiry when seat or payment no longer pending (concurrent PAID)', async () => {
+    findManyBookings.mockResolvedValue([
+      {
+        id: 'pb-race',
+        payment: { id: 'pay-race', status: 'PENDING_ONLINE' },
+      },
+    ])
+    updateManyBooking.mockResolvedValue({ count: 0 })
+
+    const result = await expireStalePendingPackageBookings(new Date('2026-08-30T12:00:00Z'))
+
+    expect(result).toEqual({ expired: 0, scanned: 1 })
+    expect(updateManyPayment).not.toHaveBeenCalled()
   })
 
   it('returns zero when nothing is stale', async () => {
