@@ -109,6 +109,9 @@
 | F01 | خرید پکیج IPG/wallet | package | IPG/PAID | — | checkout | تسویه باشگاه؛ lock تا startDate | `checkout.post.ts`, `packages.expire.test.ts` | جزئی | متوسط |
 | F02 | لغو پکیج ورزشکار | package | paid | — | cancel | `refundPaymentForCancellation` | `package-bookings/[id]/cancel.patch.ts` | جزئی | متوسط |
 | F03 | لغو پکیج مالک/coach | package | paid | — | owner cancel | ۱۰۰٪ | `owner/packages/[id]/cancel.post.ts` | جزئی | متوسط |
+| F04 | مالک صندلی با مبلغ/نقد/لینک جدا | package | per-seat | — | owner create | نقد PAID → بدون کیف؛ IPG → لینک | `owner/packages/index.ts`, `createOwnerPackageSeats` | بله (`packages.ownerSeats.test.ts`) | بالا |
+| F05 | ثبت نقد صندلی پکیج میز | package | CASH pending | — | mark-paid | CASH PAID + تسویه باشگاه | `owner/package-bookings/[id]/mark-paid.post.ts` | جزئی | متوسط |
+| F06 | ورزشکار جای خالی (قیمت کامل) | package | IPG/wallet | — | `bookPackageSeat` | list price بعد از discount | `packages.ts`, `bookings/package.post.ts` | جزئی | متوسط |
 
 ### G — مسابقه (competition)
 
