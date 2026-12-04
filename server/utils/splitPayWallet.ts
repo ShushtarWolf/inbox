@@ -5,6 +5,8 @@ import { creditWallet, debitWallet } from './wallet'
 import { prisma } from './prisma'
 
 const SPLIT_RECOLLECT_NOTE = 'split-pay-recollect'
+/** Ledger identity for a reversible split wallet hold release — not a booking cancellation refund. */
+export const SPLIT_RELEASE_NOTE = 'split-pay-release'
 
 export class SplitRecollectError extends Error {
   constructor(message: string) {
@@ -43,10 +45,10 @@ export async function releaseSplitWalletDebit(paymentId: string, db: DbClient = 
     if (!userId) return { released: false as const }
 
     await creditWallet(userId, split.walletDebitAmount, {
-      type: 'REFUND_CREDIT',
+      type: 'ADJUSTMENT',
       paymentId: payment.id,
       bookingId: payment.bookingId || undefined,
-      note: 'split-pay-release',
+      note: SPLIT_RELEASE_NOTE,
     }, tx)
 
     await tx.payment.update({
