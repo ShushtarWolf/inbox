@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>جریان ۱ — شیت فصلی · رفع مسدودیت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --crimson: #C41E1E; --charcoal: #2c2c2a; --mustard: #b68a3b; --silver: #8f8f8b;
+    --off: #f4efe9; --green: #2e7d4f; --green-soft: #dcebe1; --mustard-soft: #f3e9d3;
+    --line: rgba(44,44,42,.08);
+  }
+  *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+  body {
+    margin: 0; font-family: Vazirmatn, sans-serif; background: #e8e2da; color: var(--charcoal);
+    letter-spacing: 0;
+  }
+  .top {
+    background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .top a { color: var(--crimson); font-weight: 700; text-decoration: none; font-size: .85rem; }
+  .top h1 { margin: 0; font-size: 1rem; flex: 1; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .note {
+    background: var(--mustard-soft); border: 1px solid rgba(182,138,59,.25);
+    padding: 10px 12px; font-size: .85rem; margin-bottom: 14px; line-height: 1.65;
+  }
+  .stage { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); }
+  .card-h {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-b { padding: 14px; }
+  .muted { color: var(--silver); font-size: .8rem; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .chip {
+    border: 1px solid var(--line); background: var(--off); padding: 8px 12px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .chip.on { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input {
+    width: 100%; border: 1px solid var(--line); background: var(--off);
+    padding: 10px 12px; font: inherit; color: var(--charcoal);
+  }
+  .days { display: flex; flex-wrap: wrap; gap: 6px; }
+  .day {
+    min-width: 44px; padding: 8px 10px; border: 1px solid var(--line);
+    background: #fff; font: inherit; cursor: pointer; font-size: .8rem; font-weight: 600;
+  }
+  .day.on { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+  .slot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .slot {
+    border: 1px solid var(--line); background: #faf7f3; padding: 10px 8px;
+    font-size: .75rem; text-align: center; cursor: pointer; user-select: none;
+  }
+  .slot.blocked { background: #eceae6; color: var(--silver); }
+  .slot.sel { outline: 2px solid var(--crimson); background: #f8e8e8; color: var(--charcoal); font-weight: 700; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { border: 0; padding: 11px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: var(--crimson); color: #fff; }
+  .btn-ghost { background: var(--off); color: var(--charcoal); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .list li {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .82rem;
+  }
+  .tag { font-size: .72rem; font-weight: 700; padding: 2px 6px; }
+  .tag-ok { background: var(--green-soft); color: var(--green); }
+  .tag-skip { background: #f6e6e6; color: var(--crimson); }
+  .phone { border: 1px solid var(--line); background: #fff; }
+  .phone-bar { background: var(--charcoal); color: #fff; padding: 12px 14px; font-weight: 700; }
+  .sheet { padding: 14px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: .8rem; margin-top: 10px; }
+  .success-banner, .toast {
+    display: none; padding: 10px 12px; background: var(--green-soft); color: var(--green);
+    font-weight: 700; font-size: .85rem; margin-bottom: 12px;
+  }
+  .success-banner.show, .toast.show { display: block; }
+  .toast { margin-top: 12px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <a href="./index.html">← همه جریان‌ها</a>
+    <h1>جریان ۱ — شیت فصلی</h1>
+  </div>
+  <div class="wrap">
+    <div class="note">
+      <strong>سناریو:</strong> مالک سانس‌های مسدود را انتخاب می‌کند → شیت «رفع مسدودیت» باز می‌شود → حالت
+      <strong>رفع مسدودیت فصلی</strong> (بازه + روز + ساعت) یا <strong>تکرار هفتگی</strong> → پیش‌نمایش → تأیید.
+    </div>
+
+    <div class="stage">
+      <div class="card">
+        <div class="card-h">تقویم مالک <span class="muted">انتخاب سانس مسدود</span></div>
+        <div class="card-b">
+          <div class="muted" style="margin-bottom:8px">دوشنبه · زمین ۱ · ۱۴ فروردین</div>
+          <div class="slot-grid" id="slots">
+            <div class="slot blocked" onclick="toggleSlot(this)">۱۶:۰۰<br>مسدود</div>
+            <div class="slot blocked sel" onclick="toggleSlot(this)">۱۷:۰۰<br>مسدود</div>
+            <div class="slot blocked sel" onclick="toggleSlot(this)">۱۸:۰۰<br>مسدود</div>
+            <div class="slot" onclick="alert('فقط سانس مسدود قابل انتخاب است')">۱۹:۰۰<br>آزاد</div>
+          </div>
+          <div class="btns">
+            <button class="btn btn-primary" type="button" onclick="openSheet()">رفع مسدودیت</button>
+            <button class="btn btn-ghost" type="button" onclick="clearSel()">لغو انتخاب</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone">
+        <div class="phone-bar">رفع مسدودیت</div>
+        <div class="sheet">
+          <div class="success-banner" id="ok">۸ سانس از مسدودیت خارج شد.</div>
+          <div class="field">
+            <label>نوع تکرار</label>
+            <div class="chips">
+              <button class="chip" type="button" id="chip-weekly" onclick="setMode('weekly')">تکرار هفتگی</button>
+              <button class="chip on" type="button" id="chip-season" onclick="setMode('season')">رفع مسدودیت فصلی</button>
+            </div>
+            <p class="muted" id="hint">مثل رزرو فصلی: از تاریخ تا تاریخ، روزها و ساعت‌های هفتگی — مسدودیت‌های الگو یکجا برداشته می‌شوند.</p>
+          </div>
+
+          <div id="weekly-form" hidden>
+            <div class="field">
+              <label>تعداد هفته‌ها</label>
+              <input type="number" value="4" min="1" max="16" />
+              <p class="muted">۱ = فقط همین روز؛ بیش از ۱ = تکرار هفتگی همان الگو</p>
+            </div>
+          </div>
+
+          <div id="season-form">
+            <div class="row">
+              <div class="field"><label>از تاریخ</label><input value="۱۴۰۵/۰۱/۱۴" readonly /></div>
+              <div class="field"><label>تا تاریخ</label><input value="۱۴۰۵/۰۳/۱۴" /></div>
+            </div>
+            <div class="field">
+              <label>روزهای هفته</label>
+              <div class="days" id="days">
+                <button class="day on" type="button">د</button>
+                <button class="day" type="button">س</button>
+                <button class="day" type="button">چ</button>
+                <button class="day" type="button">پ</button>
+                <button class="day" type="button">ج</button>
+                <button class="day" type="button">ش</button>
+                <button class="day" type="button">ی</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field"><label>از ساعت</label><input value="۱۷:۰۰" /></div>
+              <div class="field"><label>تا ساعت</label><input value="۱۹:۰۰" /></div>
+            </div>
+            <div class="field"><label>زمین</label><input value="زمین ۱" readonly /></div>
+          </div>
+
+          <div id="preview" hidden style="margin-top:10px">
+            <p style="font-size:.85rem;font-weight:700;margin:0 0 8px">۸ سانس از مسدودیت خارج می‌شود؛ ۲ سانس رد می‌شود.</p>
+            <ul class="list">
+              <li><span>۱۴ فروردین · ۱۷:۰۰</span><span class="tag tag-ok">رفع</span></li>
+              <li><span>۱۴ فروردین · ۱۸:۰۰</span><span class="tag tag-ok">رفع</span></li>
+              <li><span>۲۱ فروردین · ۱۷:۰۰</span><span class="tag tag-ok">رفع</span></li>
+              <li><span>۲۸ فروردین · ۱۷:۰۰</span><span class="tag tag-skip">مسدود نیست</span></li>
+            </ul>
+            <label class="check">
+              <input type="checkbox" id="accept" />
+              <span>سانس‌های غیرمسدود یا غیرقابل رفع رد شوند و فقط مسدودیت‌های باشگاه برداشته شود.</span>
+            </label>
+          </div>
+
+          <div class="btns">
+            <button class="btn btn-ghost" type="button" id="prev-btn" onclick="doPreview()">پیش‌نمایش رفع مسدودیت فصلی</button>
+            <button class="btn btn-primary" type="button" id="go" disabled onclick="doConfirm()">ثبت رفع مسدودیت فصلی</button>
+          </div>
+          <div class="toast" id="toast">ثبت شد (موک).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  document.querySelectorAll('#days .day').forEach((d) => {
+    d.addEventListener('click', () => d.classList.toggle('on'));
+  });
+  document.getElementById('accept').addEventListener('change', (e) => {
+    document.getElementById('go').disabled = !e.target.checked;
+  });
+
+  function toggleSlot(el) {
+    if (!el.classList.contains('blocked')) return;
+    el.classList.toggle('sel');
+  }
+  function clearSel() {
+    document.querySelectorAll('#slots .slot.sel').forEach((s) => s.classList.remove('sel'));
+  }
+  function openSheet() {
+    document.getElementById('ok').classList.remove('show');
+    document.getElementById('toast').classList.remove('show');
+    setMode('season');
+  }
+  function setMode(mode) {
+    const weekly = mode === 'weekly';
+    document.getElementById('chip-weekly').classList.toggle('on', weekly);
+    document.getElementById('chip-season').classList.toggle('on', !weekly);
+    document.getElementById('weekly-form').hidden = !weekly;
+    document.getElementById('season-form').hidden = weekly;
+    document.getElementById('hint').textContent = weekly
+      ? 'همهٔ سانس‌های انتخاب‌شده در هر هفته (همان روز و ساعت) یکجا از مسدودیت خارج می‌شوند.'
+      : 'مثل رزرو فصلی: از تاریخ تا تاریخ، روزها و ساعت‌های هفتگی — مسدودیت‌های الگو یکجا برداشته می‌شوند.';
+    document.getElementById('prev-btn').textContent = weekly
+      ? 'پیش‌نمایش رفع مسدودیت'
+      : 'پیش‌نمایش رفع مسدودیت فصلی';
+    document.getElementById('go').textContent = weekly
+      ? 'رفع مسدودیت هفتگی'
+      : 'ثبت رفع مسدودیت فصلی';
+    document.getElementById('preview').hidden = true;
+    document.getElementById('go').disabled = true;
+    document.getElementById('accept').checked = false;
+  }
+  function doPreview() {
+    document.getElementById('preview').hidden = false;
+    document.getElementById('go').disabled = !document.getElementById('accept').checked;
+  }
+  function doConfirm() {
+    document.getElementById('ok').classList.add('show');
+    document.getElementById('toast').classList.add('show');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>جریان ۳ — از روی انتخاب · رفع مسدودیت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --crimson: #C41E1E; --charcoal: #2c2c2a; --mustard: #b68a3b; --silver: #8f8f8b;
+    --off: #f4efe9; --green: #2e7d4f; --green-soft: #dcebe1; --mustard-soft: #f3e9d3;
+    --line: rgba(44,44,42,.08);
+  }
+  *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+  body {
+    margin: 0; font-family: Vazirmatn, sans-serif; background: #e8e2da; color: var(--charcoal);
+    letter-spacing: 0;
+  }
+  .top {
+    background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .top a { color: var(--crimson); font-weight: 700; text-decoration: none; font-size: .85rem; }
+  .top h1 { margin: 0; font-size: 1rem; flex: 1; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .note {
+    background: var(--mustard-soft); border: 1px solid rgba(182,138,59,.25);
+    padding: 10px 12px; font-size: .85rem; margin-bottom: 14px; line-height: 1.65;
+  }
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); }
+  .card-h {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-b { padding: 14px; }
+  .muted { color: var(--silver); font-size: .8rem; }
+  .slot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .slot {
+    border: 1px solid var(--line); background: #faf7f3; padding: 10px 8px;
+    font-size: .75rem; text-align: center; cursor: pointer; user-select: none;
+  }
+  .slot.blocked { background: #eceae6; color: var(--silver); }
+  .slot.sel { outline: 2px solid var(--crimson); background: #f8e8e8; color: var(--charcoal); font-weight: 700; }
+  .slot.free-preview { background: var(--green-soft); color: var(--green); font-weight: 600; }
+  .slot.skip { background: #f6e6e6; color: var(--crimson); font-weight: 600; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input {
+    width: 100%; border: 1px solid var(--line); background: var(--off);
+    padding: 10px 12px; font: inherit; color: var(--charcoal);
+  }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { border: 0; padding: 11px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: var(--crimson); color: #fff; }
+  .btn-ghost { background: var(--off); color: var(--charcoal); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .pattern {
+    margin-top: 12px; padding: 10px 12px; background: var(--off);
+    border: 1px solid var(--line); font-size: .85rem;
+  }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: .8rem; margin-top: 10px; }
+  .toast {
+    display: none; margin-top: 12px; padding: 10px 12px;
+    background: var(--green-soft); color: var(--green); font-weight: 700; font-size: .85rem;
+  }
+  .toast.show { display: block; }
+  .steps { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .step-pill {
+    padding: 6px 10px; background: #fff; border: 1px solid var(--line);
+    font-size: .78rem; font-weight: 700; color: var(--silver);
+  }
+  .step-pill.on { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+</style>
+</head>
+<body>
+  <div class="top">
+    <a href="./index.html">← همه جریان‌ها</a>
+    <h1>جریان ۳ — از روی انتخاب</h1>
+  </div>
+  <div class="wrap">
+    <div class="note">
+      <strong>سناریو:</strong> بدون فرم روز/ساعت جدا. مالک چند سانس مسدود را انتخاب می‌کند؛
+      سیستم همان الگو را تا «تا تاریخ» تکرار می‌کند → پیش‌نمایش → تأیید.
+    </div>
+
+    <div class="steps">
+      <span class="step-pill on" id="pill1">۱. انتخاب سانس</span>
+      <span class="step-pill" id="pill2">۲. تا تاریخ + پیش‌نمایش</span>
+      <span class="step-pill" id="pill3">۳. ثبت</span>
+    </div>
+
+    <div class="stage">
+      <div class="card">
+        <div class="card-h">۱) انتخاب روی تقویم</div>
+        <div class="card-b">
+          <p class="muted">چند سانس مسدود را انتخاب کنید — الگو = همین روز / ساعت / زمین.</p>
+          <div class="muted" style="margin:8px 0">دوشنبه · زمین ۱ · ۱۴ فروردین</div>
+          <div class="slot-grid" id="slots">
+            <div class="slot blocked" data-t="16:00" onclick="toggle(this)">۱۶:۰۰<br>مسدود</div>
+            <div class="slot blocked sel" data-t="17:00" onclick="toggle(this)">۱۷:۰۰<br>مسدود</div>
+            <div class="slot blocked sel" data-t="18:00" onclick="toggle(this)">۱۸:۰۰<br>مسدود</div>
+            <div class="slot" onclick="alert('فقط سانس مسدود')">۱۹:۰۰<br>آزاد</div>
+            <div class="slot blocked" data-t="20:00" onclick="toggle(this)">۲۰:۰۰<br>مسدود</div>
+            <div class="slot" onclick="alert('فقط سانس مسدود')">۲۱:۰۰<br>آزاد</div>
+            <div class="slot blocked" data-t="22:00" onclick="toggle(this)">۲۲:۰۰<br>مسدود</div>
+            <div class="slot" onclick="alert('فقط سانس مسدود')">۲۳:۰۰<br>آزاد</div>
+          </div>
+          <div class="pattern" id="pattern">الگوی فعلی: <strong>دوشنبه · ۱۷:۰۰ و ۱۸:۰۰ · زمین ۱</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">۲) بازه + پیش‌نمایش</div>
+        <div class="card-b">
+          <div class="row">
+            <div class="field"><label>از (خودکار از انتخاب)</label><input value="۱۴۰۵/۰۱/۱۴" readonly /></div>
+            <div class="field"><label>تا تاریخ</label><input id="until" value="۱۴۰۵/۰۲/۱۴" /></div>
+          </div>
+          <div class="btns">
+            <button class="btn btn-ghost" type="button" onclick="preview()">پیش‌نمایش الگوی انتخاب</button>
+            <button class="btn btn-primary" type="button" id="go" disabled onclick="confirmFlow()">رفع مسدودیت بازه‌ای</button>
+          </div>
+          <div id="preview" hidden style="margin-top:12px">
+            <p style="font-size:.85rem;font-weight:700;margin:0 0 8px">۶ سانس رفع می‌شود · ۱ رد</p>
+            <div class="slot-grid">
+              <div class="slot free-preview">۱۴ فروردین<br>۱۷:۰۰</div>
+              <div class="slot free-preview">۱۴ فروردین<br>۱۸:۰۰</div>
+              <div class="slot free-preview">۲۱ فروردین<br>۱۷:۰۰</div>
+              <div class="slot free-preview">۲۱ فروردین<br>۱۸:۰۰</div>
+              <div class="slot free-preview">۲۸ فروردین<br>۱۷:۰۰</div>
+              <div class="slot skip">۲۸ فروردین<br>۱۸:۰۰ · رد</div>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="accept" />
+              <span>رد شدن سانس غیرقابل‌رفع را می‌پذیرم.</span>
+            </label>
+          </div>
+          <div class="toast" id="toast">الگوی انتخاب اعمال شد (موک).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  document.getElementById('accept').addEventListener('change', (e) => {
+    document.getElementById('go').disabled = !e.target.checked;
+    if (e.target.checked) setPill(3);
+  });
+
+  function toggle(el) {
+    if (!el.classList.contains('blocked')) return;
+    el.classList.toggle('sel');
+    updatePattern();
+    setPill(1);
+    document.getElementById('preview').hidden = true;
+    document.getElementById('go').disabled = true;
+    document.getElementById('accept').checked = false;
+    document.getElementById('toast').classList.remove('show');
+  }
+
+  function updatePattern() {
+    const times = [...document.querySelectorAll('#slots .slot.sel')]
+      .map((s) => s.dataset.t.replace(':', '∶'))
+      .map((t) => {
+        const [h, m] = t.split('∶');
+        const fa = '۰۱۲۳۴۵۶۷۸۹';
+        return [...(h + ':' + m)].map((c) => (/\d/.test(c) ? fa[+c] : c)).join('');
+      });
+    const label = times.length
+      ? `دوشنبه · ${times.join(' و ')} · زمین ۱`
+      : 'هیچ سانسی انتخاب نشده';
+    document.getElementById('pattern').innerHTML = 'الگوی فعلی: <strong>' + label + '</strong>';
+  }
+
+  function setPill(n) {
+    [1, 2, 3].forEach((i) => {
+      document.getElementById('pill' + i).classList.toggle('on', i === n);
+    });
+  }
+
+  function preview() {
+    if (!document.querySelector('#slots .slot.sel')) {
+      alert('حداقل یک سانس مسدود انتخاب کنید');
+      return;
+    }
+    document.getElementById('preview').hidden = false;
+    document.getElementById('go').disabled = !document.getElementById('accept').checked;
+    setPill(2);
+    document.getElementById('toast').classList.remove('show');
+  }
+
+  function confirmFlow() {
+    document.getElementById('toast').classList.add('show');
+    setPill(3);
+  }
+
+  updatePattern();
+</script>
+</body>
+</html>

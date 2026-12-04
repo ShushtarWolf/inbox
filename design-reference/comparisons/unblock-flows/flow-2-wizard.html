@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>جریان ۲ — ویزارد کامل · رفع مسدودیت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --crimson: #C41E1E; --charcoal: #2c2c2a; --mustard: #b68a3b; --silver: #8f8f8b;
+    --off: #f4efe9; --green: #2e7d4f; --green-soft: #dcebe1; --mustard-soft: #f3e9d3;
+    --line: rgba(44,44,42,.08);
+  }
+  *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+  body {
+    margin: 0; font-family: Vazirmatn, sans-serif; background: #e8e2da; color: var(--charcoal);
+    letter-spacing: 0;
+  }
+  .top {
+    background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px;
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .top a { color: var(--crimson); font-weight: 700; text-decoration: none; font-size: .85rem; }
+  .top h1 { margin: 0; font-size: 1rem; flex: 1; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .note {
+    background: var(--mustard-soft); border: 1px solid rgba(182,138,59,.25);
+    padding: 10px 12px; font-size: .85rem; margin-bottom: 14px; line-height: 1.65;
+  }
+  .card { background: #fff; border: 1px solid var(--line); }
+  .card-h {
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-b { padding: 16px; }
+  .muted { color: var(--silver); font-size: .8rem; }
+  .wiz-steps { display: flex; gap: 0; margin-bottom: 16px; border: 1px solid var(--line); }
+  .wiz-step {
+    flex: 1; text-align: center; padding: 10px 6px; font-size: .78rem; font-weight: 700;
+    background: var(--off); color: var(--silver); border-inline-end: 1px solid var(--line);
+  }
+  .wiz-step:last-child { border-inline-end: 0; }
+  .wiz-step.on { background: var(--charcoal); color: #fff; }
+  .wiz-step.done { background: var(--green-soft); color: var(--green); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .8rem; font-weight: 600; margin-bottom: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input {
+    width: 100%; border: 1px solid var(--line); background: var(--off);
+    padding: 10px 12px; font: inherit; color: var(--charcoal);
+  }
+  .days { display: flex; flex-wrap: wrap; gap: 6px; }
+  .day {
+    padding: 8px 12px; border: 1px solid var(--line); background: #fff;
+    font: inherit; cursor: pointer; font-size: .8rem; font-weight: 600;
+  }
+  .day.on { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--off); padding: 8px 12px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .chip.on { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { border: 0; padding: 11px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: var(--crimson); color: #fff; }
+  .btn-ghost { background: var(--off); color: var(--charcoal); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .week-pills { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  .pill {
+    min-height: 58px; border: 1px solid var(--line); padding: 6px 4px;
+    font-size: .68rem; text-align: center; background: #fff;
+  }
+  .pill.ok { background: var(--green-soft); color: var(--green); font-weight: 700; }
+  .pill.bad { background: #f6e6e6; color: var(--crimson); font-weight: 700; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: .8rem; margin-top: 12px; }
+  .toast {
+    display: none; margin-top: 12px; padding: 10px 12px;
+    background: var(--green-soft); color: var(--green); font-weight: 700; font-size: .85rem;
+  }
+  .toast.show { display: block; }
+  .summary {
+    background: var(--off); border: 1px solid var(--line); padding: 10px 12px;
+    font-size: .85rem; margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <a href="./index.html">← همه جریان‌ها</a>
+    <h1>جریان ۲ — ویزارد کامل</h1>
+  </div>
+  <div class="wrap">
+    <div class="note">
+      <strong>سناریو:</strong> صفحه جدا مثل <code>/owner/reserve/season</code> —
+      سه مرحله بدون مهمان و پرداخت. نزدیک‌ترین ظاهر به رزرو فصلی.
+    </div>
+
+    <div class="card">
+      <div class="card-h">رفع مسدودیت فصلی <span class="muted">/owner/reserve/unblock</span></div>
+      <div class="card-b">
+        <div class="wiz-steps">
+          <div class="wiz-step on" id="s1">۱. بازه</div>
+          <div class="wiz-step" id="s2">۲. برنامه</div>
+          <div class="wiz-step" id="s3">۳. تأیید</div>
+        </div>
+
+        <div id="step1">
+          <div class="row">
+            <div class="field"><label>از تاریخ</label><input value="۱۴۰۵/۰۱/۱۴" /></div>
+            <div class="field"><label>تا تاریخ</label><input value="۱۴۰۵/۰۳/۱۴" /></div>
+          </div>
+          <div class="field">
+            <label>توضیح داخلی (اختیاری)</label>
+            <input placeholder="مثلاً پایان تعمیرات سالن" />
+          </div>
+          <div class="btns">
+            <button class="btn btn-primary" type="button" onclick="go(2)">بعدی — برنامه</button>
+          </div>
+        </div>
+
+        <div id="step2" hidden>
+          <div class="field">
+            <label>روزهای هفته</label>
+            <div class="days" id="days">
+              <button class="day on" type="button">دوشنبه</button>
+              <button class="day" type="button">سه‌شنبه</button>
+              <button class="day on" type="button">چهارشنبه</button>
+              <button class="day" type="button">پنجشنبه</button>
+              <button class="day" type="button">جمعه</button>
+              <button class="day" type="button">شنبه</button>
+              <button class="day" type="button">یکشنبه</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field"><label>از ساعت</label><input value="۱۷:۰۰" /></div>
+            <div class="field"><label>تا ساعت</label><input value="۱۹:۰۰" /></div>
+          </div>
+          <div class="field">
+            <label>زمین‌ها</label>
+            <div class="chips" id="courts">
+              <button class="chip on" type="button">زمین ۱</button>
+              <button class="chip" type="button">زمین ۲</button>
+            </div>
+          </div>
+          <button class="btn btn-ghost" type="button">+ سانس هفتگی</button>
+          <div class="btns">
+            <button class="btn btn-ghost" type="button" onclick="go(1)">قبلی</button>
+            <button class="btn btn-primary" type="button" onclick="go(3)">پیش‌نمایش سانس‌ها</button>
+          </div>
+        </div>
+
+        <div id="step3" hidden>
+          <div class="summary">۱۲ سانس قابل رفع · ۲ رد شده · زمین ۱ · دوشنبه و چهارشنبه · ۱۷:۰۰–۱۹:۰۰</div>
+          <p class="muted" style="margin:0 0 6px">هفته نمونه — سبز = رفع می‌شود، قرمز = رد</p>
+          <div class="week-pills">
+            <div class="pill ok">د<br>۱۷:۰۰<br>✓</div>
+            <div class="pill">س</div>
+            <div class="pill ok">چ<br>۱۷:۰۰<br>✓</div>
+            <div class="pill">پ</div>
+            <div class="pill">ج</div>
+            <div class="pill">ش</div>
+            <div class="pill">ی</div>
+          </div>
+          <div class="week-pills">
+            <div class="pill ok">د<br>۱۸:۰۰<br>✓</div>
+            <div class="pill">س</div>
+            <div class="pill bad">چ<br>۱۸:۰۰<br>رد</div>
+            <div class="pill">پ</div>
+            <div class="pill">ج</div>
+            <div class="pill">ش</div>
+            <div class="pill">ی</div>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="accept" />
+            <span>سانس‌های رد‌شده تأیید شوند و فقط مسدودیت‌های باشگاه برداشته شود.</span>
+          </label>
+          <div class="btns">
+            <button class="btn btn-ghost" type="button" onclick="go(2)">قبلی</button>
+            <button class="btn btn-primary" type="button" id="go-btn" disabled onclick="done()">ثبت رفع مسدودیت فصلی</button>
+          </div>
+          <div class="toast" id="toast">ویزارد کامل شد (موک).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  document.querySelectorAll('#days .day').forEach((d) => {
+    d.addEventListener('click', () => d.classList.toggle('on'));
+  });
+  document.querySelectorAll('#courts .chip').forEach((c) => {
+    c.addEventListener('click', () => c.classList.toggle('on'));
+  });
+  document.getElementById('accept').addEventListener('change', (e) => {
+    document.getElementById('go-btn').disabled = !e.target.checked;
+  });
+
+  function go(n) {
+    [1, 2, 3].forEach((i) => {
+      document.getElementById('step' + i).hidden = i !== n;
+      const el = document.getElementById('s' + i);
+      el.classList.toggle('on', i === n);
+      el.classList.toggle('done', i < n);
+    });
+    document.getElementById('toast').classList.remove('show');
+  }
+  function done() {
+    document.getElementById('toast').classList.add('show');
+  }
+</script>
+</body>
+</html>
