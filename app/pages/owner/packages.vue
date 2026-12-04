@@ -15,6 +15,7 @@ interface PackageSeatBooking {
   price: number
   status: string
   paymentStatus: string
+  seatKind?: 'OPEN' | 'STUDENT' | string
   athlete?: { id: string; name: string | null; nameFamily: string | null; phone: string | null } | null
   payment?: { id: string; amount: number; method: string; status: string } | null
 }
@@ -63,6 +64,7 @@ interface PlayerFormRow {
   price: number | null
   paymentMethod: 'IPG' | 'CASH'
   paymentStatus: 'PAY_AT_CLUB' | 'PAID'
+  seatKind: 'OPEN' | 'STUDENT'
 }
 
 interface CreatedSeat {
@@ -167,6 +169,12 @@ function seatPayLabel(booking: PackageSeatBooking) {
   return t('owner.packagesPage.payLinkPending')
 }
 
+function seatKindLabel(kind?: string | null) {
+  return kind === 'STUDENT'
+    ? t('owner.packagesPage.seatKindStudent')
+    : t('owner.packagesPage.seatKindOpen')
+}
+
 function playerSeatPrice(player: PlayerFormRow) {
   if (player.price === null || player.price === undefined) return listPrice.value
   return Math.max(0, Number(player.price) || 0)
@@ -179,6 +187,7 @@ function emptyPlayer(): PlayerFormRow {
     price: null,
     paymentMethod: 'CASH',
     paymentStatus: 'PAY_AT_CLUB',
+    seatKind: 'OPEN',
   }
 }
 
@@ -327,6 +336,7 @@ async function confirmPublish() {
           price: p.price === null || p.price === undefined ? undefined : p.price,
           paymentMethod: p.paymentMethod,
           paymentStatus: p.paymentMethod === 'CASH' ? p.paymentStatus : undefined,
+          seatKind: p.seatKind,
         })),
         publish: true,
       },
@@ -471,6 +481,7 @@ watch(() => form.coachId, (id) => {
                   <p class="font-bold text-brand-navy">{{ seatName(seat) }}</p>
                   <p>
                     <bdi dir="ltr">{{ formatPhone(seat.athlete?.phone || '') }}</bdi>
+                    · {{ seatKindLabel(seat.seatKind) }}
                     · {{ formatCurrency(seat.payment?.amount ?? seat.price) }}
                     · {{ seatPayLabel(seat) }}
                   </p>
@@ -606,6 +617,25 @@ watch(() => form.coachId, (id) => {
                 :placeholder="String(listPrice)"
               >
             </AppFormField>
+            <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.seatKind') }}</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.seatKind" type="radio" value="OPEN" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.seatKind === 'OPEN' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.seatKindOpen') }}</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.seatKind" type="radio" value="STUDENT" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.seatKind === 'STUDENT' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.seatKindStudent') }}</span>
+              </label>
+            </div>
             <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.paymentMethod') }}</p>
             <div class="grid grid-cols-2 gap-2">
               <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
@@ -689,6 +719,7 @@ watch(() => form.coachId, (id) => {
         <ul v-if="form.players.length" class="space-y-1 border border-brand-gray-200 p-2 text-xs text-brand-gray-700">
           <li v-for="(player, index) in form.players" :key="index">
             {{ player.guestName }}
+            · {{ seatKindLabel(player.seatKind) }}
             · {{ formatCurrency(playerSeatPrice(player)) }}
             · {{ player.paymentMethod === 'IPG' ? t('owner.packagesPage.payMethodLink') : t('owner.packagesPage.payMethodCash') }}
             <template v-if="player.paymentMethod === 'CASH'">

@@ -251,6 +251,12 @@ enum PackageStatus {
   CANCELLED
 }
 
+/** Owner desk tag on a class-package seat — for finance filters (دانشجو / آزاد). */
+enum PackageSeatKind {
+  OPEN
+  STUDENT
+}
+
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
@@ -1057,6 +1063,8 @@ model PackageBooking {
   status        BookingStatus @default(PENDING)
   paymentStatus PaymentStatus @default(PAY_AT_CLUB)
   price         Int
+  /** دانشجو vs آزاد — owner-set for report filters. Athlete self-book stays OPEN. */
+  seatKind      PackageSeatKind @default(OPEN)
   daysJson      String?
   timesJson     String?
   createdAt     DateTime      @default(now())
@@ -1069,6 +1077,7 @@ model PackageBooking {
   payment   Payment?
 
   @@index([packageId, status])
+  @@index([packageId, seatKind])
   @@index([athleteId])
   @@index([status, createdAt])
 }

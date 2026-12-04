@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { isOwnerFinanceTxFiltersActive, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePaymentFilter, type FinanceSessionFilter, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
+import { isOwnerFinanceTxFiltersActive, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePackageSeatKindFilter, type FinancePaymentFilter, type FinanceSessionFilter, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
 
 const session = defineModel<FinanceSessionFilter>('session', { required: true })
 const bookingKind = defineModel<FinanceBookingKindFilter>('bookingKind', { required: true })
+const packageSeatKind = defineModel<FinancePackageSeatKindFilter>('packageSeatKind', { required: true })
 const payment = defineModel<FinancePaymentFilter>('payment', { required: true })
 const legend = defineModel<FinanceLegendFilter>('legend', { required: true })
 const guest = defineModel<string>('guest', { required: true })
@@ -48,6 +49,12 @@ const bookingKindOptions = computed(() => ([
   { value: 'coach' as const, label: t('owner.financeTable.bookingKindCoach') },
 ]))
 
+const packageSeatKindOptions = computed(() => ([
+  { value: 'all' as const, label: t('owner.financeTable.sessionFilterAll') },
+  { value: 'OPEN' as const, label: t('owner.financeTable.packageSeatKindOpen') },
+  { value: 'STUDENT' as const, label: t('owner.financeTable.packageSeatKindStudent') },
+]))
+
 const legendOptions = computed(() => ([
   { value: 'all' as const, label: t('owner.financeTable.sessionFilterAll') },
   { value: 'free' as const, label: t('owner.status.FREE') },
@@ -73,6 +80,7 @@ const hasDateFilter = computed(() => Boolean(reservedFrom.value || reservedTo.va
 const filterState = computed<OwnerFinanceTxFilterState>(() => ({
   session: session.value,
   bookingKind: bookingKind.value,
+  packageSeatKind: packageSeatKind.value,
   payment: payment.value,
   legend: legend.value,
   guest: guest.value,
@@ -94,6 +102,7 @@ const activeFilterCount = computed(() => {
   if (props.showSession && c.session !== d.session) n++
   if (c.legend !== (d.legend ?? 'all')) n++
   if (c.bookingKind !== (d.bookingKind ?? 'all')) n++
+  if (c.packageSeatKind !== (d.packageSeatKind ?? 'all')) n++
   if (c.payment !== (d.payment ?? 'all')) n++
   if ((c.guest ?? '').trim() !== (d.guest ?? '').trim()) n++
   if ((c.discountCode ?? '').trim() !== (d.discountCode ?? '').trim()) n++
@@ -120,6 +129,7 @@ function clearAllFilters() {
   const d = props.defaults
   session.value = d.session
   bookingKind.value = d.bookingKind ?? 'all'
+  packageSeatKind.value = d.packageSeatKind ?? 'all'
   payment.value = d.payment ?? 'all'
   legend.value = d.legend ?? 'all'
   guest.value = d.guest ?? ''
@@ -217,6 +227,22 @@ function sortLabel(key: FinanceTxSortKey) {
           class="canva-session-filter-btn"
           :class="bookingKind === opt.value ? 'canva-session-filter-btn-on' : ''"
           @click="bookingKind = opt.value"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="text-start">
+      <span class="mb-1 block text-xs font-bold text-brand-navy">{{ t('owner.financeTable.packageSeatKind') }}</span>
+      <div class="canva-session-filter-row" role="group" :aria-label="t('owner.financeTable.packageSeatKind')">
+        <button
+          v-for="opt in packageSeatKindOptions"
+          :key="opt.value"
+          type="button"
+          class="canva-session-filter-btn"
+          :class="packageSeatKind === opt.value ? 'canva-session-filter-btn-on' : ''"
+          @click="packageSeatKind = opt.value"
         >
           {{ opt.label }}
         </button>

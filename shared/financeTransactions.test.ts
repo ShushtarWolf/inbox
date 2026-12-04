@@ -94,6 +94,29 @@ describe('selectFinanceTransactions', () => {
     expect(selectFinanceTransactions(rows, { guest: '۰۹۱۲۰۰۰۰۰۰۱' }).map((tx) => tx.guestName)).toEqual(['علی'])
   })
 
+  it('filters package seat kind (دانشجو / آزاد) and ignores non-package rows', () => {
+    const listed = rows.map((tx, index) => ({
+      ...tx,
+      packageSeatKind: index === 1 ? 'STUDENT' : index === 0 ? 'OPEN' : null,
+    }))
+    expect(selectFinanceTransactions(listed, { packageSeatKind: 'STUDENT' }).map((tx) => tx.guestName)).toEqual(['سارا'])
+    expect(selectFinanceTransactions(listed, { packageSeatKind: 'OPEN' })).toEqual([])
+    const withOpenPackage = [
+      ...listed,
+      {
+        ...listed[1]!,
+        guestName: 'مینا',
+        guestMobile: '09120000004',
+        packageSeatKind: 'OPEN',
+        unpaid: false,
+        paymentStatus: 'PAID',
+        reservedAt: '2026-10-21T16:00:00',
+        paidAt: '2026-10-21T10:00:00',
+      },
+    ]
+    expect(selectFinanceTransactions(withOpenPackage, { packageSeatKind: 'OPEN' }).map((tx) => tx.guestName)).toEqual(['مینا'])
+  })
+
   it('only buckets PAID rows as cash or online', () => {
     expect(financePaymentBucket({ paymentMethod: 'IPG', paymentStatus: 'PAID' })).toBe('ipg')
     expect(financePaymentBucket({ paymentMethod: 'PAID', paymentStatus: 'PAID' })).toBe('ipg')
