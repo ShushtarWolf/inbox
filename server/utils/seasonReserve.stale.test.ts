@@ -1,4 +1,7 @@
+import { createError } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.stubGlobal('createError', createError)
 
 const deleteStaleCancelledBooking = vi.fn()
 
@@ -80,7 +83,7 @@ describe('createSeasonSessions — reclaim FREE slot with CANCELLED booking', ()
 
     await createSeasonSessions({
       clubId: 'club-1',
-      sessions: [{ date: '2026-12-03', startTime: '16:00', courtId: 'court-3' }],
+      sessions: [{ date: '2099-06-15', startTime: '16:00', courtId: 'court-3' }],
       guestName: 'الهه',
       guestFamily: 'صالحی',
       guestMobile: '09120735241',
