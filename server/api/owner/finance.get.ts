@@ -4,7 +4,8 @@ import {
   resolveSeasonSessionCountForDisplay,
   seriesRegisteredSessionCount,
 } from '#shared/athleteSeason.ts'
-import { countsTowardRevenue, financeIncomeAmount, financeSessionValue, isUnpaidPaymentStatus } from '#shared/bookingPayment.ts'
+import { countsTowardRevenue, financeSessionValue, isUnpaidPaymentStatus } from '#shared/bookingPayment.ts'
+import { financeLedgerIncomeAmount } from '#shared/financeLedgerIncome.ts'
 import { parsePaymentMetadata, readDeskCashReturn } from '#shared/cancelRefund.ts'
 import { resolveFinanceDiscount } from '#shared/financeDiscount.ts'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
@@ -160,41 +161,34 @@ export default defineEventHandler(async (event) => {
     source?: string | null
     packageDraftId?: string | null
     coachId?: string | null
-    payment?: { amount: number; id?: string; status?: string } | null
+    payment?: { amount: number; status?: string; method?: string; metadataJson?: string | null; id?: string } | null
     paymentStatus?: string
     slot: { price: number; displayStatus?: string | null }
   }) {
     const clubDeskHold = isClubDeskHoldBooking(booking)
-    return financeIncomeAmount(booking.payment, booking.slot.price, {
+    const holdOpts = {
       deskHold: booking.slot.displayStatus === 'BLOCKED',
       clubDeskHold,
-      bookingStatus: booking.status,
-      paymentStatus: paymentStatusOf(booking),
-    })
+    }
+    return financeLedgerIncomeAmount(booking.status || '', booking.payment, booking.slot.price, holdOpts)
   }
 
   function amountOfSession(session: {
     status?: string
-    payment?: { amount: number; status?: string } | null
+    payment?: { amount: number; status?: string; method?: string; metadataJson?: string | null } | null
     paymentStatus?: string
     price: number
   }) {
-    return financeIncomeAmount(session.payment, session.price, {
-      bookingStatus: session.status,
-      paymentStatus: paymentStatusOf(session),
-    })
+    return financeLedgerIncomeAmount(session.status || '', session.payment, session.price)
   }
 
   function amountOfPackageSeat(seat: {
     status?: string
-    payment?: { amount: number; status?: string } | null
+    payment?: { amount: number; status?: string; method?: string; metadataJson?: string | null } | null
     paymentStatus?: string
     price: number
   }) {
-    return financeIncomeAmount(seat.payment, seat.price, {
-      bookingStatus: seat.status,
-      paymentStatus: paymentStatusOf(seat),
-    })
+    return financeLedgerIncomeAmount(seat.status || '', seat.payment, seat.price)
   }
 
   /** Ops-only list value — never folded into collected income. */
