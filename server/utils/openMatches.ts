@@ -718,16 +718,22 @@ export async function joinOpenMatch(opts: {
   return { participant, payment, created: true as const }
 }
 
+/** Athlete leave/cancel: only OPEN/FULL before slot start. System expire may bypass via cancel reason. */
+export function openMatchLeaveOrCancelBlockReason(match: {
+  status: string
+  slot: { date: string, startTime: string }
+}): string | null {
+  if (!['OPEN', 'FULL'].includes(match.status)) return 'OPEN_MATCH_NOT_CANCELLABLE'
+  if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) return 'OPEN_MATCH_SLOT_STARTED'
+  return null
+}
+
 function assertOpenMatchLeaveOrCancelAllowed(match: {
   status: string
   slot: { date: string, startTime: string }
 }) {
-  if (['CANCELLED', 'EXPIRED', 'COMPLETED'].includes(match.status)) {
-    throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
-  }
-  if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
-    throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_SLOT_STARTED' })
-  }
+  const block = openMatchLeaveOrCancelBlockReason(match)
+  if (block) throw createError({ statusCode: 409, statusMessage: block })
 }
 
 export async function leaveOpenMatch(opts: { openMatchId: string, userId: string }) {
@@ -805,9 +811,9 @@ export async function cancelOpenMatch(opts: {
   if (match.status === 'CANCELLED' || match.status === 'EXPIRED') {
     return { already: true as const }
   }
-  // System expire / host-share-fail may run after cutoff; athlete host_left still blocked above via leave.
+  // System expire / host-share-fail may run after cutoff; athlete-initiated cancel stays gated.
   if (opts.reason === 'host_left' || opts.actorUserId) {
-    if (match.status === 'COMPLETED') {
+    if (!['OPEN', 'FULL'].includes(match.status)) {
       throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
     }
     if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
@@ -1112,8 +1118,16 @@ export async function submitOpenMatchPeerRatings(opts: {
   const joinedIds = new Set(match.participants.map((p) => p.userId))
   if (!joinedIds.has(opts.fromUserId)) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 
-  const clampLevel = (n: number) => Math.max(1, Math.min(7, Number(n) || 3))
-  const clampFair = (n: number) => Math.max(1, Math.min(5, Math.round(Number(n) || 3)))
+  const clampLevel = (n: number) => {
+    const v = Number(n)
+    if (!Number.isFinite(v)) return 3
+    return Math.max(1, Math.min(7, v))
+  }
+  const clampFair = (n: number) => {
+    const v = Number(n)
+    if (!Number.isFinite(v)) return 3
+    return Math.max(1, Math.min(5, Math.round(v)))
+  }
 
   await prisma.$transaction(async (tx) => {
     for (const row of opts.ratings) {
@@ -1150,15 +1164,14 @@ export async function submitOpenMatchPeerRatings(opts: {
     }
   })
 
-  const alreadyRated = await prisma.skillRatingHistory.findFirst({
-    where: {
-      openMatchId: match.id,
-      reason: 'post_match',
-      userSportSkillRating: { userId: opts.fromUserId },
-    },
-    select: { id: true },
+  // Skill Elo: at most once per (match, user). Peer rows may still upsert above.
+  const historyUsers = await prisma.skillRatingHistory.findMany({
+    where: { openMatchId: match.id, reason: 'post_match' },
+    select: { userSportSkillRating: { select: { userId: true } } },
   })
-  if (alreadyRated) {
+  const alreadyUpdated = new Set(historyUsers.map((h) => h.userSportSkillRating.userId))
+  const pendingUsers = [...joinedIds].filter((userId) => !alreadyUpdated.has(userId))
+  if (!pendingUsers.length) {
     return { saved: opts.ratings.length, skillUpdated: false as const }
   }
 
@@ -1175,44 +1188,33 @@ export async function submitOpenMatchPeerRatings(opts: {
     byTarget.set(pr.toUserId, bucket)
   }
 
-  // Only apply skill once per rater submission for users who lack post_match history on this match.
-  const historyUsers = await prisma.skillRatingHistory.findMany({
-    where: { openMatchId: match.id, reason: 'post_match' },
-    select: { userSportSkillRating: { select: { userId: true } } },
+  const outcomes = pendingUsers.map((userId) => {
+    const peers = byTarget.get(userId)
+    const opponents = [...joinedIds].filter((id) => id !== userId)
+    const opponentRating = opponents.length
+      ? opponents.reduce((s, id) => s + (skillMap.get(id) ?? 3), 0) / opponents.length
+      : 3
+    return {
+      userId,
+      outcome: 0.5,
+      opponentRating,
+      peerPerceivedLevel: peers?.levels.length
+        ? peers.levels.reduce((a, b) => a + b, 0) / peers.levels.length
+        : null,
+      fairPlayScore: peers?.fair.length
+        ? Math.round(peers.fair.reduce((a, b) => a + b, 0) / peers.fair.length)
+        : null,
+    }
   })
-  const alreadyUpdated = new Set(historyUsers.map((h) => h.userSportSkillRating.userId))
 
-  const outcomes = [...joinedIds]
-    .filter((userId) => !alreadyUpdated.has(userId))
-    .map((userId) => {
-      const peers = byTarget.get(userId)
-      const opponents = [...joinedIds].filter((id) => id !== userId)
-      const opponentRating = opponents.length
-        ? opponents.reduce((s, id) => s + (skillMap.get(id) ?? 3), 0) / opponents.length
-        : 3
-      return {
-        userId,
-        outcome: 0.5,
-        opponentRating,
-        peerPerceivedLevel: peers?.levels.length
-          ? peers.levels.reduce((a, b) => a + b, 0) / peers.levels.length
-          : null,
-        fairPlayScore: peers?.fair.length
-          ? Math.round(peers.fair.reduce((a, b) => a + b, 0) / peers.fair.length)
-          : null,
-      }
-    })
+  await applyPostMatchSkillUpdates({
+    openMatchId: match.id,
+    sportId: match.sportId,
+    matchType: match.matchType,
+    userOutcomes: outcomes,
+  })
 
-  if (outcomes.length) {
-    await applyPostMatchSkillUpdates({
-      openMatchId: match.id,
-      sportId: match.sportId,
-      matchType: match.matchType,
-      userOutcomes: outcomes,
-    })
-  }
-
-  return { saved: opts.ratings.length, skillUpdated: outcomes.length > 0 }
+  return { saved: opts.ratings.length, skillUpdated: true as const }
 }
 
 async function notifyOpenMatchSafe(opts: {

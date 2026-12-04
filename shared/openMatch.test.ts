@@ -14,6 +14,7 @@ import {
   nextOpenMatchSeatIndex,
   openMatchFillCutoffMinutes,
   openMatchFillCutoffMinutesForMode,
+  openMatchJoinIdempotencyKey,
   parseOpenMatchClubAllowlist,
   splitSlotPriceToman,
   viewerLevelCompatibleWithOpenMatch,
@@ -167,5 +168,13 @@ describe('openMatch', () => {
     expect(viewerLevelCompatibleWithOpenMatch(3.5, 3, 4)).toBe(true)
     expect(viewerLevelCompatibleWithOpenMatch(5, 3, 4)).toBe(false)
     expect(viewerLevelCompatibleWithOpenMatch(null, 3, 4)).toBe(true)
+  })
+
+  it('builds a fresh rejoin idempotency key with attempt suffix', () => {
+    const base = openMatchJoinIdempotencyKey('om', 'user', 'part')
+    const attempt = openMatchJoinIdempotencyKey('om', 'user', 'part', 'abc123')
+    expect(base).toBe('open-match:om:user:part')
+    expect(attempt).toBe('open-match:om:user:part:abc123')
+    expect(attempt).not.toBe(base)
   })
 })

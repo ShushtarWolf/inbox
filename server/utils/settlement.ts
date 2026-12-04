@@ -665,6 +665,17 @@ async function resolveClubIdForPayment(
       booking: { include: { slot: { include: { court: true } } } },
       packageBooking: { include: { package: { select: { clubId: true, startDate: true, finishDate: true } } } },
       competitionEntry: { include: { competition: { select: { clubId: true, eventAt: true } } } },
+      openMatchParticipant: {
+        include: {
+          openMatch: {
+            select: {
+              clubId: true,
+              bookingId: true,
+              slot: { select: { date: true } },
+            },
+          },
+        },
+      },
     },
   })
   if (!payment || payment.purpose === 'topup') return null
@@ -717,6 +728,29 @@ async function resolveClubIdForPayment(
       clubId: competition.clubId,
       bookingId: payment.competitionEntry.id,
       classDate,
+    }
+  }
+  // Open-match shares / tooling: resolve club via participant → match (settlement still uses booking-linked row).
+  const om = payment.openMatchParticipant?.openMatch
+  if (om?.clubId) {
+    return {
+      clubId: om.clubId,
+      bookingId: om.bookingId,
+      classDate: om.slot?.date || null,
+    }
+  }
+  const meta = parsePaymentMetadata(payment.metadataJson)
+  if (meta.openMatchId) {
+    const match = await db.openMatch.findUnique({
+      where: { id: String(meta.openMatchId) },
+      select: { clubId: true, bookingId: true, slot: { select: { date: true } } },
+    })
+    if (match?.clubId) {
+      return {
+        clubId: match.clubId,
+        bookingId: match.bookingId,
+        classDate: match.slot?.date || null,
+      }
     }
   }
   return null
@@ -932,6 +966,38 @@ export async function settleOpenMatchOnConfirm(
     return { settled: false as const, reason: 'zero_amount' as const }
   }
 
+  const settleMeta = {
+    openMatchSettlement: true as const,
+    openMatchId: match.id,
+    walletCheckout: true as const,
+  }
+  const settleIdempotencyKey = `open-match-settle:${match.id}`
+
+  // Prefer an existing settlement payment for this match (idempotent retries).
+  const existingSettlement = await db.payment.findFirst({
+    where: {
+      OR: [
+        { idempotencyKey: settleIdempotencyKey },
+        {
+          bookingId: match.bookingId,
+          status: 'PAID',
+        },
+      ],
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+  if (existingSettlement) {
+    const meta = parsePaymentMetadata(existingSettlement.metadataJson)
+    if (meta.openMatchSettlement === true && existingSettlement.status === 'PAID') {
+      const credit = await creditOwnerForPaidPayment(existingSettlement.id, undefined, db)
+      return {
+        settled: credit.credited || credit.reason === 'already_settled',
+        reason: credit.reason,
+        paymentId: existingSettlement.id,
+      }
+    }
+  }
+
   let settlementPaymentId = match.booking.payment?.id || null
   if (settlementPaymentId) {
     const existingMeta = parsePaymentMetadata(match.booking.payment?.metadataJson)
@@ -943,9 +1009,27 @@ export async function settleOpenMatchOnConfirm(
         paymentId: settlementPaymentId,
       }
     }
-    // Unexpected booking payment without settlement flag — do not overwrite athlete rails.
+    // Non-settlement row on the booking (placeholder / stray). Unlink if not PAID so we can attach.
     if (match.booking.payment && existingMeta.openMatchSettlement !== true) {
-      return { settled: false as const, reason: 'booking_payment_busy' as const }
+      const foreign = match.booking.payment
+      if (foreign.status === 'PAID') {
+        return { settled: false as const, reason: 'booking_payment_busy' as const }
+      }
+      await db.payment.update({
+        where: { id: foreign.id },
+        data: {
+          bookingId: null,
+          status: ['PENDING_ONLINE', 'PENDING_AT_CLUB', 'PAY_AT_CLUB'].includes(foreign.status)
+            ? 'SUPERSEDED'
+            : foreign.status,
+          metadataJson: JSON.stringify({
+            ...existingMeta,
+            supersededForOpenMatchSettlement: true,
+            openMatchId: match.id,
+          }),
+        },
+      })
+      settlementPaymentId = null
     }
   }
 
@@ -958,11 +1042,8 @@ export async function settleOpenMatchOnConfirm(
         provider: 'pay_at_club',
         purpose: 'booking',
         bookingId: match.bookingId,
-        metadataJson: JSON.stringify({
-          openMatchSettlement: true,
-          openMatchId: match.id,
-          walletCheckout: true,
-        }),
+        idempotencyKey: settleIdempotencyKey,
+        metadataJson: JSON.stringify(settleMeta),
       },
     })
     settlementPaymentId = created.id
@@ -975,11 +1056,8 @@ export async function settleOpenMatchOnConfirm(
         method: 'PAID',
         status: 'PAID',
         provider: 'pay_at_club',
-        metadataJson: JSON.stringify({
-          openMatchSettlement: true,
-          openMatchId: match.id,
-          walletCheckout: true,
-        }),
+        idempotencyKey: settleIdempotencyKey,
+        metadataJson: JSON.stringify(settleMeta),
       },
     })
   }
