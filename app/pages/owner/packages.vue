@@ -8,7 +8,7 @@ definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { formatCurrency, formatIsoDate, formatNumber, formatPhone } = useFormatters()
-const { packagesEnabled, pilotNoCoach } = usePilotFlags()
+const { packagesEnabled } = usePilotFlags()
 
 interface PackageSeatBooking {
   id: string
@@ -84,7 +84,11 @@ const { data, pending, error, refresh } = await useAuthedFetch<PackageRow[]>('/a
 const { data: courtsData, refresh: refreshCourts } = useAuthedFetch<CourtRow[]>('/api/owner/courts', {
   immediate: false,
 })
-const { data: coachesData, refresh: refreshCoaches } = useAuthedFetch<CoachRow[]>('/api/owner/coaches', {
+const {
+  data: coachesData,
+  pending: coachesPending,
+  refresh: refreshCoaches,
+} = useAuthedFetch<CoachRow[]>('/api/owner/coaches', {
   immediate: false,
 })
 useOwnerClubRefresh(refresh)
@@ -227,9 +231,7 @@ function resetForm() {
 async function openCreate() {
   resetForm()
   showForm.value = true
-  const tasks: Promise<unknown>[] = [refreshCourts()]
-  if (!pilotNoCoach.value) tasks.push(refreshCoaches())
-  await Promise.all(tasks)
+  await Promise.all([refreshCourts(), refreshCoaches()])
   if (!form.courtId && courts.value[0]?.id) {
     form.courtId = courts.value[0].id
   }
@@ -523,18 +525,38 @@ watch(() => form.coachId, (id) => {
             <option v-for="court in courts" :key="court.id" :value="court.id">{{ courtLabel(court) }}</option>
           </select>
         </AppFormField>
-        <AppFormField v-if="!pilotNoCoach" :label="t('owner.packagesPage.coach')">
-          <select v-model="form.coachId" class="canva-input w-full">
+        <AppFormField :label="t('owner.packagesPage.coach')">
+          <select
+            v-model="form.coachId"
+            class="canva-input w-full"
+            :disabled="coachesPending"
+          >
             <option value="">{{ t('owner.packagesPage.coachPlaceholder') }}</option>
-            <option v-for="coach in coaches" :key="coach.id" :value="coach.id">{{ coachLabel(coach) }}</option>
+            <option
+              v-for="coach in coaches"
+              :key="coach.id"
+              :value="coach.id"
+            >
+              {{ coachLabel(coach) }}
+            </option>
           </select>
+          <p v-if="coachesPending" class="mt-1 text-xs text-brand-gray-600">
+            {{ t('owner.packagesPage.coachLoading') }}
+          </p>
+          <p
+            v-else-if="!coaches.length"
+            class="mt-1 text-xs text-brand-gray-600"
+          >
+            {{ t('owner.packagesPage.coachEmpty') }}
+          </p>
         </AppFormField>
         <AppFormField
-          v-if="!pilotNoCoach && form.coachId"
+          v-if="form.coachId"
           :label="t('owner.packagesPage.coachFee')"
           numeric
         >
           <input v-model.number="form.coachFee" type="number" min="0" class="canva-input w-full" >
+          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachFeeHint') }}</p>
         </AppFormField>
         <div class="grid grid-cols-2 gap-2">
           <AppFormField :label="t('owner.packagesPage.capacity')" numeric>
