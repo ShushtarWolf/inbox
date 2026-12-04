@@ -180,16 +180,21 @@ export async function consumePhoneOtp(opts: {
     throw createError({ statusCode: 400, statusMessage: 'OTP expired or missing' })
   }
 
-  if (record.attempts >= MAX_ATTEMPTS) {
+  const attemptClaimed = await prisma.phoneOtp.updateMany({
+    where: {
+      id: record.id,
+      consumedAt: null,
+      expiresAt: { gt: new Date() },
+      attempts: { lt: MAX_ATTEMPTS },
+    },
+    data: { attempts: { increment: 1 } },
+  })
+  if (attemptClaimed.count !== 1) {
     throw createError({ statusCode: 429, statusMessage: 'Too many attempts' })
   }
 
   const ok = verifySecret(code, record.codeHash)
   if (!ok) {
-    await prisma.phoneOtp.update({
-      where: { id: record.id },
-      data: { attempts: { increment: 1 } },
-    })
     throw createError({ statusCode: 400, statusMessage: 'Invalid OTP' })
   }
 
@@ -198,7 +203,7 @@ export async function consumePhoneOtp(opts: {
       id: record.id,
       consumedAt: null,
       expiresAt: { gt: new Date() },
-      attempts: { lt: MAX_ATTEMPTS },
+      attempts: { lte: MAX_ATTEMPTS },
     },
     data: { consumedAt: new Date() },
   })

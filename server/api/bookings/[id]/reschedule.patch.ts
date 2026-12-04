@@ -12,6 +12,9 @@ export default defineEventHandler(async (event) => {
     include: { slot: { include: { court: { include: { club: true } } } } },
   })
   if (!booking) throw createError({ statusCode: 404, statusMessage: 'Booking not found' })
+  if (booking.status === 'CANCELLED') {
+    throw createError({ statusCode: 409, statusMessage: 'Cannot reschedule a cancelled booking' })
+  }
   if (!canManageReservation(booking.slot.date, booking.slot.startTime, booking.slot.court.club.rescheduleWindowHours)) {
     throw createError({ statusCode: 409, statusMessage: 'Reschedule window has passed' })
   }

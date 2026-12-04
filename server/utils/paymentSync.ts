@@ -61,8 +61,8 @@ export async function supersedePendingTopUpPayments(userId: string, db: DbClient
     if (credited) continue
 
     const meta = parsePaymentMetadata(payment.metadataJson)
-    await db.payment.update({
-      where: { id: payment.id },
+    const claimed = await db.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING_ONLINE' },
       data: {
         status: 'FAILED',
         metadataJson: JSON.stringify({
@@ -72,6 +72,7 @@ export async function supersedePendingTopUpPayments(userId: string, db: DbClient
         }),
       },
     })
+    if (claimed.count !== 1) continue
   }
 }
 
@@ -195,11 +196,17 @@ export async function syncPaymentToParent(paymentId: string, db: DbClient = pris
   }
 
   if (payment.packageBookingId) {
+    const pkgBooking = await db.packageBooking.findUnique({
+      where: { id: payment.packageBookingId },
+      select: { status: true },
+    })
+    // Cancellation is terminal — mirror payment status only; never revive the seat.
+    const confirmPaid = payment.status === 'PAID' && pkgBooking?.status !== 'CANCELLED'
     await db.packageBooking.update({
       where: { id: payment.packageBookingId },
       data: {
         paymentStatus: payment.status,
-        ...(payment.status === 'PAID' ? { status: 'CONFIRMED' as const } : {}),
+        ...(confirmPaid ? { status: 'CONFIRMED' as const } : {}),
       },
     })
   }
@@ -440,6 +447,47 @@ export async function notifyPaymentPaidIfNeeded(paymentId: string, previousStatu
   return notifyPaidIfNeeded(paymentId, previousStatus)
 }
 
+/**
+ * Booking was still active at callback snapshot but was cancelled before PAID bookkeeping.
+ * Refund instead of confirming the seat (court hold or package).
+ */
+async function refundLatePayIfParentCancelled(paymentId: string): Promise<boolean> {
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      booking: { select: { id: true, status: true, userId: true } },
+      packageBooking: { select: { id: true, status: true, athleteId: true } },
+    },
+  })
+  if (!payment || payment.status !== 'PAID') return false
+
+  let userId = payment.userId
+  let bookingId: string | undefined
+  let reason: string | null = null
+
+  if (payment.booking?.status === 'CANCELLED') {
+    userId = payment.userId || payment.booking.userId
+    bookingId = payment.booking.id
+    reason = 'Late pay after cancelled hold'
+  }
+  else if (payment.packageBooking?.status === 'CANCELLED') {
+    userId = payment.userId || payment.packageBooking.athleteId
+    reason = 'Late pay after cancelled package'
+  }
+  else {
+    return false
+  }
+
+  const { refundPaymentForCancellation } = await import('./refunds')
+  await refundPaymentForCancellation({
+    paymentId: payment.id,
+    userId,
+    reason: reason || 'Late pay after cancelled hold',
+    bookingId,
+  })
+  return true
+}
+
 export async function confirmPaymentAndSync(
   providerRef: string,
   providerName?: string,
@@ -542,6 +590,11 @@ export async function confirmPaymentAndSync(
     await syncPaymentToParent(intent.id)
   }
   if (intent.status === 'PAID') {
+    const racedCancelRefund = await refundLatePayIfParentCancelled(intent.id)
+    if (racedCancelRefund) {
+      const after = await prisma.payment.findUnique({ where: { id: intent.id } })
+      return toSafeIntent(after || { ...intent, status: 'REFUNDED', providerRef: intent.providerRef ?? null })
+    }
     await runPaidBookkeepingThenNotify(intent.id, previousStatus, async () => {
       await syncPaymentToParent(intent.id)
       const { enqueueMoneyJobsForPaidPayment } = await import('./moneyJobs')

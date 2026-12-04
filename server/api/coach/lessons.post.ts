@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
     }],
   })
 
-  await assertCoachTimeAvailable(coach.id, slot.date, slot.startTime)
+  await assertCoachTimeAvailable(coach.id, slot.date, slot.startTime, prisma, slot.endTime)
 
   const student = await ensureCoachStudent({
     coachUserId: user.id,
