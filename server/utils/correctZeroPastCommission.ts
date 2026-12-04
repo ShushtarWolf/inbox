@@ -137,14 +137,29 @@ export async function correctZeroPastCommission(opts?: {
         }
 
         const refund = ledger.commission
-        await tx.settlementLedgerEntry.update({
-          where: { id: ledger.id },
+        const claimed = await tx.settlementLedgerEntry.updateMany({
+          where: {
+            id: ledger.id,
+            clawedBackAt: null,
+            commission: { gt: 0 },
+          },
           data: {
             commissionBps: 0,
             commission: 0,
             ownerNet: ledger.gross,
           },
         })
+        if (claimed.count !== 1) return 'skipped' as const
+
+        const existingClub = await tx.clubWalletTransaction.findFirst({
+          where: {
+            paymentId: ledger.paymentId,
+            type: 'ADJUSTMENT',
+            note: { startsWith: NOTE_PREFIX },
+          },
+          select: { id: true },
+        })
+        if (existingClub) return 'skipped' as const
 
         const wallet = await tx.clubWallet.upsert({
           where: { clubId: ledger.clubId },
