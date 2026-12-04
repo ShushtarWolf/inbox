@@ -9,11 +9,16 @@ test.describe('home search handoff on suggested clubs', () => {
 
   test('suggested club link keeps city and sport query params', async ({ page }) => {
     await page.goto('/')
-    await page.waitForResponse((res) => res.url().includes('/api/clubs') && res.ok(), { timeout: 30_000 })
 
     const citySelect = page.locator('#home-city-select')
     const sportSelect = page.locator('#home-sport-select')
-    await expect(citySelect).toBeVisible({ timeout: 15_000 })
+    await expect(citySelect).toBeVisible({ timeout: 30_000 })
+    // Clubs load lazily after paint — wait for catalog-driven options, not a race on waitForResponse.
+    await expect(citySelect.locator('option').filter({ hasNotText: '' }).first()).toHaveAttribute(
+      'value',
+      /./,
+      { timeout: 60_000 },
+    )
 
     const cityValue = await citySelect.evaluate((el) => {
       const select = el as HTMLSelectElement
