@@ -410,6 +410,7 @@ const blockSeasonForm = reactive({
 const blockPreview = ref<BlockWeeklyPreview | null>(null)
 const blockSeasonPreview = ref<BlockWeeklyPreview | null>(null)
 const unblockPreview = ref<UnblockWeeklyPreview | null>(null)
+const unblockSeasonPreview = ref<UnblockWeeklyPreview | null>(null)
 const blockAcceptSkips = ref(false)
 
 const { data: equipments } = await useAuthedFetch<OwnerEquipment[]>('/api/owner/equipments')
@@ -2127,6 +2128,7 @@ function clearBlockWeeklyPreview() {
   blockPreview.value = null
   blockSeasonPreview.value = null
   unblockPreview.value = null
+  unblockSeasonPreview.value = null
   blockAcceptSkips.value = false
 }
 
@@ -2184,10 +2186,9 @@ const blockSheetMode = computed((): 'block' | 'unblock' => {
 
 const blockWeeklyEnabled = computed(() => blockAnchorSlotIds.value.length > 0)
 
-/** Week stepper on block sheet: always for unblock; weekly mode only when blocking. */
+/** Week stepper: weekly mode only (season uses date-range form for block and unblock). */
 const blockWeeklyStepperVisible = computed(() =>
-  blockWeeklyEnabled.value
-  && (blockSheetMode.value === 'unblock' || blockRepeatMode.value === 'weekly'),
+  blockWeeklyEnabled.value && blockRepeatMode.value === 'weekly',
 )
 
 const blockWeeklyBlockMultiActive = computed(() =>
@@ -2197,10 +2198,10 @@ const blockWeeklyBlockMultiActive = computed(() =>
   && clampWeeklyWeeks(blockWeeks.value) > 1,
 )
 
-/** Unblock N weeks must not depend on فصلی/هفتگی toggle (hidden in unblock mode since b8b12cbc). */
 const blockWeeklyUnblockMultiActive = computed(() =>
   blockSheetMode.value === 'unblock'
   && blockWeeklyEnabled.value
+  && blockRepeatMode.value === 'weekly'
   && clampWeeklyWeeks(blockWeeks.value) > 1,
 )
 
@@ -2208,17 +2209,16 @@ const blockWeeklyMultiActive = computed(() =>
   blockWeeklyBlockMultiActive.value || blockWeeklyUnblockMultiActive.value,
 )
 
-watch(blockSheetMode, (mode) => {
-  if (mode !== 'unblock') return
-  if (blockRepeatMode.value === 'weekly') return
-  blockRepeatMode.value = 'weekly'
-  clearBlockWeeklyPreview()
-})
-
 const blockSeasonActive = computed(() =>
-  blockWeeklyEnabled.value
-  && blockRepeatMode.value === 'season'
-  && blockSheetMode.value === 'block',
+  blockWeeklyEnabled.value && blockRepeatMode.value === 'season',
+)
+
+const blockSeasonBlockActive = computed(() =>
+  blockSeasonActive.value && blockSheetMode.value === 'block',
+)
+
+const blockSeasonUnblockActive = computed(() =>
+  blockSeasonActive.value && blockSheetMode.value === 'unblock',
 )
 
 const blockSeasonDateRangeInvalid = computed(() =>
@@ -3422,7 +3422,7 @@ async function doBlock() {
 async function runBlockWeeklyPreview() {
   if (previewing.value) return
 
-  if (blockRepeatMode.value === 'season' && blockSheetMode.value === 'block') {
+  if (blockRepeatMode.value === 'season') {
     if (!blockSeasonScheduleValid.value || blockSeasonDateRangeInvalid.value || !blockSeasonForm.finishDate) {
       actionError.value = !blockSeasonForm.finishDate
         ? t('owner.seasonPage.finishRequired')
@@ -3432,22 +3432,41 @@ async function runBlockWeeklyPreview() {
     previewing.value = true
     actionError.value = ''
     try {
-      const preview = await $fetch<Omit<BlockWeeklyPreview, 'weeks'>>('/api/owner/block-season-preview', {
-        method: 'POST',
-        body: blockSeasonRequestBody(),
-      })
-      blockSeasonPreview.value = { ...preview, weeks: 0 }
-      blockPreview.value = null
-      unblockPreview.value = null
-      blockAcceptSkips.value = false
-      if (preview.willBlockCount === 0) {
-        actionError.value = t('owner.blockWeekly.noBlockableSlots')
-      } else if (preview.skippedCount > 0) {
-        actionError.value = t('owner.blockWeekly.conflictsNeedConfirm')
+      if (blockSheetMode.value === 'unblock') {
+        const preview = await $fetch<Omit<UnblockWeeklyPreview, 'weeks'>>('/api/owner/unblock-season-preview', {
+          method: 'POST',
+          body: blockSeasonRequestBody(),
+        })
+        unblockSeasonPreview.value = { ...preview, weeks: 0 }
+        unblockPreview.value = null
+        blockPreview.value = null
+        blockSeasonPreview.value = null
+        blockAcceptSkips.value = false
+        if (preview.willUnblockCount === 0) {
+          actionError.value = t('owner.blockWeekly.noUnblockableSlots')
+        } else if (preview.skippedCount > 0) {
+          actionError.value = t('owner.blockWeekly.unblockConflictsNeedConfirm')
+        }
+      } else {
+        const preview = await $fetch<Omit<BlockWeeklyPreview, 'weeks'>>('/api/owner/block-season-preview', {
+          method: 'POST',
+          body: blockSeasonRequestBody(),
+        })
+        blockSeasonPreview.value = { ...preview, weeks: 0 }
+        blockPreview.value = null
+        unblockPreview.value = null
+        unblockSeasonPreview.value = null
+        blockAcceptSkips.value = false
+        if (preview.willBlockCount === 0) {
+          actionError.value = t('owner.blockWeekly.noBlockableSlots')
+        } else if (preview.skippedCount > 0) {
+          actionError.value = t('owner.blockWeekly.conflictsNeedConfirm')
+        }
       }
     } catch {
       actionError.value = t('common.error')
       blockSeasonPreview.value = null
+      unblockSeasonPreview.value = null
     } finally {
       previewing.value = false
     }
@@ -3466,6 +3485,7 @@ async function runBlockWeeklyPreview() {
         body: { slotIds, weeks },
       })
       unblockPreview.value = preview
+      unblockSeasonPreview.value = null
       blockPreview.value = null
       blockAcceptSkips.value = false
       if (preview.willUnblockCount === 0) {
@@ -3481,6 +3501,7 @@ async function runBlockWeeklyPreview() {
     })
     blockPreview.value = preview
     unblockPreview.value = null
+    unblockSeasonPreview.value = null
     blockAcceptSkips.value = false
     if (preview.willBlockCount === 0) {
       actionError.value = t('owner.blockWeekly.noBlockableSlots')
@@ -3498,6 +3519,51 @@ async function runBlockWeeklyPreview() {
 async function doUnblock() {
   const targets = slotsForBlock()
   if (!targets.length || saving.value || blockSheetMode.value !== 'unblock') return
+
+  if (blockSeasonUnblockActive.value) {
+    if (!unblockSeasonPreview.value) {
+      actionError.value = t('owner.unblockSeason.previewRequired')
+      return
+    }
+    if (unblockSeasonPreview.value.willUnblockCount === 0) {
+      actionError.value = t('owner.blockWeekly.noUnblockableSlots')
+      return
+    }
+    if (unblockSeasonPreview.value.skippedCount > 0 && !blockAcceptSkips.value) {
+      actionError.value = t('owner.blockWeekly.unblockConflictsNeedConfirm')
+      return
+    }
+    saving.value = true
+    actionError.value = ''
+    try {
+      await $fetch('/api/owner/unblock-season', {
+        method: 'POST',
+        body: {
+          ...blockSeasonRequestBody(),
+          acceptSkips: blockAcceptSkips.value || unblockSeasonPreview.value.skippedCount === 0,
+        },
+      })
+      await finishSlotAction()
+    } catch (err) {
+      const payload = (err as { data?: { data?: UnblockWeeklyPreview; statusMessage?: string } })?.data?.data
+      if (payload?.conflicts) {
+        unblockSeasonPreview.value = {
+          willUnblockCount: payload.willUnblockCount ?? 0,
+          skippedCount: payload.skippedCount ?? payload.conflicts.length,
+          willUnblock: (payload as UnblockWeeklyPreview).willUnblock || [],
+          conflicts: payload.conflicts,
+          weeks: 0,
+        }
+        actionError.value = t('owner.blockWeekly.unblockConflictsNeedConfirm')
+      } else {
+        actionError.value = t('common.error')
+      }
+      await recoverAfterBatchError()
+    } finally {
+      saving.value = false
+    }
+    return
+  }
 
   const weeks = blockWeeklyEnabled.value ? clampWeeklyWeeks(blockWeeks.value) : 1
   const slotIds = blockAnchorSlotIds.value
@@ -5634,7 +5700,9 @@ onMounted(() => {
         <div v-if="activePanel === 'block'" class="venus-modal-panel">
           <div class="venus-modal-panel-header">
             <AppBackButton class="canva-sheet-back-pos" @click="backToMenu" />
-            <h3 class="mt-1 text-start font-bold text-brand-navy">{{ t('owner.blockFormTitle') }}</h3>
+            <h3 class="mt-1 text-start font-bold text-brand-navy">
+              {{ blockSheetMode === 'unblock' ? t('owner.unblock') : t('owner.blockFormTitle') }}
+            </h3>
           </div>
           <form class="venus-modal-panel-body venus-form-stack" @submit.prevent="doBlock">
             <ul v-if="slotsForBlock().length" class="space-y-1 text-start text-sm font-bold text-brand-navy">
@@ -5650,10 +5718,10 @@ onMounted(() => {
             </p>
 
             <div
-              v-if="blockWeeklyEnabled && blockSheetMode === 'block'"
+              v-if="blockWeeklyEnabled"
               class="flex flex-wrap gap-2"
               role="group"
-              :aria-label="t('owner.blockSeason.repeatModeLabel')"
+              :aria-label="blockSheetMode === 'unblock' ? t('owner.unblockSeason.repeatModeLabel') : t('owner.blockSeason.repeatModeLabel')"
             >
               <button
                 type="button"
@@ -5669,7 +5737,7 @@ onMounted(() => {
                 :class="blockRepeatMode === 'season' ? 'canva-settings-chip-active' : 'canva-settings-chip-idle'"
                 @click="setBlockRepeatMode('season')"
               >
-                {{ t('owner.blockSeason.title') }}
+                {{ blockSheetMode === 'unblock' ? t('owner.unblockSeason.title') : t('owner.blockSeason.title') }}
               </button>
             </div>
 
@@ -5700,8 +5768,13 @@ onMounted(() => {
             </div>
 
             <div v-if="blockSeasonActive" class="space-y-3">
-              <p class="text-start text-[11px] font-medium text-brand-gray-600">{{ t('owner.blockSeason.hint') }}</p>
-              <AppFormField :label="t('owner.blockSeason.dateRange')" required>
+              <p class="text-start text-[11px] font-medium text-brand-gray-600">
+                {{ blockSheetMode === 'unblock' ? t('owner.unblockSeason.hint') : t('owner.blockSeason.hint') }}
+              </p>
+              <AppFormField
+                :label="blockSheetMode === 'unblock' ? t('owner.unblockSeason.dateRange') : t('owner.blockSeason.dateRange')"
+                required
+              >
                 <AppDateRangeInput
                   v-model:start="blockSeasonForm.startDate"
                   v-model:end="blockSeasonForm.finishDate"
@@ -5737,7 +5810,7 @@ onMounted(() => {
             </div>
 
             <div
-              v-if="blockSeasonPreview && blockSeasonActive"
+              v-if="blockSeasonPreview && blockSeasonBlockActive"
               class="space-y-3 bg-brand-lavender px-4 py-3 text-start text-sm font-bold text-brand-navy"
               style="border-radius: var(--sz-canva-radius);"
             >
@@ -5768,6 +5841,41 @@ onMounted(() => {
               <label v-if="blockSeasonPreview.skippedCount > 0" class="canva-recurring-check">
                 <input v-model="blockAcceptSkips" type="checkbox" class="canva-settings-checkbox">
                 <span>{{ t('owner.blockWeekly.acceptSkips') }}</span>
+              </label>
+            </div>
+
+            <div
+              v-if="unblockSeasonPreview && blockSeasonUnblockActive"
+              class="space-y-3 bg-brand-lavender px-4 py-3 text-start text-sm font-bold text-brand-navy"
+              style="border-radius: var(--sz-canva-radius);"
+            >
+              <p>{{ t('owner.blockWeekly.previewUnblockSummary', { create: formatNumber(unblockSeasonPreview.willUnblockCount), skip: formatNumber(unblockSeasonPreview.skippedCount) }) }}</p>
+              <div v-if="unblockSeasonPreview.willUnblock.length" class="space-y-1">
+                <p class="text-[11px] font-bold text-brand-gray-600">{{ t('owner.blockWeekly.willUnblockTitle') }}</p>
+                <ul class="max-h-36 space-y-1 overflow-y-auto text-xs font-medium text-brand-navy">
+                  <li
+                    v-for="(item, idx) in unblockSeasonPreview.willUnblock"
+                    :key="`unblock-season-${item.slotId || ''}-${item.date}-${item.startTime}-${idx}`"
+                  >
+                    {{ formatDate(item.date) }} · <bdi dir="ltr">{{ formatTimeLabel(item.startTime) }}</bdi>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="unblockSeasonPreview.conflicts.length" class="space-y-1">
+                <p class="text-[11px] font-bold text-brand-gray-600">{{ t('owner.blockWeekly.unblockConflictsTitle') }}</p>
+                <ul class="max-h-28 space-y-1 overflow-y-auto text-xs font-medium text-brand-gray-600">
+                  <li
+                    v-for="(item, idx) in unblockSeasonPreview.conflicts.slice(0, 12)"
+                    :key="`unblock-season-skip-${item.date}-${item.startTime}-${idx}`"
+                  >
+                    {{ formatDate(item.date) }} · <bdi dir="ltr">{{ formatTimeLabel(item.startTime) }}</bdi>
+                    — {{ t(`owner.blockWeekly.unblockConflictReason.${item.reason}`) }}
+                  </li>
+                </ul>
+              </div>
+              <label v-if="unblockSeasonPreview.skippedCount > 0" class="canva-recurring-check">
+                <input v-model="blockAcceptSkips" type="checkbox" class="canva-settings-checkbox">
+                <span>{{ t('owner.blockWeekly.acceptUnblockSkips') }}</span>
               </label>
             </div>
 
@@ -5841,50 +5949,55 @@ onMounted(() => {
               </label>
             </div>
 
-            <p
-              v-if="blockSheetMode === 'block'"
-              class="text-start text-[11px] font-medium text-brand-gray-600"
-            >
-              {{ t('owner.blockSeason.nameOnGridHint') }}
-            </p>
-            <div class="venus-form-grid">
-              <AppFormField :label="t('owner.guestName')" field-id="owner-block-guest-name">
+            <template v-if="blockSheetMode === 'block'">
+              <p class="text-start text-[11px] font-medium text-brand-gray-600">
+                {{ t('owner.blockSeason.nameOnGridHint') }}
+              </p>
+              <div class="venus-form-grid">
+                <AppFormField :label="t('owner.guestName')" field-id="owner-block-guest-name">
+                  <input
+                    id="owner-block-guest-name"
+                    v-model="form.guestName"
+                    class="neo-input"
+                    autocomplete="given-name"
+                  >
+                </AppFormField>
+                <AppFormField :label="t('owner.guestFamily')" field-id="owner-block-guest-family">
+                  <input
+                    id="owner-block-guest-family"
+                    v-model="form.guestFamily"
+                    class="neo-input"
+                    autocomplete="family-name"
+                  >
+                </AppFormField>
+              </div>
+              <AppFormField :label="t('owner.guestMobile')" field-id="owner-block-guest-mobile">
                 <input
-                  id="owner-block-guest-name"
-                  v-model="form.guestName"
-                  class="neo-input"
-                  autocomplete="given-name"
+                  id="owner-block-guest-mobile"
+                  v-model="form.guestMobile"
+                  dir="ltr"
+                  class="neo-input tabular-nums"
+                  autocomplete="tel"
+                  inputmode="tel"
                 >
               </AppFormField>
-              <AppFormField :label="t('owner.guestFamily')" field-id="owner-block-guest-family">
-                <input
-                  id="owner-block-guest-family"
-                  v-model="form.guestFamily"
-                  class="neo-input"
-                  autocomplete="family-name"
-                >
+              <AppFormField :label="t('owner.comments')" field-id="owner-block-comments">
+                <textarea id="owner-block-comments" v-model="form.comments" class="neo-textarea" rows="3" />
               </AppFormField>
-            </div>
-            <AppFormField :label="t('owner.guestMobile')" field-id="owner-block-guest-mobile">
-              <input
-                id="owner-block-guest-mobile"
-                v-model="form.guestMobile"
-                dir="ltr"
-                class="neo-input tabular-nums"
-                autocomplete="tel"
-                inputmode="tel"
-              >
-            </AppFormField>
-            <AppFormField :label="t('owner.comments')" field-id="owner-block-comments">
-              <textarea id="owner-block-comments" v-model="form.comments" class="neo-textarea" rows="3" />
-            </AppFormField>
+            </template>
           </form>
           <div class="venus-modal-footer">
             <p
-              v-if="blockSeasonActive && !blockSeasonPreview"
+              v-if="blockSeasonBlockActive && !blockSeasonPreview"
               class="text-start text-xs font-medium text-brand-primary"
             >
               {{ t('owner.blockSeason.previewRequired') }}
+            </p>
+            <p
+              v-if="blockSeasonUnblockActive && !unblockSeasonPreview"
+              class="text-start text-xs font-medium text-brand-primary"
+            >
+              {{ t('owner.unblockSeason.previewRequired') }}
             </p>
             <p
               v-if="blockWeeklyBlockMultiActive && !blockPreview"
@@ -5909,9 +6022,11 @@ onMounted(() => {
               {{
                 previewing
                   ? t('common.loading')
-                  : (blockSheetMode === 'unblock'
-                    ? t('owner.blockWeekly.previewUnblock')
-                    : (blockRepeatMode === 'season' ? t('owner.blockSeason.preview') : t('owner.blockWeekly.preview')))
+                  : (blockSeasonUnblockActive
+                    ? t('owner.unblockSeason.preview')
+                    : (blockSheetMode === 'unblock'
+                      ? t('owner.blockWeekly.previewUnblock')
+                      : (blockRepeatMode === 'season' ? t('owner.blockSeason.preview') : t('owner.blockWeekly.preview'))))
               }}
             </button>
             <button
@@ -5921,6 +6036,14 @@ onMounted(() => {
               :disabled="
                 saving
                   || previewing
+                  || (
+                    blockSeasonUnblockActive
+                    && (
+                      !unblockSeasonPreview
+                      || !unblockSeasonPreview.willUnblockCount
+                      || (unblockSeasonPreview.skippedCount > 0 && !blockAcceptSkips)
+                    )
+                  )
                   || (
                     blockWeeklyUnblockMultiActive
                     && (
@@ -5936,7 +6059,9 @@ onMounted(() => {
               {{
                 saving
                   ? t('common.loading')
-                  : (blockWeeklyUnblockMultiActive ? t('owner.blockWeekly.confirmUnblockWeekly') : t('owner.unblock'))
+                  : (blockSeasonUnblockActive
+                    ? t('owner.unblockSeason.confirm')
+                    : (blockWeeklyUnblockMultiActive ? t('owner.blockWeekly.confirmUnblockWeekly') : t('owner.unblock')))
               }}
             </button>
             <button
@@ -5947,7 +6072,7 @@ onMounted(() => {
                 saving
                   || previewing
                   || (
-                    blockSeasonActive
+                    blockSeasonBlockActive
                     && (
                       !blockSeasonPreview
                       || !blockSeasonPreview.willBlockCount
