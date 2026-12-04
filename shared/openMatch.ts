@@ -17,6 +17,20 @@ export function isOpenMatchEnabled(options?: OpenMatchGateOptions): boolean {
   )
 }
 
+/**
+ * SPLIT_ONLINE create/browse UI. Default **off** for the HOST_PAYS-only pilot.
+ * Requires `OPEN_MATCH_SPLIT_ENABLED` / `NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED=true`.
+ */
+export function isOpenMatchSplitEnabled(options?: OpenMatchGateOptions): boolean {
+  if (typeof options?.enabled === 'boolean') return options.enabled
+  const env = options?.env ?? (typeof process !== 'undefined' ? process.env : undefined)
+  if (!env) return false
+  return (
+    env.OPEN_MATCH_SPLIT_ENABLED === 'true'
+    || env.NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED === 'true'
+  )
+}
+
 /** Comma-separated club slugs and/or ids (`OPEN_MATCH_CLUB_ALLOWLIST` / `NUXT_PUBLIC_…`). */
 export function parseOpenMatchClubAllowlist(env: NodeJS.ProcessEnv = process.env): string[] {
   const raw = env.OPEN_MATCH_CLUB_ALLOWLIST || env.NUXT_PUBLIC_OPEN_MATCH_CLUB_ALLOWLIST || ''
@@ -61,6 +75,12 @@ export function defaultMaxPlayersForSportSlug(slug: string): number {
 /** Default lead time: unfilled SPLIT_ONLINE matches auto-cancel this many minutes before slot start. */
 export const DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES = 1440
 
+/**
+ * HOST_PAYS browse/join cutoff: hide / block join this many minutes before slot start.
+ * Same-day pickup is the pilot path — keep this short (not the 24h split window).
+ */
+export const DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES = 60
+
 /** Minimum accepted env override (OPEN_MATCH_FILL_CUTOFF_MINUTES / NUXT_PUBLIC_…). */
 export const MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES = 60
 
@@ -72,13 +92,32 @@ export function openMatchFillCutoffMinutes(env: NodeJS.ProcessEnv = process.env)
   return DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES
 }
 
-/** Slot local start (Asia/Tehran) minus fill-cutoff window. */
+/** Cutoff minutes for a payment mode (HOST_PAYS uses the short pilot window). */
+export function openMatchFillCutoffMinutesForMode(
+  paymentMode: 'HOST_PAYS' | 'SPLIT_ONLINE',
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  if (paymentMode === 'HOST_PAYS') return DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES
+  return openMatchFillCutoffMinutes(env)
+}
+
+/** Slot local start (Asia/Tehran) minus fill-cutoff window for the payment mode. */
 export function computeOpenMatchFillCutoffAt(
   slotDate: string,
   startTime: string,
+  envOrMode?: NodeJS.ProcessEnv | 'HOST_PAYS' | 'SPLIT_ONLINE',
   env?: NodeJS.ProcessEnv,
 ): Date {
-  const minutes = openMatchFillCutoffMinutes(env)
+  let paymentMode: 'HOST_PAYS' | 'SPLIT_ONLINE' = 'SPLIT_ONLINE'
+  let envBag: NodeJS.ProcessEnv | undefined
+  if (envOrMode === 'HOST_PAYS' || envOrMode === 'SPLIT_ONLINE') {
+    paymentMode = envOrMode
+    envBag = env
+  } else if (envOrMode) {
+    // Legacy third-arg env-only calls treat cutoff as SPLIT_ONLINE (24h default).
+    envBag = envOrMode
+  }
+  const minutes = openMatchFillCutoffMinutesForMode(paymentMode, envBag ?? process.env)
   const start = new Date(`${slotDate}T${startTime}:00+03:30`)
   return new Date(start.getTime() - minutes * 60_000)
 }
@@ -94,10 +133,16 @@ export type OpenMatchFillCutoffGuardInput = {
 /**
  * Blocks SPLIT_ONLINE creation when the fill cutoff is already in the past (slot starts
  * within the cutoff window — match would expire immediately or never appear in browse).
+ * HOST_PAYS is not blocked by this guard (no auto-expire job for host-pays).
  */
 export function assertOpenMatchFillCutoffAllowsCreate(input: OpenMatchFillCutoffGuardInput): string | null {
   if (input.paymentMode !== 'SPLIT_ONLINE') return null
-  const fillCutoffAt = computeOpenMatchFillCutoffAt(input.slotDate, input.startTime, input.env)
+  const fillCutoffAt = computeOpenMatchFillCutoffAt(
+    input.slotDate,
+    input.startTime,
+    'SPLIT_ONLINE',
+    input.env,
+  )
   const now = input.now ?? new Date()
   if (now >= fillCutoffAt) return 'OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT'
   return null

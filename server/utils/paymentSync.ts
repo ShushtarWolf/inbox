@@ -210,6 +210,29 @@ export async function syncPaymentToParent(paymentId: string, db: DbClient = pris
       },
     })
   }
+
+  // Abandoned SPLIT_ONLINE share: free the seat when the payable expires/fails.
+  if (payment.purpose === 'open_match' && payment.status === 'FAILED') {
+    const participant = await db.openMatchParticipant.findFirst({
+      where: { paymentId: payment.id, status: 'JOINED' },
+      include: { openMatch: { select: { id: true, status: true, maxPlayers: true, minPlayers: true } } },
+    })
+    if (participant) {
+      await db.openMatchParticipant.update({
+        where: { id: participant.id },
+        data: { status: 'LEFT', leftAt: new Date() },
+      })
+      const joined = await db.openMatchParticipant.count({
+        where: { openMatchId: participant.openMatchId, status: 'JOINED' },
+      })
+      const om = participant.openMatch
+      if (om.status === 'FULL' && joined < om.maxPlayers) {
+        await db.openMatch.update({ where: { id: om.id }, data: { status: 'OPEN' } })
+      } else if (om.status === 'CONFIRMED' && joined < om.minPlayers) {
+        await db.openMatch.update({ where: { id: om.id }, data: { status: 'OPEN' } })
+      }
+    }
+  }
 }
 
 /** Sibling court sessions for a paid series (season or multi-slot). Primary row included. */

@@ -3,12 +3,16 @@ import {
   assertOpenMatchFillCutoffAllowsCreate,
   assertOpenMatchJoinAllowed,
   computeOpenMatchFillCutoffAt,
+  computeShareForParticipant,
   DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES,
   defaultMaxPlayersForSportSlug,
   isClubOnOpenMatchAllowlist,
   isOpenMatchClubAllowlistActive,
+  isOpenMatchSplitEnabled,
   MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES,
   openMatchFillCutoffMinutes,
+  openMatchFillCutoffMinutesForMode,
   parseOpenMatchClubAllowlist,
   splitSlotPriceToman,
   viewerLevelCompatibleWithOpenMatch,
@@ -94,13 +98,18 @@ describe('openMatch', () => {
     expect(MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES).toBe(60)
   })
 
-  it('computes fill cutoff 24h before slot start (Tehran)', () => {
-    const at = computeOpenMatchFillCutoffAt('2026-12-01', '18:00')
+  it('computes fill cutoff by payment mode (Tehran)', () => {
     const start = new Date('2026-12-01T18:00:00+03:30')
-    expect(at.getTime()).toBe(start.getTime() - DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES * 60_000)
+    const splitAt = computeOpenMatchFillCutoffAt('2026-12-01', '18:00', 'SPLIT_ONLINE')
+    expect(splitAt.getTime()).toBe(start.getTime() - DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES * 60_000)
+
+    const hostAt = computeOpenMatchFillCutoffAt('2026-12-01', '18:00', 'HOST_PAYS')
+    expect(hostAt.getTime()).toBe(start.getTime() - DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES * 60_000)
+    expect(openMatchFillCutoffMinutesForMode('HOST_PAYS')).toBe(DEFAULT_OPEN_MATCH_HOST_FILL_CUTOFF_MINUTES)
+    expect(openMatchFillCutoffMinutesForMode('SPLIT_ONLINE', {})).toBe(DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES)
   })
 
-  it('blocks split create when slot is inside fill window', () => {
+  it('defaults SPLIT_ONLINE create guard; HOST_PAYS create is not blocked by fill window', () => {
     const slotDate = '2026-12-10'
     const startTime = '18:00'
     const start = new Date(`${slotDate}T${startTime}:00+03:30`)
@@ -125,6 +134,23 @@ describe('openMatch', () => {
       paymentMode: 'HOST_PAYS',
       now: tooLate,
     })).toBeNull()
+  })
+
+  it('keeps SPLIT_ONLINE off unless env flag is true', () => {
+    expect(isOpenMatchSplitEnabled({ env: {} })).toBe(false)
+    expect(isOpenMatchSplitEnabled({ env: { OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(true)
+    expect(isOpenMatchSplitEnabled({ env: { NUXT_PUBLIC_OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(true)
+    expect(isOpenMatchSplitEnabled({ enabled: false, env: { OPEN_MATCH_SPLIT_ENABLED: 'true' } })).toBe(false)
+  })
+
+  it('assigns host seat-0 share and joiner seats that sum to slot total', () => {
+    const total = 600_001
+    const maxPlayers = 4
+    const shares = Array.from({ length: maxPlayers }, (_, i) =>
+      computeShareForParticipant(total, maxPlayers, i),
+    )
+    expect(shares[0]).toBe(150_001)
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(total)
   })
 
   it('filters list compatibility for viewer level', () => {

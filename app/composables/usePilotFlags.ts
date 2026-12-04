@@ -7,6 +7,7 @@ export function usePilotFlags() {
   const recurringReserveEnabled = computed(() => Boolean(config.public.recurringReserveEnabled))
   const athleteSeasonEnabled = computed(() => Boolean(config.public.athleteSeasonEnabled))
   const openMatchEnabled = computed(() => Boolean(config.public.openMatchEnabled))
+  const openMatchSplitEnabled = computed(() => Boolean(config.public.openMatchSplitEnabled))
   const openMatchFillCutoffMinutes = computed(() => {
     const n = Number(config.public.openMatchFillCutoffMinutes)
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1440
@@ -39,6 +40,7 @@ export function usePilotFlags() {
     recurringReserveEnabled,
     athleteSeasonEnabled,
     openMatchEnabled,
+    openMatchSplitEnabled,
     openMatchFillCutoffMinutes,
     openMatchFillCutoffHours,
     openMatchClubAllowlist,

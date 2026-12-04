@@ -5,9 +5,10 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { formatFaDigits, formatIsoDate, formatTimeLabel } = useFormatters()
-const { openMatchFillCutoffHours } = usePilotFlags()
+const { openMatchFillCutoffHours, openMatchSplitEnabled } = usePilotFlags()
 const { openMatchGate, openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
+const { startCheckout } = useCheckout()
 
 const clubSlug = computed(() => {
   const fromQuery = route.query.club
@@ -51,6 +52,11 @@ const form = reactive({
   maxLevel: 5,
   note: '',
 })
+
+watch(openMatchSplitEnabled, (on) => {
+  if (on) form.paymentMode = 'SPLIT_ONLINE'
+  else form.paymentMode = 'HOST_PAYS'
+}, { immediate: true })
 
 const courtByName = computed(() => {
   const map = new Map<string, { id: string, sportId: string }>()
@@ -114,10 +120,25 @@ async function publish() {
   actionError.value = ''
   actionPending.value = true
   try {
-    const result = await $fetch<{ openMatch: { id: string } }>('/api/open-matches', {
+    const result = await $fetch<{
+      openMatch: { id: string }
+      hostParticipantId?: string | null
+      hostPaymentId?: string | null
+    }>('/api/open-matches', {
       method: 'POST',
       body: { ...form },
     })
+    if (result.hostParticipantId && result.hostPaymentId) {
+      try {
+        await startCheckout({ openMatchParticipantId: result.hostParticipantId, useWallet: true })
+        return
+      } catch (payErr) {
+        // Match exists — land on detail so host can retry pay-share.
+        actionError.value = openMatchPublishError(payErr)
+        await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
+        return
+      }
+    }
     await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
   } catch (err) {
     actionError.value = openMatchPublishError(err)
@@ -161,7 +182,7 @@ async function publish() {
         </select>
       </label>
 
-      <label class="block text-sm">
+      <label v-if="openMatchSplitEnabled" class="block text-sm">
         {{ t('openMatch.selectPaymentMode') }}
         <select v-model="form.paymentMode" class="mt-1 w-full border border-brand-gray-200 p-2 bg-white text-sm">
           <option value="HOST_PAYS">
@@ -172,6 +193,9 @@ async function publish() {
           </option>
         </select>
       </label>
+      <p v-else class="text-xs leading-relaxed text-brand-gray-500">
+        {{ t('openMatch.paymentHost') }} — {{ t('openMatch.pilotHostPaysOnly') }}
+      </p>
 
       <p
         v-if="form.paymentMode === 'SPLIT_ONLINE'"
@@ -209,7 +233,7 @@ async function publish() {
       </div>
 
       <label class="block text-sm">
-        یادداشت
+        {{ t('openMatch.noteLabel') }}
         <textarea v-model="form.note" rows="2" class="mt-1 w-full border border-brand-gray-200 p-2 text-sm" />
       </label>
 

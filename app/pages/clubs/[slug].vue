@@ -145,6 +145,18 @@ const { user, fetch: fetchAuth } = useAuth()
 const { activeRole, pathForRole } = usePlatformRoles()
 const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
 const { openLogin } = useAuthFlow()
+const { openMatchAthleteVisible, openMatchGate } = useOpenMatchAthleteNav()
+const showOpenMatchClubCta = computed(() => {
+  if (!openMatchAthleteVisible.value) return false
+  const allowlist = openMatchGate.value?.allowlist || []
+  if (!allowlist.length) return true
+  const slugLower = slug.trim().toLowerCase()
+  return allowlist.some((entry) => {
+    const token = String(entry || '').trim()
+    if (!token) return false
+    return token === club.value?.id || token.toLowerCase() === slugLower
+  })
+})
 const { fetchErrorMessage } = useFetchError()
 
 /** Manager opening their own club from public /clubs → owner panel (no athlete-booking flash). */
@@ -1329,7 +1341,16 @@ async function shareClub() {
 
         <!-- 4. Booking widget: legend + courts + calendar/slots + square CTA -->
         <section class="canva-club-detail-section canva-club-detail-book">
-          <h2 class="canva-club-detail-section-title">{{ t('clubs.selectDateTime') }}</h2>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="canva-club-detail-section-title mb-0">{{ t('clubs.selectDateTime') }}</h2>
+            <NuxtLink
+              v-if="showOpenMatchClubCta"
+              :to="localePath({ path: '/athlete/open-match/new', query: { club: slug } })"
+              class="border border-brand-primary bg-white px-3 py-2 text-sm font-bold text-brand-primary"
+            >
+              {{ t('openMatch.createCta') }}
+            </NuxtLink>
+          </div>
 
           <div class="canva-club-slot-legend" role="list">
             <span class="canva-club-legend-item" role="listitem">

@@ -22,6 +22,7 @@ type OpenMatchDetailPayload = {
     note: string | null
     sportId: string
     slotTotalPrice: number
+    bookingId: string
     club: { nameFa: string, nameEn?: string, slug: string }
     sport: { slug: string, nameFa: string, nameEn?: string }
     slot: { date: string, startTime: string, endTime: string }
@@ -29,6 +30,19 @@ type OpenMatchDetailPayload = {
   pricePerPlayer: number
   openSpots: number
   viewerSkill: { rating: number | null, assessmentStatus: string }
+  viewer?: {
+    userId: string | null
+    isHost: boolean
+    isJoined: boolean
+    participantId: string | null
+    paymentStatus: string | null
+    shareAmount?: number
+    needsSharePayment?: boolean
+    hostNeedsCourtPayment: boolean
+    bookingId: string | null
+    canRatePeers: boolean
+    slotEnded: boolean
+  }
   participants: Array<{
     id: string
     userId: string
@@ -55,15 +69,16 @@ const detail = computed(() => {
   return raw
 })
 
+const viewer = computed(() => detail.value?.viewer)
 const actionError = ref('')
 const actionPending = ref(false)
 const showAssess = ref(false)
+const showCancelConfirm = ref(false)
 
 onMounted(() => {
   if (route.query.previewAssess === '1') showAssess.value = true
 })
 
-const scoreForm = reactive({ home: 6, away: 4 })
 const peerForm = reactive({ level: 4, fairPlay: 5, targetUserId: '' })
 const postMatchPending = ref(false)
 
@@ -76,6 +91,15 @@ const assessSport = computed(() => {
     nameFa: m.sport.nameFa,
   }
 })
+
+const otherParticipants = computed(() => {
+  const uid = viewer.value?.userId
+  return (detail.value?.participants || []).filter((p) => p.userId !== uid)
+})
+
+watch(otherParticipants, (list) => {
+  if (!peerForm.targetUserId && list[0]) peerForm.targetUserId = list[0].userId
+}, { immediate: true })
 
 async function joinMatch() {
   actionError.value = ''
@@ -107,32 +131,51 @@ async function onAssessDone() {
   await joinMatch()
 }
 
-watch(detail, (val) => {
-  const other = val?.participants.find((p) => !p.isHost)
-  if (other) peerForm.targetUserId = other.userId
-}, { immediate: true })
+async function payHostCourt() {
+  const bookingId = viewer.value?.bookingId || detail.value?.match.bookingId
+  if (!bookingId) return
+  actionError.value = ''
+  actionPending.value = true
+  try {
+    await startCheckout({ bookingId, useWallet: true })
+    await refresh()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+  } finally {
+    actionPending.value = false
+  }
+}
 
-async function submitPostMatch() {
-  if (!detail.value) return
+async function payMyShare() {
+  const participantId = viewer.value?.participantId
+  if (!participantId) return
+  actionError.value = ''
+  actionPending.value = true
+  try {
+    await startCheckout({ openMatchParticipantId: participantId, useWallet: true })
+    await refresh()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+  } finally {
+    actionPending.value = false
+  }
+}
+
+async function submitPeerRatings() {
+  if (!detail.value || !peerForm.targetUserId) return
   postMatchPending.value = true
   actionError.value = ''
   try {
-    await $fetch(`/api/open-matches/${id.value}/results`, {
+    await $fetch(`/api/open-matches/${id.value}/peer-ratings`, {
       method: 'POST',
-      body: { score: { home: scoreForm.home, away: scoreForm.away } },
+      body: {
+        ratings: [{
+          toUserId: peerForm.targetUserId,
+          perceivedLevel: peerForm.level,
+          fairPlayScore: peerForm.fairPlay,
+        }],
+      },
     })
-    if (peerForm.targetUserId) {
-      await $fetch(`/api/open-matches/${id.value}/peer-ratings`, {
-        method: 'POST',
-        body: {
-          ratings: [{
-            toUserId: peerForm.targetUserId,
-            perceivedLevel: peerForm.level,
-            fairPlayScore: peerForm.fairPlay,
-          }],
-        },
-      })
-    }
     await refresh()
   } catch (err) {
     actionError.value = fetchErrorMessage(err, t('common.error'))
@@ -142,6 +185,10 @@ async function submitPostMatch() {
 }
 
 async function leaveMatch() {
+  if (viewer.value?.isHost) {
+    showCancelConfirm.value = true
+    return
+  }
   actionError.value = ''
   actionPending.value = true
   try {
@@ -153,6 +200,34 @@ async function leaveMatch() {
     actionPending.value = false
   }
 }
+
+async function confirmHostCancel() {
+  showCancelConfirm.value = false
+  actionError.value = ''
+  actionPending.value = true
+  try {
+    await $fetch(`/api/open-matches/${id.value}/leave`, { method: 'POST' })
+    await navigateTo(localePath('/athlete/open-match'))
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+  } finally {
+    actionPending.value = false
+  }
+}
+
+const matchCancelled = computed(() => {
+  const s = detail.value?.match.status
+  return s === 'CANCELLED' || s === 'EXPIRED'
+})
+
+const canJoin = computed(() => {
+  if (!detail.value || !viewer.value) return false
+  if (viewer.value.isJoined) return false
+  if (matchCancelled.value) return false
+  if (detail.value.openSpots <= 0) return false
+  if (!['OPEN', 'FULL'].includes(detail.value.match.status)) return false
+  return true
+})
 </script>
 
 <template>
@@ -196,6 +271,15 @@ async function leaveMatch() {
           {{ t('openMatch.yourLevel') }}:
           <span class="tabular-nums text-brand-navy">{{ formatFaDigits(String(detail.viewerSkill.rating)) }}</span>
         </p>
+        <p v-if="viewer?.isJoined" class="text-sm font-semibold text-brand-navy">
+          {{ viewer.isHost ? t('openMatch.youAreHost') : t('openMatch.youAreIn') }}
+        </p>
+        <p v-if="viewer?.needsSharePayment" class="text-sm text-brand-primary">
+          {{ t('openMatch.paymentPending') }}
+          <span v-if="viewer.shareAmount" class="tabular-nums">
+            — {{ formatCurrency(viewer.shareAmount) }}
+          </span>
+        </p>
       </section>
 
       <section class="border border-brand-gray-200 bg-white p-4">
@@ -204,7 +288,10 @@ async function leaveMatch() {
         </h2>
         <ul class="space-y-2 text-sm">
           <li v-for="p in detail.participants" :key="p.id" class="flex justify-between gap-2">
-            <span>{{ p.user.name }} {{ p.user.nameFamily || '' }}</span>
+            <span>
+              {{ p.user.name }} {{ p.user.nameFamily || '' }}
+              <span v-if="p.isHost" class="text-xs text-brand-gray-500">({{ t('openMatch.hostBadge') }})</span>
+            </span>
             <span v-if="p.skill" class="tabular-nums text-brand-gray-500">
               {{ formatFaDigits(String(p.skill.rating)) }}
             </span>
@@ -217,22 +304,20 @@ async function leaveMatch() {
       </p>
 
       <section
-        v-if="detail.match.status === 'COMPLETED'"
+        v-if="viewer?.canRatePeers"
         class="space-y-3 border border-brand-gray-200 bg-white p-4"
       >
         <h2 class="font-semibold text-brand-navy">
           {{ t('openMatch.postMatchTitle') }}
         </h2>
-        <div class="grid grid-cols-2 gap-3 text-sm">
-          <label class="block">
-            {{ t('openMatch.scoreHome') }}
-            <input v-model.number="scoreForm.home" type="number" min="0" class="mt-1 w-full border border-brand-gray-200 p-2" dir="ltr">
-          </label>
-          <label class="block">
-            {{ t('openMatch.scoreAway') }}
-            <input v-model.number="scoreForm.away" type="number" min="0" class="mt-1 w-full border border-brand-gray-200 p-2" dir="ltr">
-          </label>
-        </div>
+        <label v-if="otherParticipants.length > 1" class="block text-sm">
+          {{ t('openMatch.peerTarget') }}
+          <select v-model="peerForm.targetUserId" class="mt-1 w-full border border-brand-gray-200 p-2 bg-white text-sm">
+            <option v-for="p in otherParticipants" :key="p.userId" :value="p.userId">
+              {{ p.user.name }} {{ p.user.nameFamily || '' }}
+            </option>
+          </select>
+        </label>
         <label class="block text-sm">
           {{ t('openMatch.peerLevel') }}
           <input v-model.number="peerForm.level" type="number" min="1" max="7" step="0.1" class="mt-1 w-full border border-brand-gray-200 p-2" dir="ltr">
@@ -244,16 +329,16 @@ async function leaveMatch() {
         <button
           type="button"
           class="w-full bg-brand-primary py-2 text-sm text-white disabled:opacity-50"
-          :disabled="postMatchPending"
-          @click="submitPostMatch"
+          :disabled="postMatchPending || !peerForm.targetUserId"
+          @click="submitPeerRatings"
         >
           {{ t('openMatch.savePostMatch') }}
         </button>
       </section>
 
-      <div v-else class="flex flex-wrap gap-2">
+      <div v-else-if="!matchCancelled" class="flex flex-wrap gap-2">
         <button
-          v-if="detail.viewerSkill.assessmentStatus === 'UNASSESSED'"
+          v-if="detail.viewerSkill.assessmentStatus === 'UNASSESSED' && canJoin"
           type="button"
           class="border border-brand-primary bg-white px-4 py-2 text-sm font-bold text-brand-primary"
           @click="showAssess = true"
@@ -261,20 +346,40 @@ async function leaveMatch() {
           {{ t('openMatch.assessSkillCta') }}
         </button>
         <button
+          v-if="canJoin"
           type="button"
           class="bg-brand-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-          :disabled="actionPending || detail.openSpots <= 0"
+          :disabled="actionPending"
           @click="joinMatch"
         >
           {{ t('openMatch.join') }}
         </button>
         <button
+          v-if="viewer?.hostNeedsCourtPayment"
+          type="button"
+          class="bg-brand-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          :disabled="actionPending"
+          @click="payHostCourt"
+        >
+          {{ t('openMatch.payCourtCta') }}
+        </button>
+        <button
+          v-if="viewer?.needsSharePayment"
+          type="button"
+          class="bg-brand-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          :disabled="actionPending"
+          @click="payMyShare"
+        >
+          {{ t('openMatch.payShareCta') }}
+        </button>
+        <button
+          v-if="viewer?.isJoined"
           type="button"
           class="border border-brand-gray-200 px-4 py-2 text-sm text-brand-navy disabled:opacity-50"
           :disabled="actionPending"
           @click="leaveMatch"
         >
-          {{ t('openMatch.leave') }}
+          {{ viewer?.isHost ? t('openMatch.cancelMatch') : t('openMatch.leave') }}
         </button>
       </div>
 
@@ -287,6 +392,33 @@ async function leaveMatch() {
         @close="showAssess = false"
         @done="onAssessDone"
       />
+
+      <AppModal
+        :open="showCancelConfirm"
+        :title="t('openMatch.cancelConfirmTitle')"
+        @close="showCancelConfirm = false"
+      >
+        <p class="mb-4 text-sm text-brand-gray-500">
+          {{ t('openMatch.cancelConfirmBody') }}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="bg-brand-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+            :disabled="actionPending"
+            @click="confirmHostCancel"
+          >
+            {{ t('openMatch.cancelMatch') }}
+          </button>
+          <button
+            type="button"
+            class="border border-brand-gray-200 px-4 py-2 text-sm text-brand-navy"
+            @click="showCancelConfirm = false"
+          >
+            {{ t('common.cancel') }}
+          </button>
+        </div>
+      </AppModal>
     </template>
 
     <p v-else-if="error" class="text-sm text-brand-primary">
