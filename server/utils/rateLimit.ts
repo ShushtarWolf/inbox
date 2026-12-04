@@ -58,6 +58,19 @@ const OTP_PHONE_SEND_MAX = Number(process.env.OTP_PHONE_SEND_MAX) || 3
 const OTP_PHONE_VERIFY_WINDOW_MS = Number(process.env.OTP_PHONE_VERIFY_WINDOW_MS) || 10 * 60_000
 const OTP_PHONE_VERIFY_MAX = Number(process.env.OTP_PHONE_VERIFY_MAX) || 10
 
+const bucketChains = new Map<string, Promise<unknown>>()
+
+/** Serialize read/check/write per bucket so parallel requests cannot bypass the cap. */
+function withBucketLock<T>(bucketKey: string, work: () => Promise<T>): Promise<T> {
+  const prev = bucketChains.get(bucketKey) ?? Promise.resolve()
+  const run = prev.then(work, work)
+  bucketChains.set(bucketKey, run.then(
+    () => undefined,
+    () => undefined,
+  ))
+  return run
+}
+
 async function rateLimitStorage() {
   try {
     if (process.env.REDIS_URL) {
@@ -80,17 +93,19 @@ async function enforceBucket(
   max: number,
   statusMessage = 'errors.rateLimited',
 ) {
-  const storage = await rateLimitStorage()
-  const now = Date.now()
-  const existing = await storage.getItem<{ count: number; resetAt: number }>(bucketKey)
-  const result = checkRateLimitBucket(existing, now, { windowMs, max })
+  await withBucketLock(bucketKey, async () => {
+    const storage = await rateLimitStorage()
+    const now = Date.now()
+    const existing = await storage.getItem<{ count: number; resetAt: number }>(bucketKey)
+    const result = checkRateLimitBucket(existing, now, { windowMs, max })
 
-  if (!result.allowed) {
-    throw createError({ statusCode: 429, statusMessage })
-  }
+    if (!result.allowed) {
+      throw createError({ statusCode: 429, statusMessage })
+    }
 
-  const ttlSeconds = Math.max(1, Math.ceil((result.bucket.resetAt - now) / 1000))
-  await storage.setItem(bucketKey, result.bucket, { ttl: ttlSeconds })
+    const ttlSeconds = Math.max(1, Math.ceil((result.bucket.resetAt - now) / 1000))
+    await storage.setItem(bucketKey, result.bucket, { ttl: ttlSeconds })
+  })
 }
 
 export async function enforceRateLimit(event: H3Event, key: string) {

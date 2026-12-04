@@ -195,11 +195,17 @@ export async function syncPaymentToParent(paymentId: string, db: DbClient = pris
   }
 
   if (payment.packageBookingId) {
+    const pkgBooking = await db.packageBooking.findUnique({
+      where: { id: payment.packageBookingId },
+      select: { status: true },
+    })
+    // Cancellation is terminal — mirror payment status only; never revive the seat.
+    const confirmPaid = payment.status === 'PAID' && pkgBooking?.status !== 'CANCELLED'
     await db.packageBooking.update({
       where: { id: payment.packageBookingId },
       data: {
         paymentStatus: payment.status,
-        ...(payment.status === 'PAID' ? { status: 'CONFIRMED' as const } : {}),
+        ...(confirmPaid ? { status: 'CONFIRMED' as const } : {}),
       },
     })
   }
