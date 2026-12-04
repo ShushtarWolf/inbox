@@ -3,6 +3,7 @@ import {
   packageListSeatPrice,
   resolveOwnerPackageSeatPayment,
   resolveOwnerPackageSeatPrice,
+  resolvePackageSeatKind,
 } from './packageSeatPayment.ts'
 
 describe('packageListSeatPrice', () => {
@@ -74,5 +75,18 @@ describe('resolveOwnerPackageSeatPayment', () => {
     const seat = resolveOwnerPackageSeatPayment(800_000, { paymentMethod: 'IPG' })
     expect(seat.paymentMethod).toBe('CASH')
     expect(seat.paymentStatus).toBe('PAY_AT_CLUB')
+  })
+})
+
+describe('resolvePackageSeatKind', () => {
+  it('defaults to OPEN (آزاد)', () => {
+    expect(resolvePackageSeatKind(undefined)).toBe('OPEN')
+    expect(resolvePackageSeatKind('')).toBe('OPEN')
+    expect(resolvePackageSeatKind('open')).toBe('OPEN')
+  })
+
+  it('accepts STUDENT (دانشجو)', () => {
+    expect(resolvePackageSeatKind('STUDENT')).toBe('STUDENT')
+    expect(resolvePackageSeatKind('student')).toBe('STUDENT')
   })
 })

@@ -591,11 +591,12 @@ export default defineEventHandler(async (event) => {
       const coachName = seat.package.coach?.nameFa ? toPersianDigits(seat.package.coach.nameFa) : ''
       const title = toPersianDigits(seat.package.title)
       const coachFee = seat.package.coachFee || 0
-      const reservationLabel = coachName
-        ? (coachFee > 0
-            ? `${title} · ${coachName} · دستمزد ${toPersianDigits(String(coachFee))}`
-            : `${title} · ${coachName}`)
-        : title
+      const packageSeatKind = seat.seatKind === 'STUDENT' ? ('STUDENT' as const) : ('OPEN' as const)
+      const seatKindFa = packageSeatKind === 'STUDENT' ? 'دانشجو' : 'آزاد'
+      const parts = [title, seatKindFa]
+      if (coachName) parts.push(coachName)
+      if (coachFee > 0) parts.push(`دستمزد ${toPersianDigits(String(coachFee))}`)
+      const reservationLabel = parts.join(' · ')
       return {
         id: seat.id,
         guestName: resolveLinkedGuestDisplayName({
@@ -610,6 +611,7 @@ export default defineEventHandler(async (event) => {
         bookingStatus: seat.status,
         kind: 'package' as const,
         bookingKind: 'package' as const,
+        packageSeatKind,
         sessionType: seat.package.coach ? ('coach' as const) : ('free' as const),
         coachId: seat.package.coach?.id || null,
         coachName: seat.package.coach?.nameFa || null,

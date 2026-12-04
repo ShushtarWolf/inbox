@@ -2,7 +2,7 @@
 import { hasOwnerPermission, parsePermissions } from '#shared/ownerPermissions.ts'
 import { financeSheetXml, saveFinanceSheet } from '#shared/financeSpreadsheet.ts'
 import { financeLedgerStatusKind, financeLedgerStatusToken } from '#shared/financeLedgerStatus.ts'
-import { financePaymentBucket, financeRowTypeOf, isBlockedFinanceTx, selectFinanceTransactions, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePaymentFilter, type FinanceRowType, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
+import { financePaymentBucket, financeRowTypeOf, isBlockedFinanceTx, selectFinanceTransactions, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePackageSeatKindFilter, type FinancePaymentFilter, type FinanceRowType, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
 import { ownerLedgerHasPastRate, ownerLedgerRowFee, ownerSettlementCommissionPct } from '#shared/ownerSettlementCommissionPct.ts'
 import { ownerWithdrawAmountIssue } from '#shared/ownerWithdrawAmount.ts'
 
@@ -26,6 +26,7 @@ type OwnerFinanceTransaction = {
   seasonSessionCount?: number | null
   kind?: string
   bookingKind?: 'normal' | 'package' | 'coach' | string
+  packageSeatKind?: 'OPEN' | 'STUDENT' | string | null
   sessionType?: 'free' | 'coach' | string
   coachName?: string | null
   reservationLabel: string
@@ -166,6 +167,7 @@ const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'la
 /** Default free-play only — coach lesson fees are not club till/IPG income. */
 const sessionFilter = ref<'all' | 'free' | 'coach'>('free')
 const bookingKind = ref<FinanceBookingKindFilter>('all')
+const packageSeatKind = ref<FinancePackageSeatKindFilter>('all')
 const paymentFilter = ref<FinancePaymentFilter>('all')
 /** Dual-rail accounting tab — drives paymentFilter for cash vs online books. */
 const bookRail = ref<'all' | 'cash' | 'online'>('all')
@@ -182,6 +184,7 @@ const sortDir = ref<FinanceTxSortDir>('desc')
 const financeTxFilterDefaults: OwnerFinanceTxFilterState = {
   session: 'free',
   bookingKind: 'all',
+  packageSeatKind: 'all',
   payment: 'all',
   legend: 'all',
   guest: '',
@@ -542,6 +545,7 @@ const visibleTransactions = computed(() => selectFinanceTransactions(data.value?
   hideCoach: pilotNoCoach.value,
   session: sessionFilter.value,
   bookingKind: bookingKind.value,
+  packageSeatKind: packageSeatKind.value,
   payment: paymentFilter.value,
   legend: legendFilter.value,
   guest: guestQuery.value,
@@ -819,6 +823,7 @@ function showUnpaidList() {
         <OwnerFinanceTxFilters
           v-model:session="sessionFilter"
           v-model:booking-kind="bookingKind"
+          v-model:package-seat-kind="packageSeatKind"
           v-model:payment="paymentFilter"
           v-model:legend="legendFilter"
           v-model:guest="guestQuery"

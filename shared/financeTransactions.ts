@@ -7,6 +7,11 @@ export type FinanceBookingKind = 'normal' | 'package' | 'coach'
 
 export type FinanceBookingKindFilter = 'all' | FinanceBookingKind
 
+/** Class-package seat tag (دانشجو / آزاد). Only meaningful for package rows. */
+export type FinancePackageSeatKind = 'OPEN' | 'STUDENT'
+
+export type FinancePackageSeatKindFilter = 'all' | FinancePackageSeatKind
+
 export type FinancePaymentFilter = 'all' | 'cash' | 'ipg' | 'unpaid'
 
 /** Same marks as the owner calendar legend. */
@@ -22,6 +27,8 @@ export type FinanceTxTimes = {
   kind?: string | null
   sessionType?: string | null
   bookingKind?: FinanceBookingKind | string | null
+  /** Package seat tag — OPEN (آزاد) or STUDENT (دانشجو). */
+  packageSeatKind?: FinancePackageSeatKind | string | null
   reservationLabel: string
   guestName: string
   guestMobile?: string | null
@@ -62,6 +69,8 @@ export type FinanceTxQuery = {
   hideCoach?: boolean
   session?: FinanceSessionFilter
   bookingKind?: FinanceBookingKindFilter
+  /** Filter class-package seats by دانشجو / آزاد. Non-package rows drop when not `all`. */
+  packageSeatKind?: FinancePackageSeatKindFilter
   payment?: FinancePaymentFilter
   /** Calendar legend. `all` keeps bookings and hides empty FREE hours. مسدود never belongs here. */
   legend?: FinanceLegendFilter
@@ -219,6 +228,7 @@ function compareTx(a: FinanceTxTimes, b: FinanceTxTimes, key: FinanceTxSortKey, 
 export function selectFinanceTransactions<T extends FinanceTxTimes>(rows: T[], query: FinanceTxQuery = {}): T[] {
   const session = query.session || 'all'
   const bookingKind = query.bookingKind || 'all'
+  const packageSeatKind = query.packageSeatKind || 'all'
   const payment = query.payment || 'all'
   const legend = query.legend || 'all'
   const guest = query.guest || ''
@@ -244,6 +254,10 @@ export function selectFinanceTransactions<T extends FinanceTxTimes>(rows: T[], q
       if (session === 'coach' ? !coach : coach) return false
     }
     if (bookingKind !== 'all' && financeBookingKindOf(tx) !== bookingKind) return false
+    if (packageSeatKind !== 'all') {
+      if (financeBookingKindOf(tx) !== 'package') return false
+      if (String(tx.packageSeatKind || 'OPEN').toUpperCase() !== packageSeatKind) return false
+    }
     if (payment !== 'all' && financePaymentBucket(tx) !== payment) return false
     if (guest && !guestMatches(tx, guest)) return false
     if (discountCode && !discountMatches(tx, discountCode)) return false

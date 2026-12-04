@@ -3,7 +3,7 @@ import { hasOwnerPermission, parsePermissions } from '#shared/ownerPermissions.t
 import { isUnpaidPaymentStatus } from '#shared/bookingPayment.ts'
 import { financeSheetXml, saveFinanceSheet } from '#shared/financeSpreadsheet.ts'
 import { financeLedgerStatusKind, financeLedgerStatusToken } from '#shared/financeLedgerStatus.ts'
-import { financePaymentBucket, selectFinanceTransactions, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePaymentFilter, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
+import { financePaymentBucket, selectFinanceTransactions, type FinanceBookingKindFilter, type FinanceLegendFilter, type FinancePackageSeatKindFilter, type FinancePaymentFilter, type FinanceTxSortDir, type FinanceTxSortKey, type OwnerFinanceTxFilterState } from '#shared/financeTransactions.ts'
 
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
 
@@ -24,6 +24,7 @@ type OwnerFinanceTransaction = {
   seasonSessionCount?: number | null
   kind?: string
   bookingKind?: 'normal' | 'package' | 'coach' | string
+  packageSeatKind?: 'OPEN' | 'STUDENT' | string | null
   sessionType?: 'free' | 'coach' | string
   coachName?: string | null
   reservationLabel: string
@@ -70,6 +71,7 @@ const { user, fetch: fetchAuth } = useAuth()
 const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
 const sessionFilter = ref<'all' | 'free' | 'coach'>('all')
 const bookingKind = ref<FinanceBookingKindFilter>('all')
+const packageSeatKind = ref<FinancePackageSeatKindFilter>('all')
 const paymentFilter = ref<FinancePaymentFilter>('all')
 const legendFilter = ref<FinanceLegendFilter>('all')
 const guestQuery = ref('')
@@ -83,6 +85,7 @@ const sortDir = ref<FinanceTxSortDir>('desc')
 const financeTxFilterDefaults: OwnerFinanceTxFilterState = {
   session: 'all',
   bookingKind: 'all',
+  packageSeatKind: 'all',
   payment: 'all',
   legend: 'all',
   guest: '',
@@ -200,6 +203,7 @@ const visibleTransactions = computed(() => selectFinanceTransactions(data.value?
   hideCoach: pilotNoCoach.value,
   session: sessionFilter.value,
   bookingKind: bookingKind.value,
+  packageSeatKind: packageSeatKind.value,
   payment: paymentFilter.value,
   legend: legendFilter.value,
   guest: guestQuery.value,
@@ -232,6 +236,12 @@ function kindLabel(kind?: string | null) {
   return t('owner.financeTable.bookingKindNormal')
 }
 
+function packageSeatKindLabel(kind?: string | null) {
+  if (kind === 'STUDENT') return t('owner.financeTable.packageSeatKindStudent')
+  if (kind === 'OPEN') return t('owner.financeTable.packageSeatKindOpen')
+  return ''
+}
+
 function methodLabel(tx: { paymentMethod?: string | null; paymentStatus?: string | null }) {
   const bucket = financePaymentBucket(tx)
   if (bucket === 'ipg') return t('owner.financePage.methodCashless')
@@ -255,6 +265,7 @@ function downloadReport() {
   const headers = [
     t('owner.financeTable.reservation'),
     t('owner.financeTable.bookingKind'),
+    t('owner.financeTable.packageSeatKind'),
     t('owner.financeTable.guest'),
     t('owner.guestMobile'),
     t('owner.financeTable.reservedAt'),
@@ -271,6 +282,7 @@ function downloadReport() {
   const rows = visibleTransactions.value.map((tx) => [
     tx.reservationLabel,
     kindLabel(tx.bookingKind),
+    packageSeatKindLabel(tx.packageSeatKind),
     tx.guestName,
     tx.guestMobile || '',
     `${stampDate(tx.reservedAt)} ${stampTime(tx.reservedAt)}`.trim(),
@@ -346,6 +358,7 @@ function downloadReport() {
           <OwnerFinanceTxFilters
             v-model:session="sessionFilter"
             v-model:booking-kind="bookingKind"
+            v-model:package-seat-kind="packageSeatKind"
             v-model:payment="paymentFilter"
             v-model:legend="legendFilter"
             v-model:guest="guestQuery"

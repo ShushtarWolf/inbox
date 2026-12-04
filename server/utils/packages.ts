@@ -18,6 +18,7 @@ import {
   packageListSeatPrice,
   resolveOwnerPackageSeatPayment,
   resolveOwnerPackageSeatPrice,
+  resolvePackageSeatKind,
   type OwnerPackagePlayerInput,
 } from '#shared/packageSeatPayment.ts'
 import { datesForWeekdaysInRange } from './seasonSlots'
@@ -532,6 +533,7 @@ export type OwnerPackageSeatResult = {
   price: number
   paymentMethod: string
   paymentStatus: string
+  seatKind: 'OPEN' | 'STUDENT'
   payUrl: string | null
 }
 
@@ -615,6 +617,7 @@ export async function createOwnerPackageSeats(opts: {
         throw createError({ statusCode: 400, statusMessage: 'INVALID_SEAT_PRICE' })
       }
       const seatPay = resolveOwnerPackageSeatPayment(price, raw)
+      const seatKind = resolvePackageSeatKind(raw.seatKind)
 
       const existing = await tx.packageBooking.findFirst({
         where: {
@@ -632,6 +635,7 @@ export async function createOwnerPackageSeats(opts: {
           packageId: pkg.id,
           athleteId: row.athleteId,
           price,
+          seatKind,
           status: seatPay.bookingStatus,
           paymentStatus: seatPay.paymentStatus,
           daysJson: pkg.daysJson,
@@ -657,6 +661,7 @@ export async function createOwnerPackageSeats(opts: {
         price,
         paymentMethod: seatPay.paymentMethod,
         paymentStatus: seatPay.paymentStatus,
+        seatKind,
         payUrl,
       })
     }

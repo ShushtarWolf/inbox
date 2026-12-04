@@ -2,6 +2,9 @@ import { getPaymentsMode, resolvePaymentProvider, type PaymentProvider } from '.
 
 export type OwnerPackagePayMethod = 'IPG' | 'CASH'
 
+/** Owner desk: دانشجو (STUDENT) or آزاد (OPEN). */
+export type PackageSeatKind = 'OPEN' | 'STUDENT'
+
 export type OwnerPackagePlayerInput = {
   guestName?: string | null
   guestMobile?: string | null
@@ -11,7 +14,13 @@ export type OwnerPackagePlayerInput = {
   paymentMethod?: string | null
   /** For CASH: PAID = collected now; otherwise unpaid at club. IPG ignores PAID. */
   paymentStatus?: string | null
+  /** دانشجو / آزاد — defaults to OPEN (آزاد). */
+  seatKind?: string | null
   level?: number | null
+}
+
+export function resolvePackageSeatKind(raw?: string | null): PackageSeatKind {
+  return String(raw || '').toUpperCase() === 'STUDENT' ? 'STUDENT' : 'OPEN'
 }
 
 export type OwnerPackageSeatPayment = {
