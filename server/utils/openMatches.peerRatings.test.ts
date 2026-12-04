@@ -89,14 +89,30 @@ describe('submitOpenMatchPeerRatings skill idempotency', () => {
     ])
   })
 
-  it('applies skill updates only for users without post_match history', async () => {
+  it('waits for every joiner to rate before applying skill Elo', async () => {
     historyFindMany.mockResolvedValue([])
+    peerFindMany.mockResolvedValue([
+      { fromUserId: 'u1', toUserId: 'u2', perceivedLevel: 4, fairPlayScore: 5 },
+    ])
     const first = await submitOpenMatchPeerRatings({
       openMatchId: 'om-1',
       fromUserId: 'u1',
       ratings: [{ toUserId: 'u2', perceivedLevel: 4, fairPlayScore: 5 }],
     })
-    expect(first.skillUpdated).toBe(true)
+    expect(first.skillUpdated).toBe(false)
+    expect(first.awaitingAllRaters).toBe(true)
+    expect(applyPostMatchSkillUpdates).not.toHaveBeenCalled()
+
+    peerFindMany.mockResolvedValue([
+      { fromUserId: 'u1', toUserId: 'u2', perceivedLevel: 4, fairPlayScore: 5 },
+      { fromUserId: 'u2', toUserId: 'u1', perceivedLevel: 3, fairPlayScore: 4 },
+    ])
+    const whenComplete = await submitOpenMatchPeerRatings({
+      openMatchId: 'om-1',
+      fromUserId: 'u2',
+      ratings: [{ toUserId: 'u1', perceivedLevel: 3, fairPlayScore: 4 }],
+    })
+    expect(whenComplete.skillUpdated).toBe(true)
     expect(applyPostMatchSkillUpdates).toHaveBeenCalledWith(expect.objectContaining({
       userOutcomes: expect.arrayContaining([
         expect.objectContaining({ userId: 'u1' }),
@@ -109,12 +125,12 @@ describe('submitOpenMatchPeerRatings skill idempotency', () => {
       { userSportSkillRating: { userId: 'u1' } },
       { userSportSkillRating: { userId: 'u2' } },
     ])
-    const second = await submitOpenMatchPeerRatings({
+    const again = await submitOpenMatchPeerRatings({
       openMatchId: 'om-1',
-      fromUserId: 'u2',
-      ratings: [{ toUserId: 'u1', perceivedLevel: 3, fairPlayScore: 4 }],
+      fromUserId: 'u1',
+      ratings: [{ toUserId: 'u2', perceivedLevel: 4, fairPlayScore: 5 }],
     })
-    expect(second.skillUpdated).toBe(false)
+    expect(again.skillUpdated).toBe(false)
     expect(applyPostMatchSkillUpdates).not.toHaveBeenCalled()
   })
 

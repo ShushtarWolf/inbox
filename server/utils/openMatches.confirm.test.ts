@@ -124,7 +124,28 @@ describe('maybeConfirmOpenMatch', () => {
     expect(openMatchUpdate).toHaveBeenCalledWith(expect.objectContaining({
       data: { status: 'CONFIRMED' },
     }))
-    expect(settleOpenMatchOnConfirm).toHaveBeenCalledWith('om-1', expect.anything())
+    expect(settleOpenMatchOnConfirm).toHaveBeenCalledWith('om-1', expect.anything(), { allowPreConfirm: true })
     expect(result).toEqual(confirmed)
+  })
+
+  it('does not confirm when club settle fails', async () => {
+    openMatchFindUnique.mockResolvedValue({
+      id: 'om-1',
+      status: 'FULL',
+      paymentMode: 'SPLIT_ONLINE',
+      minPlayers: 2,
+      maxPlayers: 2,
+      slotTotalPrice: 200_000,
+      bookingId: 'b1',
+      participants: [
+        { shareAmount: 100_000, paymentId: 'p1', payment: { status: 'PAID', amount: 100_000 }, userId: 'u1' },
+        { shareAmount: 100_000, paymentId: 'p2', payment: { status: 'PAID', amount: 100_000 }, userId: 'u2' },
+      ],
+      booking: { payment: null, paymentStatus: 'PENDING_ONLINE' },
+    })
+    settleOpenMatchOnConfirm.mockResolvedValue({ settled: false, reason: 'booking_payment_busy' })
+
+    expect(await maybeConfirmOpenMatch('om-1')).toBeNull()
+    expect(openMatchUpdate).not.toHaveBeenCalled()
   })
 })

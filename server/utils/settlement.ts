@@ -946,6 +946,7 @@ export async function creditOwnerForPaidPayment(
 export async function settleOpenMatchOnConfirm(
   openMatchId: string,
   db: DbClient = prisma,
+  opts?: { allowPreConfirm?: boolean },
 ) {
   const match = await db.openMatch.findUnique({
     where: { id: openMatchId },
@@ -957,7 +958,10 @@ export async function settleOpenMatchOnConfirm(
   if (!match || match.paymentMode !== 'SPLIT_ONLINE') {
     return { settled: false as const, reason: 'not_split' as const }
   }
-  if (match.status !== 'CONFIRMED' && match.status !== 'COMPLETED') {
+  const statusOk = match.status === 'CONFIRMED'
+    || match.status === 'COMPLETED'
+    || (opts?.allowPreConfirm === true && (match.status === 'FULL' || match.status === 'OPEN'))
+  if (!statusOk) {
     return { settled: false as const, reason: 'not_confirmed' as const }
   }
 
@@ -1010,43 +1014,62 @@ export async function settleOpenMatchOnConfirm(
       }
     }
     // Non-settlement row on the booking (placeholder / stray). Unlink if not PAID so we can attach.
+    // If PAID (unexpected on SPLIT), leave it alone and settle via a booking-free settlement row.
     if (match.booking.payment && existingMeta.openMatchSettlement !== true) {
       const foreign = match.booking.payment
       if (foreign.status === 'PAID') {
-        return { settled: false as const, reason: 'booking_payment_busy' as const }
+        settlementPaymentId = null
       }
-      await db.payment.update({
-        where: { id: foreign.id },
-        data: {
-          bookingId: null,
-          status: ['PENDING_ONLINE', 'PENDING_AT_CLUB', 'PAY_AT_CLUB'].includes(foreign.status)
-            ? 'SUPERSEDED'
-            : foreign.status,
-          metadataJson: JSON.stringify({
-            ...existingMeta,
-            supersededForOpenMatchSettlement: true,
-            openMatchId: match.id,
-          }),
-        },
-      })
-      settlementPaymentId = null
+      else {
+        await db.payment.update({
+          where: { id: foreign.id },
+          data: {
+            bookingId: null,
+            status: ['PENDING_ONLINE', 'PENDING_AT_CLUB', 'PAY_AT_CLUB'].includes(foreign.status)
+              ? 'SUPERSEDED'
+              : foreign.status,
+            metadataJson: JSON.stringify({
+              ...existingMeta,
+              supersededForOpenMatchSettlement: true,
+              openMatchId: match.id,
+            }),
+          },
+        })
+        settlementPaymentId = null
+      }
     }
   }
 
+  const bookingTakenByForeignPaid = Boolean(
+    match.booking.payment
+    && parsePaymentMetadata(match.booking.payment.metadataJson).openMatchSettlement !== true
+    && match.booking.payment.status === 'PAID',
+  )
+
   if (!settlementPaymentId) {
-    const created = await db.payment.create({
-      data: {
-        amount,
-        method: 'PAID',
-        status: 'PAID',
-        provider: 'pay_at_club',
-        purpose: 'booking',
-        bookingId: match.bookingId,
-        idempotencyKey: settleIdempotencyKey,
-        metadataJson: JSON.stringify(settleMeta),
-      },
-    })
-    settlementPaymentId = created.id
+    try {
+      const created = await db.payment.create({
+        data: {
+          amount,
+          method: 'PAID',
+          status: 'PAID',
+          provider: 'pay_at_club',
+          purpose: bookingTakenByForeignPaid ? 'open_match' : 'booking',
+          // When booking already has a PAID foreign payment, settle without bookingId and
+          // resolve the club via openMatchId metadata / participant.
+          bookingId: bookingTakenByForeignPaid ? null : match.bookingId,
+          idempotencyKey: settleIdempotencyKey,
+          metadataJson: JSON.stringify(settleMeta),
+        },
+      })
+      settlementPaymentId = created.id
+    }
+    catch (err) {
+      // Unique idempotency race — reuse existing settlement row.
+      const raced = await db.payment.findUnique({ where: { idempotencyKey: settleIdempotencyKey } })
+      if (!raced) throw err
+      settlementPaymentId = raced.id
+    }
   }
   else {
     await db.payment.update({

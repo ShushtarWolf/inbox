@@ -159,13 +159,14 @@ describe('settleOpenMatchOnConfirm', () => {
     expect(paymentCreate).toHaveBeenCalled()
   })
 
-  it('returns busy when a PAID non-settlement payment owns the booking', async () => {
+  it('settles via booking-free payment when a PAID foreign row owns the booking', async () => {
     openMatchFindUnique.mockResolvedValue({
       id: 'om-1',
       paymentMode: 'SPLIT_ONLINE',
       status: 'CONFIRMED',
       slotTotalPrice: 100_000,
       bookingId: 'b1',
+      clubId: 'club-1',
       booking: {
         payment: {
           id: 'paid-foreign',
@@ -181,11 +182,47 @@ describe('settleOpenMatchOnConfirm', () => {
       status: 'PAID',
       metadataJson: JSON.stringify({ something: true }),
     })
-
-    expect(await settleOpenMatchOnConfirm('om-1')).toEqual({
-      settled: false,
-      reason: 'booking_payment_busy',
+    paymentCreate.mockResolvedValue({ id: 'settle-orphan' })
+    paymentFindUnique.mockResolvedValue({
+      id: 'settle-orphan',
+      status: 'PAID',
+      purpose: 'open_match',
+      method: 'PAID',
+      amount: 100_000,
+      metadataJson: JSON.stringify({ openMatchSettlement: true, openMatchId: 'om-1' }),
+      bookingId: null,
+      openMatchParticipant: null,
     })
-    expect(paymentCreate).not.toHaveBeenCalled()
+    // resolveClub via openMatchId metadata
+    openMatchFindUnique
+      .mockResolvedValueOnce({
+        id: 'om-1',
+        paymentMode: 'SPLIT_ONLINE',
+        status: 'CONFIRMED',
+        slotTotalPrice: 100_000,
+        bookingId: 'b1',
+        clubId: 'club-1',
+        booking: {
+          payment: {
+            id: 'paid-foreign',
+            status: 'PAID',
+            metadataJson: JSON.stringify({ something: true }),
+          },
+          slot: { date: '2099-06-01' },
+        },
+        slot: { date: '2099-06-01' },
+      })
+      // creditOwner → resolveClubIdForPayment → openMatch.findUnique
+      .mockResolvedValue({ clubId: 'club-1', bookingId: 'b1', slot: { date: '2099-06-01' } })
+
+    const result = await settleOpenMatchOnConfirm('om-1')
+    expect(paymentCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        bookingId: null,
+        purpose: 'open_match',
+        idempotencyKey: 'open-match-settle:om-1',
+      }),
+    }))
+    expect(result.paymentId).toBe('settle-orphan')
   })
 })
