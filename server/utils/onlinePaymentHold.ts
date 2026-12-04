@@ -23,9 +23,11 @@ async function releaseOneOnlineHold(
 ): Promise<boolean> {
   const booking = await db.booking.findUnique({
     where: { id: bookingId },
-    include: { payment: true, slot: true },
+    include: { payment: true, slot: true, openMatch: { select: { id: true } } },
   })
   if (!booking) return false
+  // Open-match court holds stay until fill-cutoff / cancel / confirm — not the 15m soft-hold.
+  if (booking.openMatch) return false
   if (booking.payment && shouldPreserveUnsettledCapture(booking.payment)) return false
   // Money already taken (wallet checkout / captured IPG) — never release the seat under it.
   if (booking.payment && (booking.payment.status === 'PAID' || booking.payment.status === 'REFUNDED')) return false
@@ -116,6 +118,8 @@ export async function releaseExpiredOnlinePaymentHolds(opts?: {
       status: { in: ['PENDING', 'CONFIRMED'] },
       paymentStatus: { in: ['PENDING_ONLINE', 'FAILED'] },
       createdAt: { lt: deadline },
+      // Linked open-match rows keep the court until expire-unfilled / cancel.
+      openMatch: null,
       ...(opts?.bookingIds?.length ? { id: { in: opts.bookingIds } } : {}),
       ...(opts?.slotIds?.length ? { slotId: { in: opts.slotIds } } : {}),
       ...(opts?.clubId

@@ -20,6 +20,8 @@ import { assertSlotBookable } from './reservations'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
 import { deleteStaleCancelledBooking } from './staleBooking'
 import { rethrowSlotConflict, SlotNotAvailableError } from './prismaErrors'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { shouldPreserveUnsettledCapture } from '#shared/paymentInFlight.ts'
 import { cancelCourtBooking } from './cancellations'
 import { refundPaymentForCancellation } from './refunds'
 import { readUserSkillForSport } from './skillRating'
@@ -31,10 +33,44 @@ import {
 } from './openMatchClubGate'
 import { createInAppNotification } from './notify'
 import { prisma } from './prisma'
+import { releaseSplitWalletDebit } from './splitPayWallet'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
 
 export { isOpenMatchEnabled, isOpenMatchSplitEnabled }
+
+/** Fail unpaid open-match share so a late IPG capture cannot charge after leave/cancel. */
+export async function abandonOpenMatchUnpaidShare(
+  paymentId: string,
+  reason: string,
+  db: DbClient = prisma,
+): Promise<{ abandoned: boolean }> {
+  const payment = await db.payment.findUnique({ where: { id: paymentId } })
+  if (!payment || payment.purpose !== 'open_match') return { abandoned: false }
+  if (payment.status === 'PAID' || payment.status === 'REFUNDED' || payment.status === 'SUPERSEDED') {
+    return { abandoned: false }
+  }
+  if (shouldPreserveUnsettledCapture(payment)) return { abandoned: false }
+
+  const meta = parsePaymentMetadata(payment.metadataJson)
+  const claimed = await db.payment.updateMany({
+    where: {
+      id: payment.id,
+      status: { in: ['PENDING_ONLINE', 'FAILED', 'PAY_AT_CLUB', 'PENDING_AT_CLUB'] },
+    },
+    data: {
+      status: 'FAILED',
+      metadataJson: JSON.stringify({
+        ...meta,
+        failReason: reason,
+        openMatchShareAbandonedAt: new Date().toISOString(),
+      }),
+    },
+  })
+  if (claimed.count !== 1) return { abandoned: false }
+  await releaseSplitWalletDebit(payment.id, db)
+  return { abandoned: true }
+}
 
 function assertProductEnabled() {
   if (!isOpenMatchEnabled()) {
@@ -624,12 +660,18 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
 
   let refund = null
   if (participant.paymentId) {
-    refund = await refundPaymentForCancellation({
-      paymentId: participant.paymentId,
-      userId: opts.userId,
-      reason: 'open_match_leave',
-      moneyOutcome: 'full_wallet_refund',
-    })
+    const sharePayment = await prisma.payment.findUnique({ where: { id: participant.paymentId } })
+    if (sharePayment?.status === 'PAID') {
+      refund = await refundPaymentForCancellation({
+        paymentId: participant.paymentId,
+        userId: opts.userId,
+        reason: 'open_match_leave',
+        moneyOutcome: 'full_wallet_refund',
+      })
+    }
+    else {
+      await abandonOpenMatchUnpaidShare(participant.paymentId, 'open_match_leave')
+    }
   }
 
   await prisma.$transaction(async (tx) => {
@@ -673,7 +715,8 @@ export async function cancelOpenMatch(opts: {
 
   const refunds: unknown[] = []
   for (const p of match.participants) {
-    if (p.paymentId && p.payment?.status === 'PAID') {
+    if (!p.paymentId) continue
+    if (p.payment?.status === 'PAID') {
       const r = await refundPaymentForCancellation({
         paymentId: p.paymentId,
         userId: p.userId,
@@ -685,6 +728,9 @@ export async function cancelOpenMatch(opts: {
         where: { id: p.id },
         data: { status: 'REFUNDED' },
       })
+    }
+    else {
+      await abandonOpenMatchUnpaidShare(p.paymentId, opts.reason)
     }
   }
 
