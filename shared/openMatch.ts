@@ -131,20 +131,22 @@ export type OpenMatchFillCutoffGuardInput = {
 }
 
 /**
- * Blocks SPLIT_ONLINE creation when the fill cutoff is already in the past (slot starts
- * within the cutoff window — match would expire immediately or never appear in browse).
- * HOST_PAYS is not blocked by this guard (no auto-expire job for host-pays).
+ * Blocks creation when the fill cutoff is already in the past (slot starts inside the
+ * mode window — match would be hidden from browse / expire immediately).
  */
 export function assertOpenMatchFillCutoffAllowsCreate(input: OpenMatchFillCutoffGuardInput): string | null {
-  if (input.paymentMode !== 'SPLIT_ONLINE') return null
   const fillCutoffAt = computeOpenMatchFillCutoffAt(
     input.slotDate,
     input.startTime,
-    'SPLIT_ONLINE',
+    input.paymentMode,
     input.env,
   )
   const now = input.now ?? new Date()
-  if (now >= fillCutoffAt) return 'OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT'
+  if (now >= fillCutoffAt) {
+    return input.paymentMode === 'SPLIT_ONLINE'
+      ? 'OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT'
+      : 'OPEN_MATCH_SLOT_TOO_CLOSE'
+  }
   return null
 }
 

@@ -28,29 +28,29 @@ const clubSlug = computed(() => {
   return ''
 })
 
-const canLoadClub = computed(() => openMatchGateEnabled.value && Boolean(clubSlug.value))
+const canLoadSlots = computed(() => openMatchGateEnabled.value && Boolean(clubSlug.value))
 
-const { data: clubData, pending, execute: loadClub } = useFetch<{
-  nameFa: string
-  nameEn?: string | null
-  courts: Array<{
-    id: string
-    nameFa: string
-    sportId: string
-    sport?: { id: string, nameFa: string }
-  }>
-  nextSlots: Array<{
-    id: string
-    date: string
-    startTime: string
-    endTime: string
-    courtNameFa: string
-    price?: number
-  }>
-}>(() => (clubSlug.value ? `/api/clubs/${clubSlug.value}` : null), { immediate: false, lazy: true })
+type SlotRow = {
+  id: string
+  date: string
+  startTime: string
+  endTime: string
+  price: number
+  courtNameFa: string
+  sportId: string
+  sportSlug?: string
+}
 
-watch(canLoadClub, (on) => {
-  if (on) loadClub()
+const { data: slotsPayload, pending, execute: loadSlots } = useAuthedFetch<{
+  club: { nameFa: string, nameEn?: string | null, slug: string }
+  slots: SlotRow[]
+}>(() => (canLoadSlots.value ? `/api/open-matches/slots?club=${encodeURIComponent(clubSlug.value)}` : null), {
+  immediate: false,
+  lazy: true,
+})
+
+watch(canLoadSlots, (on) => {
+  if (on) loadSlots()
 }, { immediate: true })
 
 const form = reactive({
@@ -69,36 +69,21 @@ watch(openMatchSplitEnabled, (on) => {
   else form.paymentMode = 'HOST_PAYS'
 }, { immediate: true })
 
-const courtByName = computed(() => {
-  const map = new Map<string, { id: string, sportId: string }>()
-  for (const c of clubData.value?.courts || []) {
-    map.set(c.nameFa, { id: c.id, sportId: c.sport?.id || c.sportId })
-  }
-  return map
-})
+const clubNameFa = computed(() => slotsPayload.value?.club?.nameFa?.trim() || '')
 
-const clubNameFa = computed(() => clubData.value?.nameFa?.trim() || '')
+const slots = computed(() => slotsPayload.value?.slots || [])
 
-const slots = computed(() => {
-  return (clubData.value?.nextSlots || []).map((s) => {
-    const court = courtByName.value.get(s.courtNameFa)
-    return {
-      id: s.id,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      courtName: s.courtNameFa,
-      sportId: court?.sportId || '',
-      date: s.date || '',
-      price: Number(s.price || 0),
-    }
-  })
-})
+function defaultMaxForSport(slug?: string) {
+  const key = (slug || '').trim().toLowerCase()
+  if (key === 'table-tennis' || key === 'badminton' || key === 'squash') return 2
+  return 4
+}
 
-function slotOptionLabel(s: { courtName: string, date: string, startTime: string }) {
+function slotOptionLabel(s: { courtNameFa: string, date: string, startTime: string }) {
   const parts: string[] = []
   if (clubNameFa.value) parts.push(clubNameFa.value)
   if (s.date) parts.push(formatIsoDate(s.date))
-  parts.push(s.courtName)
+  parts.push(s.courtNameFa)
   const head = parts.join(' · ')
   const time = formatTimeLabel(s.startTime)
   return `${head} — ${time}`
@@ -108,12 +93,16 @@ watch(slots, (list) => {
   if (!form.slotId && list[0]) {
     form.slotId = list[0].id
     form.sportId = list[0].sportId
+    form.maxPlayers = defaultMaxForSport(list[0].sportSlug)
   }
 }, { immediate: true })
 
 watch(() => form.slotId, (id) => {
   const row = slots.value.find((s) => s.id === id)
-  if (row) form.sportId = row.sportId
+  if (row) {
+    form.sportId = row.sportId
+    form.maxPlayers = defaultMaxForSport(row.sportSlug)
+  }
 })
 
 const actionError = ref('')
@@ -130,6 +119,16 @@ function openMatchPublishError(err: unknown) {
 
 async function publish() {
   actionError.value = ''
+  if (!form.slotId) {
+    actionError.value = t('openMatch.selectSlot')
+    return
+  }
+  if (form.minLevel > form.maxLevel) {
+    actionError.value = t('openMatch.errors.levelRangeInvalid')
+    return
+  }
+  const maxPlayers = Math.max(2, Math.min(8, Math.floor(Number(form.maxPlayers) || 2)))
+  form.maxPlayers = maxPlayers
   actionPending.value = true
   try {
     const result = await $fetch<{
@@ -138,19 +137,17 @@ async function publish() {
       hostPaymentId?: string | null
     }>('/api/open-matches', {
       method: 'POST',
-      body: { ...form },
+      body: { ...form, maxPlayers },
     })
     if (result.hostParticipantId && result.hostPaymentId) {
       try {
         await refreshWallet()
         const slot = slots.value.find((s) => s.id === form.slotId)
-        const players = Math.max(2, Math.floor(form.maxPlayers || 2))
-        const shareGuess = slot?.price ? Math.floor(slot.price / players) : 0
+        const shareGuess = slot?.price ? Math.floor(slot.price / maxPlayers) : 0
         const useWallet = resolveUseWalletMode(shareGuess)
         await startCheckout({ openMatchParticipantId: result.hostParticipantId, useWallet })
         return
       } catch (payErr) {
-        // Match exists — land on detail so host can retry pay-share.
         actionError.value = openMatchPublishError(payErr)
         await navigateTo(localePath(`/athlete/open-match/${result.openMatch.id}`))
         return
@@ -188,6 +185,12 @@ async function publish() {
     <section v-else-if="pending" class="text-sm text-silver">
       …
     </section>
+
+    <CanvaEmptyState
+      v-else-if="!slots.length"
+      :title="t('openMatch.noFutureSlots')"
+      icon="groups"
+    />
 
     <form v-else class="space-y-4 border border-brand-gray-200 bg-white p-4" @submit.prevent="publish">
       <label class="block text-sm">
@@ -251,7 +254,7 @@ async function publish() {
 
       <label class="block text-sm">
         {{ t('openMatch.noteLabel') }}
-        <textarea v-model="form.note" rows="2" class="mt-1 w-full border border-brand-gray-200 p-2 text-sm" />
+        <textarea v-model="form.note" rows="2" maxlength="500" class="mt-1 w-full border border-brand-gray-200 p-2 text-sm" />
       </label>
 
       <p v-if="actionError" class="text-sm text-crimson">

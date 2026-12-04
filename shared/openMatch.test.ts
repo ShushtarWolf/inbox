@@ -110,16 +110,16 @@ describe('openMatch', () => {
     expect(openMatchFillCutoffMinutesForMode('SPLIT_ONLINE', {})).toBe(DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES)
   })
 
-  it('defaults SPLIT_ONLINE create guard; HOST_PAYS create is not blocked by fill window', () => {
+  it('blocks create when fill cutoff is already past (both modes)', () => {
     const slotDate = '2026-12-10'
     const startTime = '18:00'
     const start = new Date(`${slotDate}T${startTime}:00+03:30`)
-    const tooLate = new Date(start.getTime() - 12 * 60 * 60_000)
+    const tooLateForSplit = new Date(start.getTime() - 12 * 60 * 60_000)
     expect(assertOpenMatchFillCutoffAllowsCreate({
       slotDate,
       startTime,
       paymentMode: 'SPLIT_ONLINE',
-      now: tooLate,
+      now: tooLateForSplit,
     })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT')
 
     const ok = new Date(start.getTime() - 48 * 60 * 60_000)
@@ -129,12 +129,14 @@ describe('openMatch', () => {
       paymentMode: 'SPLIT_ONLINE',
       now: ok,
     })).toBeNull()
+
+    const tooLateForHost = new Date(start.getTime() - 30 * 60_000)
     expect(assertOpenMatchFillCutoffAllowsCreate({
       slotDate,
       startTime,
       paymentMode: 'HOST_PAYS',
-      now: tooLate,
-    })).toBeNull()
+      now: tooLateForHost,
+    })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE')
   })
 
   it('keeps SPLIT_ONLINE off unless env flag is true', () => {
@@ -157,8 +159,8 @@ describe('openMatch', () => {
   it('picks lowest free seat from remaining share amounts', () => {
     expect(nextOpenMatchSeatIndex(600_001, 4, [150_001])).toBe(1)
     expect(nextOpenMatchSeatIndex(600_000, 4, [150_000, 150_000])).toBe(2)
-    // Host (remainder seat) + one equal seat left → next free is seat 1.
-    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001, 150_000])).toBe(1)
+    // Host seat0 + seat1 taken → next free is seat 2.
+    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001, 150_000])).toBe(2)
   })
 
   it('filters list compatibility for viewer level', () => {

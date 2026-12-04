@@ -18,6 +18,15 @@ export default defineEventHandler(async (event) => {
   if (body.paymentMode !== 'HOST_PAYS' && body.paymentMode !== 'SPLIT_ONLINE') {
     throw createError({ statusCode: 400, statusMessage: 'paymentMode required' })
   }
+  const minLevel = body.minLevel == null ? null : Number(body.minLevel)
+  const maxLevel = body.maxLevel == null ? null : Number(body.maxLevel)
+  if (
+    minLevel != null && maxLevel != null
+    && Number.isFinite(minLevel) && Number.isFinite(maxLevel)
+    && minLevel > maxLevel
+  ) {
+    throw createError({ statusCode: 400, statusMessage: 'OPEN_MATCH_LEVEL_RANGE_INVALID' })
+  }
 
   return createOpenMatch({
     hostUserId: user.id,
@@ -26,9 +35,9 @@ export default defineEventHandler(async (event) => {
     matchType: body.matchType === 'COMPETITIVE' ? 'COMPETITIVE' : 'FRIENDLY',
     maxPlayers: body.maxPlayers,
     minPlayers: body.minPlayers,
-    minLevel: body.minLevel,
-    maxLevel: body.maxLevel,
-    note: body.note,
+    minLevel: minLevel != null && Number.isFinite(minLevel) ? minLevel : null,
+    maxLevel: maxLevel != null && Number.isFinite(maxLevel) ? maxLevel : null,
+    note: typeof body.note === 'string' ? body.note.slice(0, 500) : body.note,
     bookingId: body.bookingId,
   })
 })
