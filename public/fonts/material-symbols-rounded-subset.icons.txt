@@ -4,7 +4,6 @@ add
 add_circle
 apartment
 arrow_back
-arrow_forward
 assignment
 attach_money
 badge
@@ -61,6 +60,7 @@ shield_person
 sms
 sms_failed
 sort
+speed
 sports
 sports_tennis
 stadium
