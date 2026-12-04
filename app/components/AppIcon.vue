@@ -39,7 +39,7 @@ const mirrored = computed(() => props.name === 'logout' || props.name === 'login
   </span>
   <span
     v-else
-    class="material-symbols-rounded"
+    class="app-icon-ligature material-symbols-rounded"
     :class="[sizeClass, filled ? 'filled' : '']"
     aria-hidden="true"
   >{{ name }}</span>

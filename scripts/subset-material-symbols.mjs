@@ -34,6 +34,7 @@ const EXTRA = [
   'sell',
   'shield_person',
   'toggle_on',
+  'speed',
 ]
 
 const SCAN_ROOTS = ['app', 'modules']
