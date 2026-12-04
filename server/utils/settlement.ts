@@ -36,6 +36,7 @@ import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
+import { openMatchSettlementIdempotencyKey } from '#shared/openMatch.ts'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
 
@@ -975,7 +976,7 @@ export async function settleOpenMatchOnConfirm(
     openMatchId: match.id,
     walletCheckout: true as const,
   }
-  const settleIdempotencyKey = `open-match-settle:${match.id}`
+  const settleIdempotencyKey = openMatchSettlementIdempotencyKey(match.id)
 
   // Prefer an existing settlement payment for this match (idempotent retries).
   const existingSettlement = await db.payment.findFirst({
@@ -990,15 +991,27 @@ export async function settleOpenMatchOnConfirm(
     },
     orderBy: { createdAt: 'asc' },
   })
+  const creditAndEnqueueSettlement = async (paymentId: string) => {
+    const credit = await creditOwnerForPaidPayment(paymentId, undefined, db)
+    // Settlement-flagged open_match / booking rows can retry via money-jobs if credit lagged.
+    try {
+      const { enqueueMoneyJobsForPaidPayment } = await import('./moneyJobs')
+      await enqueueMoneyJobsForPaidPayment(paymentId, db)
+    }
+    catch (err) {
+      console.error('[openMatch:settleEnqueue]', match.id, err)
+    }
+    return {
+      settled: credit.credited || credit.reason === 'already_settled',
+      reason: credit.reason,
+      paymentId,
+    }
+  }
+
   if (existingSettlement) {
     const meta = parsePaymentMetadata(existingSettlement.metadataJson)
     if (meta.openMatchSettlement === true && existingSettlement.status === 'PAID') {
-      const credit = await creditOwnerForPaidPayment(existingSettlement.id, undefined, db)
-      return {
-        settled: credit.credited || credit.reason === 'already_settled',
-        reason: credit.reason,
-        paymentId: existingSettlement.id,
-      }
+      return creditAndEnqueueSettlement(existingSettlement.id)
     }
   }
 
@@ -1006,12 +1019,7 @@ export async function settleOpenMatchOnConfirm(
   if (settlementPaymentId) {
     const existingMeta = parsePaymentMetadata(match.booking.payment?.metadataJson)
     if (existingMeta.openMatchSettlement === true && match.booking.payment?.status === 'PAID') {
-      const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
-      return {
-        settled: credit.credited || credit.reason === 'already_settled',
-        reason: credit.reason,
-        paymentId: settlementPaymentId,
-      }
+      return creditAndEnqueueSettlement(settlementPaymentId)
     }
     // Non-settlement row on the booking (placeholder / stray). Unlink if not PAID so we can attach.
     // If PAID (unexpected on SPLIT), leave it alone and settle via a booking-free settlement row.
@@ -1090,12 +1098,7 @@ export async function settleOpenMatchOnConfirm(
     data: { paymentStatus: 'PAID', paymentMethod: 'PAID' },
   })
 
-  const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
-  return {
-    settled: credit.credited || credit.reason === 'already_settled',
-    reason: credit.reason,
-    paymentId: settlementPaymentId,
-  }
+  return creditAndEnqueueSettlement(settlementPaymentId)
 }
 
 /**

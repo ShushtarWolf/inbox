@@ -263,9 +263,11 @@
 
 | # | سناریو | نوع | پرداخت | اقدام | نتیجه پولی | مسیر کد | ریسک |
 |---|--------|-----|--------|--------|------------|---------|------|
-| OM01 | SPLIT سهم‌ها PAID → confirm | split | wallet/IPG shares | `maybeConfirmOpenMatch` | یک تسویه باشگاه روی `slotTotalPrice` (`settleOpenMatchOnConfirm`)؛ سهم‌ها `deferred_open_match` | `openMatches.ts`, `settlement.ts` | **بالا** |
+| OM01 | SPLIT سهم‌ها PAID → confirm | split | wallet/IPG shares | `maybeConfirmOpenMatch` | `paidSum === slotTotalPrice` سپس یک تسویه باشگاه (`settleOpenMatchOnConfirm`) قبل CONFIRMED؛ سهم‌ها `deferred_open_match` | `openMatches.ts`, `settlement.ts` | **بالا** |
 | OM02 | leave با PENDING share | split | pending | leave | `FAILED` + آزاد کیف split؛ بدون capture دیرهنگام | `abandonOpenMatchUnpaidShare` | بالا |
 | OM03 | hold ۱۵ دقیقه روی booking هم‌بازی | split/host | pending booking | sweep | **معاف** — اسلات آزاد نمی‌شود تا cancel/expire | `onlinePaymentHold.ts` | **بالا** |
+| OM04 | cancel SPLIT بعد از settle | split | settlement PAID | cancel OPEN/FULL یا ops CONFIRMED | refund سهم‌ها بدون settle/clawback سهم؛ clawback همه `openMatchSettlement` | `clawbackOpenMatchSettlements`, `refunds.ts` | **بالا** |
+| OM05 | money-jobs برای open_match | split | share vs settle | enqueue | سهم: بدون SETTLE؛ ردیف settle: SETTLE | `moneyJobs.ts` | بالا |
 
 ---
 
