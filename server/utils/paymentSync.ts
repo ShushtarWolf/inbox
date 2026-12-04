@@ -215,13 +215,34 @@ export async function syncPaymentToParent(paymentId: string, db: DbClient = pris
   if (payment.purpose === 'open_match' && payment.status === 'FAILED') {
     const participant = await db.openMatchParticipant.findFirst({
       where: { paymentId: payment.id, status: 'JOINED' },
-      include: { openMatch: { select: { id: true, status: true, maxPlayers: true, minPlayers: true } } },
+      include: {
+        openMatch: {
+          select: {
+            id: true,
+            status: true,
+            maxPlayers: true,
+            minPlayers: true,
+            hostUserId: true,
+            paymentMode: true,
+          },
+        },
+      },
     })
     if (participant) {
+      const isHost = participant.isHost || participant.openMatch.hostUserId === participant.userId
       await db.openMatchParticipant.update({
         where: { id: participant.id },
-        data: { status: 'LEFT', leftAt: new Date() },
+        data: { status: 'LEFT', leftAt: new Date(), paymentId: null },
       })
+      if (isHost && participant.openMatch.paymentMode === 'SPLIT_ONLINE'
+        && ['OPEN', 'FULL'].includes(participant.openMatch.status)) {
+        const { cancelOpenMatch } = await import('./openMatches')
+        await cancelOpenMatch({
+          openMatchId: participant.openMatchId,
+          reason: 'open_match_host_share_failed',
+        })
+        return
+      }
       const joined = await db.openMatchParticipant.count({
         where: { openMatchId: participant.openMatchId, status: 'JOINED' },
       })

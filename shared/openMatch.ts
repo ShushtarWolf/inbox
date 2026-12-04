@@ -160,8 +160,14 @@ export function splitSlotPriceToman(slotTotalPrice: number, playerCount: number)
   return Array.from({ length: n }, (_, i) => base + (i < remainder ? 1 : 0))
 }
 
-export function openMatchJoinIdempotencyKey(openMatchId: string, userId: string, participantId: string): string {
-  return `open-match:${openMatchId}:${userId}:${participantId}`
+export function openMatchJoinIdempotencyKey(
+  openMatchId: string,
+  userId: string,
+  participantId: string,
+  attemptSuffix?: string,
+): string {
+  const base = `open-match:${openMatchId}:${userId}:${participantId}`
+  return attemptSuffix ? `${base}:${attemptSuffix}` : base
 }
 
 export type OpenMatchJoinGuardInput = {

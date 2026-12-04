@@ -58,10 +58,12 @@ export interface PaymentCreateInput {
   packageBookingId?: string
   /** Competition entry being paid (stored in metadata; linked via CompetitionEntry.paymentId). */
   competitionEntryId?: string
+  /** Open-match share participant (linked via OpenMatchParticipant.paymentId). */
+  openMatchParticipantId?: string
   /** Athlete who owns a wallet top-up (no booking parent). */
   userId?: string
-  /** booking (default) | topup | competition */
-  purpose?: 'booking' | 'topup' | 'competition'
+  /** booking (default) | topup | competition | open_match */
+  purpose?: 'booking' | 'topup' | 'competition' | 'open_match'
   idempotencyKey: string
   /** Refresh an existing PENDING_ONLINE row instead of creating a duplicate (competition checkout). */
   existingPaymentId?: string

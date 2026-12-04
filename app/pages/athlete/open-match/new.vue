@@ -8,7 +8,17 @@ const { formatFaDigits, formatIsoDate, formatTimeLabel } = useFormatters()
 const { openMatchFillCutoffHours, openMatchSplitEnabled } = usePilotFlags()
 const { openMatchGate, openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
-const { startCheckout } = useCheckout()
+const { startCheckout, canCoverWithWallet, canSplitWithWallet } = useCheckout()
+const { data: walletData, refresh: refreshWallet } = useAuthedFetch<{ balance?: number }>('/api/wallet', {
+  key: 'open-match-new-wallet',
+})
+const walletBalance = computed(() => Number(walletData.value?.balance || 0))
+
+function resolveUseWalletMode(amount: number): boolean | 'full' | 'partial' | false {
+  if (canCoverWithWallet(walletBalance.value, amount, 'PENDING_ONLINE')) return true
+  if (canSplitWithWallet(walletBalance.value, amount, 'PENDING_ONLINE')) return 'partial'
+  return false
+}
 
 const clubSlug = computed(() => {
   const fromQuery = route.query.club
@@ -35,6 +45,7 @@ const { data: clubData, pending, execute: loadClub } = useFetch<{
     startTime: string
     endTime: string
     courtNameFa: string
+    price?: number
   }>
 }>(() => (clubSlug.value ? `/api/clubs/${clubSlug.value}` : null), { immediate: false, lazy: true })
 
@@ -78,6 +89,7 @@ const slots = computed(() => {
       courtName: s.courtNameFa,
       sportId: court?.sportId || '',
       date: s.date || '',
+      price: Number(s.price || 0),
     }
   })
 })
@@ -130,7 +142,12 @@ async function publish() {
     })
     if (result.hostParticipantId && result.hostPaymentId) {
       try {
-        await startCheckout({ openMatchParticipantId: result.hostParticipantId, useWallet: true })
+        await refreshWallet()
+        const slot = slots.value.find((s) => s.id === form.slotId)
+        const players = Math.max(2, Math.floor(form.maxPlayers || 2))
+        const shareGuess = slot?.price ? Math.floor(slot.price / players) : 0
+        const useWallet = resolveUseWalletMode(shareGuess)
+        await startCheckout({ openMatchParticipantId: result.hostParticipantId, useWallet })
         return
       } catch (payErr) {
         // Match exists — land on detail so host can retry pay-share.

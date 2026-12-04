@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { OpenMatch, OpenMatchPaymentMode, Prisma } from '@prisma/client'
 import { createError } from 'h3'
 import { initialPlatformPaymentFields, isOnlinePaymentsEnabled } from '#shared/bookingPayment.ts'
@@ -70,6 +71,10 @@ export async function abandonOpenMatchUnpaidShare(
   })
   if (claimed.count !== 1) return { abandoned: false }
   await releaseSplitWalletDebit(payment.id, db)
+  await db.openMatchParticipant.updateMany({
+    where: { paymentId: payment.id },
+    data: { paymentId: null },
+  })
   return { abandoned: true }
 }
 
@@ -282,6 +287,7 @@ export async function createOpenMatch(opts: {
           openMatch.id,
           opts.hostUserId,
           hostParticipant.id,
+          randomBytes(8).toString('hex'),
         )
         const hostPayment = await tx.payment.create({
           data: {
@@ -613,7 +619,12 @@ export async function joinOpenMatch(opts: {
   }
 
   const platformFields = initialPlatformPaymentFields(shareAmount)
-  const idempotencyKey = openMatchJoinIdempotencyKey(match.id, opts.userId, participant.id)
+  const idempotencyKey = openMatchJoinIdempotencyKey(
+    match.id,
+    opts.userId,
+    participant.id,
+    randomBytes(8).toString('hex'),
+  )
 
   const payment = await prisma.$transaction(async (tx) => {
     const p = await tx.payment.create({
