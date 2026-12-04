@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { IRAN_WEEKDAY_ORDER, type DayTimeRange } from '#shared/recurringSessions.ts'
+import { formatGuestDisplayName } from '#shared/guestName.ts'
 import { fetchErrorMessage } from '~/composables/useFetchError'
 
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
-const { formatCurrency, formatIsoDate, formatNumber } = useFormatters()
+const { formatCurrency, formatIsoDate, formatNumber, formatPhone } = useFormatters()
 const { packagesEnabled, pilotNoCoach } = usePilotFlags()
+
+interface PackageSeatBooking {
+  id: string
+  price: number
+  status: string
+  paymentStatus: string
+  athlete?: { id: string; name: string | null; nameFamily: string | null; phone: string | null } | null
+  payment?: { id: string; amount: number; method: string; status: string } | null
+}
 
 interface PackageRow {
   id: string
@@ -16,6 +26,7 @@ interface PackageRow {
   capacity: number
   price: number
   discount: number
+  coachFee?: number
   level: number | null
   startDate: string | null
   finishDate: string | null
@@ -23,6 +34,7 @@ interface PackageRow {
   courtId: string | null
   coach?: { id: string; nameFa: string; nameEn: string } | null
   court?: { id: string; nameFa: string; nameEn: string } | null
+  bookings?: PackageSeatBooking[]
   _count?: { bookings: number; players: number }
 }
 
@@ -45,6 +57,24 @@ interface ConflictRow {
   label?: string
 }
 
+interface PlayerFormRow {
+  guestName: string
+  guestMobile: string
+  price: number | null
+  paymentMethod: 'IPG' | 'CASH'
+  paymentStatus: 'PAY_AT_CLUB' | 'PAID'
+}
+
+interface CreatedSeat {
+  packageBookingId: string
+  guestName: string
+  guestMobile: string | null
+  price: number
+  paymentMethod: string
+  paymentStatus: string
+  payUrl: string | null
+}
+
 const { data, pending, error, refresh } = await useAuthedFetch<PackageRow[]>('/api/owner/packages', {
   immediate: packagesEnabled.value,
 })
@@ -59,16 +89,20 @@ useOwnerClubRefresh(refresh)
 
 const showForm = ref(false)
 const showConfirm = ref(false)
+const showPayLinks = ref(false)
 const saving = ref(false)
 const previewing = ref(false)
+const markingPaidId = ref('')
 const formError = ref('')
 const confirmError = ref('')
+const createdSeats = ref<CreatedSeat[]>([])
 
 const form = reactive({
   title: '',
   capacity: 8,
   price: 0,
   discount: 0,
+  coachFee: 0,
   level: null as number | null,
   courtId: '',
   coachId: '' as string,
@@ -77,6 +111,7 @@ const form = reactive({
   days: [] as string[],
   dayTimes: {} as Record<string, DayTimeRange>,
   comment: '',
+  players: [] as PlayerFormRow[],
 })
 
 const preview = ref<{
@@ -93,6 +128,7 @@ const hasConflicts = computed(() => (preview.value?.conflicts.length || 0) > 0)
 const canSubmitConfirm = computed(() =>
   Boolean(preview.value && preview.value.sessionCount > 0 && !hasConflicts.value && !saving.value),
 )
+const listPrice = computed(() => Math.max(0, form.price - form.discount))
 
 function courtLabel(court: CourtRow) {
   return locale.value === 'fa' ? court.nameFa : court.nameEn
@@ -115,11 +151,55 @@ function conflictLabel(c: ConflictRow) {
   return when
 }
 
+function seatName(booking: PackageSeatBooking) {
+  return formatGuestDisplayName(booking.athlete?.name, booking.athlete?.nameFamily) || '—'
+}
+
+function seatPayLabel(booking: PackageSeatBooking) {
+  const method = booking.payment?.method || ''
+  const status = booking.payment?.status || booking.paymentStatus
+  if (status === 'PAID') {
+    return method === 'CASH'
+      ? t('owner.packagesPage.payCashPaid')
+      : t('owner.packagesPage.payOnlinePaid')
+  }
+  if (method === 'CASH' || status === 'PAY_AT_CLUB') return t('owner.packagesPage.payCashUnpaid')
+  return t('owner.packagesPage.payLinkPending')
+}
+
+function playerSeatPrice(player: PlayerFormRow) {
+  if (player.price === null || player.price === undefined) return listPrice.value
+  return Math.max(0, Number(player.price) || 0)
+}
+
+function emptyPlayer(): PlayerFormRow {
+  return {
+    guestName: '',
+    guestMobile: '',
+    price: null,
+    paymentMethod: 'CASH',
+    paymentStatus: 'PAY_AT_CLUB',
+  }
+}
+
+function addPlayer() {
+  if (form.players.length >= form.capacity) {
+    formError.value = t('owner.packagesPage.playersOverCapacity')
+    return
+  }
+  form.players.push(emptyPlayer())
+}
+
+function removePlayer(index: number) {
+  form.players.splice(index, 1)
+}
+
 function resetForm() {
   form.title = ''
   form.capacity = 8
   form.price = 0
   form.discount = 0
+  form.coachFee = 0
   form.level = null
   form.courtId = courts.value[0]?.id || ''
   form.coachId = ''
@@ -128,9 +208,11 @@ function resetForm() {
   form.days = []
   form.dayTimes = {}
   form.comment = ''
+  form.players = []
   formError.value = ''
   confirmError.value = ''
   preview.value = null
+  createdSeats.value = []
 }
 
 async function openCreate() {
@@ -161,13 +243,23 @@ function toggleDay(day: string) {
     const next = { ...form.dayTimes }
     delete next[day]
     form.dayTimes = next
-  } else {
+  }
+  else {
     form.days = [...form.days, day]
     form.dayTimes = {
       ...form.dayTimes,
       [day]: form.dayTimes[day] || { start: '16:00', end: '17:00' },
     }
   }
+}
+
+function validatePlayers(): string | null {
+  if (form.players.length > form.capacity) return t('owner.packagesPage.playersOverCapacity')
+  for (const player of form.players) {
+    if (!player.guestName.trim()) return t('owner.packagesPage.playerNameRequired')
+    if (!player.guestMobile.trim()) return t('owner.packagesPage.playerMobileRequired')
+  }
+  return null
 }
 
 async function runPreview() {
@@ -178,6 +270,11 @@ async function runPreview() {
   }
   if (form.finishDate < form.startDate) {
     formError.value = t('owner.packagesPage.dateRangeInvalid')
+    return
+  }
+  const playerError = validatePlayers()
+  if (playerError) {
+    formError.value = playerError
     return
   }
   previewing.value = true
@@ -208,13 +305,14 @@ async function confirmPublish() {
   saving.value = true
   confirmError.value = ''
   try {
-    await $fetch('/api/owner/packages', {
+    const result = await $fetch<{ seats?: CreatedSeat[] }>('/api/owner/packages', {
       method: 'POST',
       body: {
         title: form.title,
         capacity: form.capacity,
         price: form.price,
         discount: form.discount,
+        coachFee: form.coachId ? form.coachFee : 0,
         level: form.level,
         courtId: form.courtId,
         coachId: form.coachId || null,
@@ -223,12 +321,23 @@ async function confirmPublish() {
         days: form.days,
         dayTimes: form.dayTimes,
         comment: form.comment || undefined,
+        players: form.players.map((p: PlayerFormRow) => ({
+          guestName: p.guestName.trim(),
+          guestMobile: p.guestMobile.trim(),
+          price: p.price === null || p.price === undefined ? undefined : p.price,
+          paymentMethod: p.paymentMethod,
+          paymentStatus: p.paymentMethod === 'CASH' ? p.paymentStatus : undefined,
+        })),
         publish: true,
       },
     })
+    createdSeats.value = result.seats || []
     showConfirm.value = false
     showForm.value = false
     await refresh()
+    if (createdSeats.value.some((s) => s.payUrl)) {
+      showPayLinks.value = true
+    }
   }
   catch (err: unknown) {
     confirmError.value = fetchErrorMessage(err, t('owner.packagesPage.errorPublish'), t)
@@ -248,8 +357,39 @@ async function cancelPackage(id: string) {
   }
 }
 
+async function markSeatPaid(bookingId: string) {
+  markingPaidId.value = bookingId
+  formError.value = ''
+  try {
+    await $fetch(`/api/owner/package-bookings/${bookingId}/mark-paid`, {
+      method: 'POST',
+      body: { paid: true },
+    })
+    await refresh()
+  }
+  catch (err: unknown) {
+    formError.value = fetchErrorMessage(err, t('owner.packagesPage.errorMarkPaid'), t)
+  }
+  finally {
+    markingPaidId.value = ''
+  }
+}
+
+async function copyPayUrl(url: string) {
+  try {
+    await navigator.clipboard.writeText(url)
+  }
+  catch {
+    // ignore — owner can still select the link
+  }
+}
+
 const selectedCourt = computed(() => courts.value.find((c) => c.id === form.courtId))
 const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coachId))
+
+watch(() => form.coachId, (id) => {
+  if (!id) form.coachFee = 0
+})
 </script>
 
 <template>
@@ -304,7 +444,12 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
                   {{ formatIsoDate(pkg.startDate) }} — {{ formatIsoDate(pkg.finishDate) }}
                 </p>
                 <p v-if="pkg.court" class="text-xs text-brand-gray-600">{{ courtLabel(pkg.court) }}</p>
-                <p v-if="pkg.coach" class="text-xs text-brand-gray-600">{{ coachLabel(pkg.coach) }}</p>
+                <p v-if="pkg.coach" class="text-xs text-brand-gray-600">
+                  {{ t('owner.packagesPage.coach') }}: {{ coachLabel(pkg.coach) }}
+                  <template v-if="pkg.coachFee">
+                    · {{ t('owner.packagesPage.coachFee') }}: {{ formatCurrency(pkg.coachFee) }}
+                  </template>
+                </p>
               </div>
               <button
                 v-if="pkg.status !== 'CANCELLED'"
@@ -315,6 +460,32 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
                 {{ t('owner.packagesPage.cancel') }}
               </button>
             </div>
+
+            <ul v-if="pkg.bookings?.length" class="mt-3 space-y-2 border-t border-brand-gray-100 pt-2">
+              <li
+                v-for="seat in pkg.bookings"
+                :key="seat.id"
+                class="flex items-start justify-between gap-2 text-xs text-brand-gray-700"
+              >
+                <div class="min-w-0 text-start">
+                  <p class="font-bold text-brand-navy">{{ seatName(seat) }}</p>
+                  <p>
+                    <bdi dir="ltr">{{ formatPhone(seat.athlete?.phone || '') }}</bdi>
+                    · {{ formatCurrency(seat.payment?.amount ?? seat.price) }}
+                    · {{ seatPayLabel(seat) }}
+                  </p>
+                </div>
+                <button
+                  v-if="(seat.payment?.method === 'CASH' || seat.paymentStatus === 'PAY_AT_CLUB') && seat.paymentStatus !== 'PAID' && seat.payment?.status !== 'PAID'"
+                  type="button"
+                  class="shrink-0 text-xs font-bold text-[#c41e1e]"
+                  :disabled="markingPaidId === seat.id"
+                  @click="markSeatPaid(seat.id)"
+                >
+                  {{ t('owner.packagesPage.markCashPaid') }}
+                </button>
+              </li>
+            </ul>
           </article>
         </div>
         <template #empty>
@@ -341,11 +512,18 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
             <option v-for="court in courts" :key="court.id" :value="court.id">{{ courtLabel(court) }}</option>
           </select>
         </AppFormField>
-        <AppFormField v-if="!pilotNoCoach" :label="t('owner.packagePage.coachPlaceholder')">
+        <AppFormField v-if="!pilotNoCoach" :label="t('owner.packagesPage.coach')">
           <select v-model="form.coachId" class="canva-input w-full">
             <option value="">{{ t('owner.packagesPage.coachPlaceholder') }}</option>
             <option v-for="coach in coaches" :key="coach.id" :value="coach.id">{{ coachLabel(coach) }}</option>
           </select>
+        </AppFormField>
+        <AppFormField
+          v-if="!pilotNoCoach && form.coachId"
+          :label="t('owner.packagesPage.coachFee')"
+          numeric
+        >
+          <input v-model.number="form.coachFee" type="number" min="0" class="canva-input w-full" >
         </AppFormField>
         <div class="grid grid-cols-2 gap-2">
           <AppFormField :label="t('owner.packagesPage.capacity')" numeric>
@@ -382,12 +560,92 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
         </div>
         <div v-for="day in form.days" :key="day" class="grid grid-cols-2 gap-2">
           <AppFormField :label="`${t(`owner.weekdays.${day}`)} — ${t('owner.seasonPage.startTime')}`">
-            <input v-model="form.dayTimes[day].start" type="time" class="canva-input w-full" >
+            <input v-model="form.dayTimes[day]!.start" type="time" class="canva-input w-full" >
           </AppFormField>
           <AppFormField :label="t('owner.seasonPage.endTime')">
-            <input v-model="form.dayTimes[day].end" type="time" class="canva-input w-full" >
+            <input v-model="form.dayTimes[day]!.end" type="time" class="canva-input w-full" >
           </AppFormField>
         </div>
+
+        <div class="space-y-2 border-t border-brand-gray-100 pt-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.players') }}</p>
+            <button
+              type="button"
+              class="text-xs font-bold text-[#c41e1e]"
+              @click="addPlayer"
+            >
+              {{ t('owner.packagesPage.addPlayer') }}
+            </button>
+          </div>
+          <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.playersHint') }}</p>
+          <div
+            v-for="(player, index) in form.players"
+            :key="index"
+            class="space-y-2 border border-brand-gray-200 p-2"
+            style="border-radius: var(--sz-canva-radius);"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.playerN', { n: index + 1 }) }}</p>
+              <button type="button" class="text-xs font-bold text-brand-error" @click="removePlayer(index)">
+                {{ t('owner.packagesPage.removePlayer') }}
+              </button>
+            </div>
+            <AppFormField :label="t('owner.guestName')">
+              <input v-model="player.guestName" type="text" class="canva-input w-full" >
+            </AppFormField>
+            <AppFormField :label="t('owner.guestMobile')">
+              <input v-model="player.guestMobile" type="tel" inputmode="tel" dir="ltr" class="canva-input w-full" >
+            </AppFormField>
+            <AppFormField :label="t('owner.packagesPage.seatPrice')" numeric>
+              <input
+                v-model.number="player.price"
+                type="number"
+                min="0"
+                class="canva-input w-full"
+                :placeholder="String(listPrice)"
+              >
+            </AppFormField>
+            <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.paymentMethod') }}</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.paymentMethod" type="radio" value="IPG" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.paymentMethod === 'IPG' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.payMethodLink') }}</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.paymentMethod" type="radio" value="CASH" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.paymentMethod === 'CASH' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.payMethodCash') }}</span>
+              </label>
+            </div>
+            <div v-if="player.paymentMethod === 'CASH'" class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.paymentStatus" type="radio" value="PAY_AT_CLUB" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.paymentStatus === 'PAY_AT_CLUB' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.cashUnpaid') }}</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2 border border-brand-gray-200 px-2 py-2 text-xs font-bold">
+                <input v-model="player.paymentStatus" type="radio" value="PAID" class="sr-only">
+                <span
+                  class="canva-settings-radio-box"
+                  :class="player.paymentStatus === 'PAID' ? 'canva-settings-radio-box-on' : ''"
+                />
+                <span>{{ t('owner.packagesPage.cashPaidNow') }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
         <p v-if="formError" class="text-sm text-brand-error">{{ formError }}</p>
         <button
           type="button"
@@ -414,13 +672,29 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
         <p class="font-bold text-brand-navy">{{ form.title || t('owner.packagesPage.createTitle') }}</p>
         <ul class="space-y-1 text-sm text-brand-gray-700">
           <li v-if="selectedCourt">{{ t('owner.packagesPage.court') }}: {{ courtLabel(selectedCourt) }}</li>
-          <li v-if="selectedCoach">{{ t('owner.packagePage.coachPlaceholder') }}: {{ coachLabel(selectedCoach) }}</li>
+          <li v-if="selectedCoach">
+            {{ t('owner.packagesPage.coach') }}: {{ coachLabel(selectedCoach) }}
+            <template v-if="form.coachFee">
+              · {{ t('owner.packagesPage.coachFee') }}: {{ formatCurrency(form.coachFee) }}
+            </template>
+          </li>
           <li>{{ t('owner.packagesPage.capacity') }}: {{ formatNumber(form.capacity) }}</li>
-          <li>{{ t('owner.packagesPage.price') }}: {{ formatCurrency(Math.max(0, form.price - form.discount)) }}</li>
+          <li>{{ t('owner.packagesPage.price') }}: {{ formatCurrency(listPrice) }}</li>
           <li v-if="form.startDate && form.finishDate">
             {{ formatIsoDate(form.startDate) }} — {{ formatIsoDate(form.finishDate) }}
           </li>
           <li>{{ t('owner.packagesPage.sessionCount', { count: preview?.sessionCount || 0 }) }}</li>
+        </ul>
+
+        <ul v-if="form.players.length" class="space-y-1 border border-brand-gray-200 p-2 text-xs text-brand-gray-700">
+          <li v-for="(player, index) in form.players" :key="index">
+            {{ player.guestName }}
+            · {{ formatCurrency(playerSeatPrice(player)) }}
+            · {{ player.paymentMethod === 'IPG' ? t('owner.packagesPage.payMethodLink') : t('owner.packagesPage.payMethodCash') }}
+            <template v-if="player.paymentMethod === 'CASH'">
+              · {{ player.paymentStatus === 'PAID' ? t('owner.packagesPage.cashPaidNow') : t('owner.packagesPage.cashUnpaid') }}
+            </template>
+          </li>
         </ul>
 
         <div v-if="preview?.sessions?.length" class="max-h-40 overflow-y-auto rounded border border-brand-gray-200 p-2 text-xs">
@@ -454,6 +728,35 @@ const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coa
         >
           {{ saving ? t('owner.packagesPage.publishing') : t('owner.packagesPage.publish') }}
         </button>
+      </div>
+    </AppModal>
+
+    <AppModal
+      :open="showPayLinks"
+      patterned
+      sheet
+      :title="t('owner.packagesPage.payLinksTitle')"
+      max-width-class="canva-phone-shell"
+      @close="showPayLinks = false"
+    >
+      <div class="space-y-3 px-1 pb-2 text-start">
+        <p class="text-sm text-brand-gray-600">{{ t('owner.packagesPage.payLinksHint') }}</p>
+        <div
+          v-for="seat in createdSeats.filter((s) => s.payUrl)"
+          :key="seat.packageBookingId"
+          class="space-y-1 border border-brand-gray-200 p-2 text-sm"
+          style="border-radius: var(--sz-canva-radius);"
+        >
+          <p class="font-bold text-brand-navy">{{ seat.guestName }} · {{ formatCurrency(seat.price) }}</p>
+          <bdi dir="ltr" class="block break-all text-xs text-brand-gray-700">{{ seat.payUrl }}</bdi>
+          <button
+            type="button"
+            class="text-xs font-bold text-[#c41e1e]"
+            @click="copyPayUrl(seat.payUrl || '')"
+          >
+            {{ t('owner.copyPayLink') }}
+          </button>
+        </div>
       </div>
     </AppModal>
   </div>

@@ -14,12 +14,20 @@ import {
 } from '#shared/recurringSessions.ts'
 import { canClaimExistingSlotForRecurring } from '#shared/recurringReserve.ts'
 import { initialPlatformPaymentFields } from '#shared/bookingPayment.ts'
+import {
+  packageListSeatPrice,
+  resolveOwnerPackageSeatPayment,
+  resolveOwnerPackageSeatPrice,
+  type OwnerPackagePlayerInput,
+} from '#shared/packageSeatPayment.ts'
 import { datesForWeekdaysInRange } from './seasonSlots'
 import { formatHour, hourEnd, addMinutes, ensureSlotsForDate } from './slots'
 import { hourFromTime } from './seasonSlots'
 import { isSlotStartInPast } from '#shared/localDate.ts'
 import { prisma } from './prisma'
 import { deleteStaleCancelledBooking } from './staleBooking'
+import { ensureAthleteUserForOwnerDesk } from './phoneAuth'
+import { receiptUrlForPackageBooking } from './receipt'
 import { requireOnlinePaymentsForAthlete } from './requireOnlinePayments'
 
 type DbClient = PrismaClient | Prisma.TransactionClient
@@ -494,7 +502,7 @@ export async function bookPackageSeat(opts: {
       throw createError({ statusCode: 409, statusMessage: 'Package is full' })
     }
 
-    const price = Math.max(0, pkg.price - (pkg.discount || 0))
+    const price = packageListSeatPrice(pkg)
     const paymentFields = initialPlatformPaymentFields(price)
     const booking = await tx.packageBooking.create({
       data: {
@@ -515,6 +523,148 @@ export async function bookPackageSeat(opts: {
     })
     return booking
   })
+}
+
+export type OwnerPackageSeatResult = {
+  packageBookingId: string
+  guestName: string
+  guestMobile: string | null
+  price: number
+  paymentMethod: string
+  paymentStatus: string
+  payUrl: string | null
+}
+
+/**
+ * Owner desk: add named seats with per-person price + CASH/IPG payment.
+ * Each seat is a PackageBooking (counts toward capacity) — not a free PackagePlayer row.
+ */
+export async function createOwnerPackageSeats(opts: {
+  packageId: string
+  clubId: string
+  players: OwnerPackagePlayerInput[]
+  tx?: Prisma.TransactionClient
+}): Promise<OwnerPackageSeatResult[]> {
+  type Prepared = {
+    guestName: string
+    guestMobile: string
+    athleteId: string
+    price: number
+    seatPay: ReturnType<typeof resolveOwnerPackageSeatPayment>
+  }
+
+  const prepared: Prepared[] = []
+  for (const raw of opts.players) {
+    const guestName = String(raw.guestName || '').trim()
+    if (!guestName) {
+      throw createError({ statusCode: 400, statusMessage: 'guestName required' })
+    }
+    const guestMobile = String(raw.guestMobile || '').trim()
+    if (!guestMobile) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'guestMobile required for package seat payment',
+      })
+    }
+    const athlete = await ensureAthleteUserForOwnerDesk(guestMobile, { name: guestName })
+    if (!athlete) {
+      throw createError({ statusCode: 400, statusMessage: 'guestMobile invalid' })
+    }
+    prepared.push({
+      guestName,
+      guestMobile,
+      athleteId: athlete.id,
+      price: 0,
+      seatPay: resolveOwnerPackageSeatPayment(0, raw),
+    })
+  }
+
+  // Dedupe athlete within the same request.
+  const seen = new Set<string>()
+  for (const row of prepared) {
+    if (seen.has(row.athleteId)) {
+      throw createError({ statusCode: 409, statusMessage: 'PACKAGE_ALREADY_BOOKED' })
+    }
+    seen.add(row.athleteId)
+  }
+
+  const run = async (tx: Prisma.TransactionClient) => {
+    await lockPackageRow(tx, opts.packageId)
+    const pkg = await tx.packageDraft.findFirst({
+      where: { id: opts.packageId, clubId: opts.clubId },
+    })
+    if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
+    if (pkg.status === 'CANCELLED') {
+      throw createError({ statusCode: 409, statusMessage: 'PACKAGE_CANCELLED' })
+    }
+
+    const seatsUsed = await countActivePackageSeats(pkg.id, tx)
+    if (seatsUsed + prepared.length > pkg.capacity) {
+      throw createError({ statusCode: 409, statusMessage: 'Package is full' })
+    }
+
+    const results: OwnerPackageSeatResult[] = []
+    for (let i = 0; i < prepared.length; i++) {
+      const row = prepared[i]!
+      const raw = opts.players[i]!
+      let price: number
+      try {
+        price = resolveOwnerPackageSeatPrice(pkg, raw)
+      }
+      catch {
+        throw createError({ statusCode: 400, statusMessage: 'INVALID_SEAT_PRICE' })
+      }
+      const seatPay = resolveOwnerPackageSeatPayment(price, raw)
+
+      const existing = await tx.packageBooking.findFirst({
+        where: {
+          packageId: pkg.id,
+          athleteId: row.athleteId,
+          status: { in: [...ACTIVE_PACKAGE_BOOKING_STATUSES] },
+        },
+      })
+      if (existing) {
+        throw createError({ statusCode: 409, statusMessage: 'PACKAGE_ALREADY_BOOKED' })
+      }
+
+      const booking = await tx.packageBooking.create({
+        data: {
+          packageId: pkg.id,
+          athleteId: row.athleteId,
+          price,
+          status: seatPay.bookingStatus,
+          paymentStatus: seatPay.paymentStatus,
+          daysJson: pkg.daysJson,
+          timesJson: pkg.timesJson,
+        },
+      })
+      await tx.payment.create({
+        data: {
+          packageBookingId: booking.id,
+          userId: row.athleteId,
+          ...seatPay.payment,
+        },
+      })
+
+      const payUrl = seatPay.paymentMethod === 'IPG' && seatPay.paymentStatus !== 'PAID'
+        ? receiptUrlForPackageBooking(booking.id)
+        : null
+
+      results.push({
+        packageBookingId: booking.id,
+        guestName: row.guestName,
+        guestMobile: row.guestMobile,
+        price,
+        paymentMethod: seatPay.paymentMethod,
+        paymentStatus: seatPay.paymentStatus,
+        payUrl,
+      })
+    }
+    return results
+  }
+
+  if (opts.tx) return run(opts.tx)
+  return prisma.$transaction((tx) => run(tx))
 }
 
 export async function confirmPackageBookingFromPayment(paymentId: string) {

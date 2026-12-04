@@ -146,8 +146,8 @@ Independent of desk season/package recurring (`RECURRING_RESERVE_ENABLED`).
 
 | ☐ | Variable | Fill with | Notes |
 |---|----------|-----------|--------|
-| ☐ | `PACKAGES_ENABLED` | unset / `false` | **Default off.** Set `true` to unlock owner + coach class-package create/publish |
-| ☐ | `NUXT_PUBLIC_PACKAGES_ENABLED` | optional mirror | Client nav / `/owner/packages` / `/coach/packages` |
+| ☐ | `PACKAGES_ENABLED` | unset / `false` | **Default off.** Set `true` to unlock owner + coach class-package create/publish (per-seat price, pay-link/cash, coach fee on owner create) |
+| ☐ | `NUXT_PUBLIC_PACKAGES_ENABLED` | optional mirror | Client nav / `/owner/packages` / `/coach/packages` — **set both** and redeploy so runtimeConfig picks up |
 
 ```bash
 PACKAGES_ENABLED=true
