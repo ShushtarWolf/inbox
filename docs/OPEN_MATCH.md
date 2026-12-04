@@ -12,7 +12,7 @@
 
 | Mode | Default cutoff before slot start | Auto-expire |
 | --- | --- | --- |
-| **HOST_PAYS** | **60 minutes** (fixed) | No — browse/join hide after cutoff |
+| **HOST_PAYS** | **60 minutes** (fixed) | Yes — same expire job cancels unfilled HOST_PAYS after cutoff (hold-exempt courts would otherwise stick) |
 | **SPLIT_ONLINE** | **1440 minutes** (24h), env override, floor 60 | Yes — `POST /api/admin/open-matches/expire-unfilled` (money-jobs cron) |
 
 Env for split window: `OPEN_MATCH_FILL_CUTOFF_MINUTES` / `NUXT_PUBLIC_OPEN_MATCH_FILL_CUTOFF_MINUTES`.
@@ -21,13 +21,20 @@ Implementation: `shared/openMatch.ts` → `openMatchFillCutoffMinutes`, `openMat
 
 ## Creating a split match inside the window
 
-If the slot starts in less than the fill-cutoff window (default &lt; 24h), `fillCutoffAt` is already in the past. Creating **SPLIT_ONLINE** is rejected with `OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT` (HTTP 409) so the match is not created and instantly expired/hidden.
+If `fillCutoffAt` is already in the past at create time, create is rejected (HTTP 409):
 
-**HOST_PAYS** is not blocked by the create guard (no auto-expire job). Browse still hides matches with `fillCutoffAt` in the past (60m for host-pays).
+| Mode | Status message |
+| --- | --- |
+| **SPLIT_ONLINE** | `OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT` (default window 24h) |
+| **HOST_PAYS** | `OPEN_MATCH_SLOT_TOO_CLOSE` (fixed 60m window) |
+
+Browse/join also hide or block after `fillCutoffAt`. Both modes run through `expire-unfilled`: try confirm when the roster is full, otherwise cancel and free the court. SPLIT rows that are fully paid but failed club settle are kept for an idempotent settle retry (not cancelled).
 
 ## Join
 
 Join is blocked after `fillCutoffAt` with `OPEN_MATCH_CUTOFF_PASSED`. Capacity is re-checked inside the join transaction.
+
+Leave / host cancel are allowed only while status is `OPEN` or `FULL` and the slot has not started. `CONFIRMED` / `COMPLETED` / `CANCELLED` / `EXPIRED` (and after start) are blocked for athletes.
 
 ## Club allowlist (production pilot)
 
@@ -54,6 +61,10 @@ Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mir
 
 - Host gets seat 0 share + `purpose=open_match` payment on create; UI starts checkout (or «پرداخت سهم من» on detail).
 - Joiners get the next seat share inside the join transaction; unpaid join → checkout.
-- `maybeConfirmOpenMatch` requires **every** JOINED share PAID and `paidSum === slotTotalPrice` (full roster).
+- `maybeConfirmOpenMatch` requires a full JOINED roster with every share PAID. Club settle runs **before** status flips to `CONFIRMED` (no orphan confirmed-without-credit). Settle uses `slotTotalPrice` even if share payment amounts drifted.
+- Club settlement is idempotent (`open-match-settle:{matchId}`); per-share `open_match` payments do not credit the club on their own PAID.
+- Open-match court bookings are **exempt** from the 15-minute online soft-hold sweep; cancel / expire-unfilled frees the slot.
+- Leave/cancel abandons unpaid share payments (`FAILED`) and releases any split-wallet debit; PAID shares refund to wallet.
 - Abandoned `PENDING_ONLINE` → `FAILED` via expire-pending releases the seat (`LEFT`).
-- Unfilled after `fillCutoffAt` → `expire-unfilled` (money-jobs cron).
+- Unfilled after `fillCutoffAt` → `expire-unfilled` (money-jobs cron) for **both** HOST_PAYS and SPLIT.
+- Peer skill Elo applies only after every JOINED player has submitted ratings (once per match+user).

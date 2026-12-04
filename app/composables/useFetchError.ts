@@ -166,6 +166,7 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     COURT_MEN_ONLY: 'booking.errors.courtMenOnly',
     COURT_WOMEN_ONLY: 'booking.errors.courtWomenOnly',
     OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT: 'openMatch.errors.slotTooCloseForSplit',
+    OPEN_MATCH_SLOT_TOO_CLOSE: 'openMatch.errors.slotTooClose',
     OPEN_MATCH_CUTOFF_PASSED: 'openMatch.errors.cutoffPassed',
     OPEN_MATCH_LEVEL_MISMATCH: 'openMatch.errors.levelMismatch',
     OPEN_MATCH_FULL: 'openMatch.errors.full',
@@ -176,6 +177,10 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     OPEN_MATCH_NOT_SPLIT: 'openMatch.errors.notSplit',
     OPEN_MATCH_NOT_READY: 'openMatch.errors.notReady',
     OPEN_MATCH_NOT_COMPLETED: 'openMatch.errors.notCompleted',
+    OPEN_MATCH_NOT_CANCELLABLE: 'openMatch.errors.notCancellable',
+    OPEN_MATCH_SLOT_STARTED: 'openMatch.errors.slotStarted',
+    OPEN_MATCH_LEVEL_RANGE_INVALID: 'openMatch.errors.levelRangeInvalid',
+    OPEN_MATCH_INVALID_OPPONENT: 'openMatch.errors.invalidOpponent',
     BOOKING_LINK_HOST_PAYS_ONLY: 'openMatch.errors.bookingLinkHostPaysOnly',
   }
   const i18nKey = errorKeyMap[raw]

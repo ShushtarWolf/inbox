@@ -19,6 +19,20 @@ export function paymentReturnPath(
   if (payment?.purpose === 'competition') {
     return `/athlete/competitions?payment=${outcome}`
   }
+  if (payment?.purpose === 'open_match') {
+    let openMatchId = ''
+    if (payment.metadataJson) {
+      try {
+        const meta = JSON.parse(payment.metadataJson) as { openMatchId?: string }
+        if (typeof meta.openMatchId === 'string') openMatchId = meta.openMatchId.trim()
+      }
+      catch { /* ignore */ }
+    }
+    if (openMatchId) {
+      return `/athlete/open-match/${encodeURIComponent(openMatchId)}?payment=${outcome}`
+    }
+    return `/athlete/open-match?payment=${outcome}`
+  }
   const signingSecret = typeof secret === 'function' ? secret() : secret
   if (payment?.coachSessionId) {
     if (outcome === 'success') {

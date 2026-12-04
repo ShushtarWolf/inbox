@@ -92,12 +92,18 @@ export function sepProvider(): PaymentService {
           ? 'topup'
           : input.purpose === 'competition'
             ? 'competition'
-            : 'booking'
+            : input.purpose === 'open_match'
+              ? 'open_match'
+              : 'booking'
         const metadataJson = paymentIntentMetadata({
           simulated: true,
           purpose,
           competitionEntryId: input.competitionEntryId,
+          ...(input.openMatchParticipantId
+            ? { openMatchParticipantId: input.openMatchParticipantId }
+            : {}),
         }, input.preservedMetadata)
+        const needsUserId = purpose === 'topup' || purpose === 'competition' || purpose === 'open_match'
         const payment = input.existingPaymentId
           ? await replacePayableIntent(input.existingPaymentId, {
               amount: input.amount,
@@ -107,7 +113,7 @@ export function sepProvider(): PaymentService {
               providerRef,
               idempotencyKey: input.idempotencyKey,
               purpose,
-              userId: purpose === 'topup' || purpose === 'competition' ? input.userId : undefined,
+              userId: needsUserId ? input.userId : undefined,
               metadataJson,
             })
           : await prisma.payment.create({
@@ -119,7 +125,7 @@ export function sepProvider(): PaymentService {
                 providerRef,
                 idempotencyKey: input.idempotencyKey,
                 purpose,
-                userId: purpose === 'topup' || purpose === 'competition' ? input.userId : undefined,
+                userId: needsUserId ? input.userId : undefined,
                 bookingId: input.bookingId,
                 coachSessionId: input.coachSessionId,
                 packageBookingId: input.packageBookingId,
@@ -153,7 +159,10 @@ export function sepProvider(): PaymentService {
         ? 'topup'
         : input.purpose === 'competition'
           ? 'competition'
-          : 'booking'
+          : input.purpose === 'open_match'
+            ? 'open_match'
+            : 'booking'
+      const needsUserId = purpose === 'topup' || purpose === 'competition' || purpose === 'open_match'
 
       if (input.existingPaymentId) {
         const current = await prisma.payment.findUnique({ where: { id: input.existingPaymentId } })
@@ -191,6 +200,9 @@ export function sepProvider(): PaymentService {
         sepStatus: requested.status,
         purpose,
         competitionEntryId: input.competitionEntryId,
+        ...(input.openMatchParticipantId
+          ? { openMatchParticipantId: input.openMatchParticipantId }
+          : {}),
       }, input.preservedMetadata)
       const payment = input.existingPaymentId
         ? await replacePayableIntent(input.existingPaymentId, {
@@ -201,7 +213,7 @@ export function sepProvider(): PaymentService {
             providerRef: resNum,
             idempotencyKey: input.idempotencyKey,
             purpose,
-            userId: purpose === 'topup' || purpose === 'competition' ? input.userId : undefined,
+            userId: needsUserId ? input.userId : undefined,
             metadataJson: liveMeta,
           })
         : await prisma.payment.create({
@@ -213,7 +225,7 @@ export function sepProvider(): PaymentService {
               providerRef: resNum,
               idempotencyKey: input.idempotencyKey,
               purpose,
-              userId: purpose === 'topup' || purpose === 'competition' ? input.userId : undefined,
+              userId: needsUserId ? input.userId : undefined,
               bookingId: input.bookingId,
               coachSessionId: input.coachSessionId,
               packageBookingId: input.packageBookingId,

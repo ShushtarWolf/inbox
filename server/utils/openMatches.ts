@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { OpenMatch, OpenMatchPaymentMode, Prisma } from '@prisma/client'
 import { createError } from 'h3'
 import { initialPlatformPaymentFields, isOnlinePaymentsEnabled } from '#shared/bookingPayment.ts'
@@ -12,16 +13,21 @@ import {
   defaultMaxPlayersForSportSlug,
   isOpenMatchEnabled,
   isOpenMatchSplitEnabled,
+  nextOpenMatchSeatIndex,
   openMatchJoinIdempotencyKey,
   splitSlotPriceToman,
 } from '#shared/openMatch.ts'
+import { minutesUntilSlotStart } from '#shared/localDate.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { assertSlotBookable } from './reservations'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
 import { deleteStaleCancelledBooking } from './staleBooking'
 import { rethrowSlotConflict, SlotNotAvailableError } from './prismaErrors'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { shouldPreserveUnsettledCapture } from '#shared/paymentInFlight.ts'
 import { cancelCourtBooking } from './cancellations'
 import { refundPaymentForCancellation } from './refunds'
+import { clawbackOwnerForPayment, settleOpenMatchOnConfirm } from './settlement'
 import { readUserSkillForSport } from './skillRating'
 import { applyPostMatchSkillUpdates } from './skillRating'
 import {
@@ -31,10 +37,48 @@ import {
 } from './openMatchClubGate'
 import { createInAppNotification } from './notify'
 import { prisma } from './prisma'
+import { releaseSplitWalletDebit } from './splitPayWallet'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
 
 export { isOpenMatchEnabled, isOpenMatchSplitEnabled }
+
+/** Fail unpaid open-match share so a late IPG capture cannot charge after leave/cancel. */
+export async function abandonOpenMatchUnpaidShare(
+  paymentId: string,
+  reason: string,
+  db: DbClient = prisma,
+): Promise<{ abandoned: boolean }> {
+  const payment = await db.payment.findUnique({ where: { id: paymentId } })
+  if (!payment || payment.purpose !== 'open_match') return { abandoned: false }
+  if (payment.status === 'PAID' || payment.status === 'REFUNDED' || payment.status === 'SUPERSEDED') {
+    return { abandoned: false }
+  }
+  if (shouldPreserveUnsettledCapture(payment)) return { abandoned: false }
+
+  const meta = parsePaymentMetadata(payment.metadataJson)
+  const claimed = await db.payment.updateMany({
+    where: {
+      id: payment.id,
+      status: { in: ['PENDING_ONLINE', 'FAILED', 'PAY_AT_CLUB', 'PENDING_AT_CLUB'] },
+    },
+    data: {
+      status: 'FAILED',
+      metadataJson: JSON.stringify({
+        ...meta,
+        failReason: reason,
+        openMatchShareAbandonedAt: new Date().toISOString(),
+      }),
+    },
+  })
+  if (claimed.count !== 1) return { abandoned: false }
+  await releaseSplitWalletDebit(payment.id, db)
+  await db.openMatchParticipant.updateMany({
+    where: { paymentId: payment.id },
+    data: { paymentId: null },
+  })
+  return { abandoned: true }
+}
 
 function assertProductEnabled() {
   if (!isOpenMatchEnabled()) {
@@ -123,10 +167,8 @@ export async function createOpenMatch(opts: {
       8,
     ),
   )
-  // SPLIT_ONLINE uses a fixed maxPlayers toman split — confirm needs a full paid roster.
-  const minPlayers = opts.paymentMode === 'SPLIT_ONLINE'
-    ? maxPlayers
-    : Math.max(2, Math.min(opts.minPlayers || 2, maxPlayers))
+  // Full roster before confirm (HOST_PAYS and SPLIT) — join stays open until maxPlayers.
+  const minPlayers = maxPlayers
 
   const fillBlock = assertOpenMatchFillCutoffAllowsCreate({
     slotDate: slot.date,
@@ -245,6 +287,7 @@ export async function createOpenMatch(opts: {
           openMatch.id,
           opts.hostUserId,
           hostParticipant.id,
+          randomBytes(8).toString('hex'),
         )
         const hostPayment = await tx.payment.create({
           data: {
@@ -298,8 +341,9 @@ export async function listOpenMatches(filters: {
   viewerUserId?: string
 }) {
   assertProductEnabled()
+  // CONFIRMED only when still joinable (below max) — with minPlayers=maxPlayers, CONFIRMED means full.
   const where: Prisma.OpenMatchWhereInput = {
-    status: { in: ['OPEN', 'FULL', 'CONFIRMED'] },
+    status: { in: ['OPEN', 'FULL'] },
     fillCutoffAt: { gt: new Date() },
   }
   if (filters.sportId) where.sportId = filters.sportId
@@ -346,12 +390,20 @@ export async function listOpenMatches(filters: {
   })
 
   let viewerSkills = new Map<string, number | null>()
+  let viewerGender: string | null = null
   if (filters.viewerUserId) {
-    const skills = await prisma.userSportSkillRating.findMany({
-      where: { userId: filters.viewerUserId },
-      select: { sportId: true, rating: true },
-    })
+    const [skills, viewer] = await Promise.all([
+      prisma.userSportSkillRating.findMany({
+        where: { userId: filters.viewerUserId },
+        select: { sportId: true, rating: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: filters.viewerUserId },
+        select: { gender: true },
+      }),
+    ])
     viewerSkills = new Map(skills.map((s) => [s.sportId, s.rating]))
+    viewerGender = viewer?.gender ?? null
   }
 
   return rows
@@ -361,7 +413,30 @@ export async function listOpenMatches(filters: {
       const pricePerPlayer = shares[0] ?? 0
       const viewerRating = viewerSkills.get(row.sportId) ?? null
       return {
-        ...row,
+        id: row.id,
+        status: row.status,
+        paymentMode: row.paymentMode,
+        matchType: row.matchType,
+        maxPlayers: row.maxPlayers,
+        minPlayers: row.minPlayers,
+        minLevel: row.minLevel,
+        maxLevel: row.maxLevel,
+        slotTotalPrice: row.slotTotalPrice,
+        fillCutoffAt: row.fillCutoffAt,
+        club: row.club,
+        court: {
+          id: row.court.id,
+          nameFa: row.court.nameFa,
+          nameEn: row.court.nameEn,
+          audience: row.court.audience,
+        },
+        sport: row.sport,
+        slot: row.slot,
+        participants: row.participants.map((p) => ({
+          id: p.id,
+          isHost: p.isHost,
+          user: p.user,
+        })),
         openSpots: Math.max(0, row.maxPlayers - joined),
         pricePerPlayer,
         viewerSkillRating: viewerRating,
@@ -376,6 +451,10 @@ export async function listOpenMatches(filters: {
         const skill = row.viewerSkillRating
         if (skill != null && skill > row.maxLevel + 0.01) return false
       }
+      if (filters.viewerUserId) {
+        const audience = parseCourtAudience(row.court.audience)
+        if (courtAudienceBlockReason(audience, parseGender(viewerGender))) return false
+      }
       return true
     })
 }
@@ -385,19 +464,18 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
   const match = await prisma.openMatch.findUnique({
     where: { id },
     include: {
-      club: true,
-      court: true,
-      sport: true,
-      slot: true,
-      booking: { include: { payment: true } },
+      club: { select: { id: true, slug: true, nameFa: true, nameEn: true, city: true } },
+      court: { select: { id: true, nameFa: true, nameEn: true, audience: true } },
+      sport: { select: { id: true, slug: true, nameFa: true, nameEn: true, icon: true } },
+      slot: { select: { date: true, startTime: true, endTime: true } },
+      booking: { select: { id: true, paymentStatus: true, payment: { select: { id: true, status: true } } } },
       participants: {
         where: { status: 'JOINED' },
         include: {
-          user: { select: { id: true, name: true, nameFamily: true, avatarUrl: true, gender: true } },
+          user: { select: { id: true, name: true, nameFamily: true, avatarUrl: true } },
           payment: { select: { id: true, status: true, amount: true } },
         },
       },
-      results: true,
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
@@ -408,6 +486,7 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
       sportId: match.sportId,
       userId: { in: match.participants.map((p) => p.userId) },
     },
+    select: { userId: true, rating: true, assessmentStatus: true },
   })
   const skillByUser = new Map(skillRows.map((r) => [r.userId, r]))
 
@@ -449,11 +528,35 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
 
   const shares = splitSlotPriceToman(match.slotTotalPrice, match.maxPlayers)
   return {
-    match,
+    match: {
+      id: match.id,
+      status: match.status,
+      paymentMode: match.paymentMode,
+      matchType: match.matchType,
+      note: match.note,
+      sportId: match.sportId,
+      slotTotalPrice: match.slotTotalPrice,
+      bookingId: match.bookingId,
+      maxPlayers: match.maxPlayers,
+      minPlayers: match.minPlayers,
+      minLevel: match.minLevel,
+      maxLevel: match.maxLevel,
+      fillCutoffAt: match.fillCutoffAt,
+      club: match.club,
+      court: match.court,
+      sport: match.sport,
+      slot: match.slot,
+    },
     participants: joined.map((p, idx) => ({
-      ...p,
-      skill: skillByUser.get(p.userId) || null,
+      id: p.id,
+      userId: p.userId,
+      isHost: p.isHost,
       shareAmount: p.shareAmount || shares[idx] || shares[0],
+      payment: isJoined && (p.userId === viewerUserId || isHost)
+        ? p.payment
+        : (p.payment ? { id: p.payment.id, status: p.payment.status } : null),
+      skill: skillByUser.get(p.userId) || null,
+      user: p.user,
     })),
     pricePerPlayer: shares[0] ?? 0,
     viewerSkill,
@@ -517,15 +620,21 @@ export async function joinOpenMatch(opts: {
   if (block) throw createError({ statusCode: 403, statusMessage: block })
 
   const { participant, shareAmount } = await prisma.$transaction(async (tx) => {
-    const liveJoined = await tx.openMatchParticipant.count({
+    const liveJoinedRows = await tx.openMatchParticipant.findMany({
       where: { openMatchId: match.id, status: 'JOINED' },
+      select: { shareAmount: true },
     })
-    if (liveJoined >= match.maxPlayers) {
+    if (liveJoinedRows.length >= match.maxPlayers) {
       throw createError({ statusCode: 403, statusMessage: 'OPEN_MATCH_FULL' })
     }
 
+    const seatIndex = nextOpenMatchSeatIndex(
+      match.slotTotalPrice,
+      match.maxPlayers,
+      liveJoinedRows.map((r) => r.shareAmount),
+    )
     const seatShare = match.paymentMode === 'SPLIT_ONLINE'
-      ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, liveJoined)
+      ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, seatIndex)
       : 0
 
     const row = await tx.openMatchParticipant.upsert({
@@ -541,6 +650,7 @@ export async function joinOpenMatch(opts: {
         status: 'JOINED',
         shareAmount: seatShare,
         leftAt: null,
+        paymentId: null,
       },
     })
 
@@ -576,7 +686,12 @@ export async function joinOpenMatch(opts: {
   }
 
   const platformFields = initialPlatformPaymentFields(shareAmount)
-  const idempotencyKey = openMatchJoinIdempotencyKey(match.id, opts.userId, participant.id)
+  const idempotencyKey = openMatchJoinIdempotencyKey(
+    match.id,
+    opts.userId,
+    participant.id,
+    randomBytes(8).toString('hex'),
+  )
 
   const payment = await prisma.$transaction(async (tx) => {
     const p = await tx.payment.create({
@@ -603,6 +718,24 @@ export async function joinOpenMatch(opts: {
   return { participant, payment, created: true as const }
 }
 
+/** Athlete leave/cancel: only OPEN/FULL before slot start. System expire may bypass via cancel reason. */
+export function openMatchLeaveOrCancelBlockReason(match: {
+  status: string
+  slot: { date: string, startTime: string }
+}): string | null {
+  if (!['OPEN', 'FULL'].includes(match.status)) return 'OPEN_MATCH_NOT_CANCELLABLE'
+  if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) return 'OPEN_MATCH_SLOT_STARTED'
+  return null
+}
+
+function assertOpenMatchLeaveOrCancelAllowed(match: {
+  status: string
+  slot: { date: string, startTime: string }
+}) {
+  const block = openMatchLeaveOrCancelBlockReason(match)
+  if (block) throw createError({ statusCode: 409, statusMessage: block })
+}
+
 export async function leaveOpenMatch(opts: { openMatchId: string, userId: string }) {
   assertProductEnabled()
   const match = await prisma.openMatch.findUnique({
@@ -611,10 +744,12 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
       club: { select: { id: true, slug: true } },
       participants: true,
       booking: { include: { payment: true } },
+      slot: { select: { date: true, startTime: true } },
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   assertOpenMatchClubAllowed(match.club)
+  assertOpenMatchLeaveOrCancelAllowed(match)
   if (match.hostUserId === opts.userId) {
     return cancelOpenMatch({ openMatchId: match.id, actorUserId: opts.userId, reason: 'host_left' })
   }
@@ -624,12 +759,18 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
 
   let refund = null
   if (participant.paymentId) {
-    refund = await refundPaymentForCancellation({
-      paymentId: participant.paymentId,
-      userId: opts.userId,
-      reason: 'open_match_leave',
-      moneyOutcome: 'full_wallet_refund',
-    })
+    const sharePayment = await prisma.payment.findUnique({ where: { id: participant.paymentId } })
+    if (sharePayment?.status === 'PAID') {
+      refund = await refundPaymentForCancellation({
+        paymentId: participant.paymentId,
+        userId: opts.userId,
+        reason: 'open_match_leave',
+        moneyOutcome: 'full_wallet_refund',
+      })
+    }
+    else {
+      await abandonOpenMatchUnpaidShare(participant.paymentId, 'open_match_leave')
+    }
   }
 
   await prisma.$transaction(async (tx) => {
@@ -670,10 +811,20 @@ export async function cancelOpenMatch(opts: {
   if (match.status === 'CANCELLED' || match.status === 'EXPIRED') {
     return { already: true as const }
   }
+  // System expire / host-share-fail may run after cutoff; athlete-initiated cancel stays gated.
+  if (opts.reason === 'host_left' || opts.actorUserId) {
+    if (!['OPEN', 'FULL'].includes(match.status)) {
+      throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
+    }
+    if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
+      throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_SLOT_STARTED' })
+    }
+  }
 
   const refunds: unknown[] = []
   for (const p of match.participants) {
-    if (p.paymentId && p.payment?.status === 'PAID') {
+    if (!p.paymentId) continue
+    if (p.payment?.status === 'PAID') {
       const r = await refundPaymentForCancellation({
         paymentId: p.paymentId,
         userId: p.userId,
@@ -686,6 +837,19 @@ export async function cancelOpenMatch(opts: {
         data: { status: 'REFUNDED' },
       })
     }
+    else {
+      await abandonOpenMatchUnpaidShare(p.paymentId, opts.reason)
+    }
+  }
+
+  const bookingPayment = match.booking.payment
+  const bookingMeta = bookingPayment
+    ? parsePaymentMetadata(bookingPayment.metadataJson)
+    : {}
+  const isSplitSettlement = match.paymentMode === 'SPLIT_ONLINE'
+    && bookingMeta.openMatchSettlement === true
+  if (isSplitSettlement && bookingPayment?.status === 'PAID') {
+    await clawbackOwnerForPayment(bookingPayment.id)
   }
 
   await cancelCourtBooking({
@@ -693,9 +857,12 @@ export async function cancelOpenMatch(opts: {
     slotId: match.slotId,
     actorUserId: opts.actorUserId,
     reason: opts.reason,
-    paymentId: match.booking.payment?.id,
+    paymentId: bookingPayment?.id,
     userId: match.booking.userId,
-    moneyOutcome: match.booking.payment?.status === 'PAID' ? 'full_wallet_refund' : 'zero_refund',
+    // SPLIT settlement payment is club bookkeeping — clawback above; do not refund host the slot total.
+    moneyOutcome: isSplitSettlement
+      ? 'zero_refund'
+      : (bookingPayment?.status === 'PAID' ? 'full_wallet_refund' : 'zero_refund'),
     skipLinkedCoachSession: true,
   })
 
@@ -761,9 +928,23 @@ export async function maybeConfirmOpenMatch(openMatchId: string, db: DbClient = 
   if (unpaid) return null
 
   const paidSum = match.participants.reduce((sum, p) => sum + (p.payment?.status === 'PAID' ? p.payment.amount : 0), 0)
-  // Only confirm when paid shares cover the full slot (fixed maxPlayers split).
+  // Full paid roster is enough to confirm; club settle always uses slotTotalPrice.
+  // Warn (but do not block) if share payment amounts drifted from the fixed split.
   if (paidSum !== match.slotTotalPrice) {
-    console.warn('[openMatch] share sum mismatch — defer confirm', openMatchId, paidSum, match.slotTotalPrice)
+    console.warn('[openMatch] share sum mismatch — confirming full paid roster', openMatchId, paidSum, match.slotTotalPrice)
+  }
+
+  // Settle club BEFORE flipping to CONFIRMED so a settle failure cannot orphan a confirmed match.
+  let settle: Awaited<ReturnType<typeof settleOpenMatchOnConfirm>>
+  try {
+    settle = await settleOpenMatchOnConfirm(match.id, db, { allowPreConfirm: true })
+  }
+  catch (err) {
+    console.error('[openMatch:settleOnConfirm]', match.id, err)
+    return null
+  }
+  if (!settle.settled && settle.reason !== 'zero_amount') {
+    console.error('[openMatch:settleOnConfirm]', match.id, settle.reason)
     return null
   }
 
@@ -814,14 +995,19 @@ export async function confirmOpenMatchShareFromPayment(paymentId: string) {
   return { handled: true as const }
 }
 
-/** Auto-cancel SPLIT_ONLINE rows still below minPlayers after fillCutoffAt (default 24h before slot). */
+/**
+ * Auto-cancel unfilled open matches after fillCutoffAt (frees the court).
+ * - SPLIT_ONLINE: default 24h window; try confirm if roster full, else cancel.
+ * - HOST_PAYS: 60m window; try confirm if roster full + host paid, else cancel
+ *   (hold-exempt bookings would otherwise stick forever).
+ * Also retries settle for CONFIRMED SPLIT rows that somehow missed club credit.
+ */
 export async function expireUnfilledOpenMatches(now = new Date()) {
   if (!isOpenMatchEnabled()) {
-    return { expired: 0, ids: [] as string[], skipped: true as const }
+    return { expired: 0, ids: [] as string[], settledRetry: 0, skipped: true as const }
   }
   const candidates = await prisma.openMatch.findMany({
     where: {
-      paymentMode: 'SPLIT_ONLINE',
       status: { in: ['OPEN', 'FULL'] },
       fillCutoffAt: { lte: now },
     },
@@ -833,17 +1019,49 @@ export async function expireUnfilledOpenMatches(now = new Date()) {
   for (const row of candidates) {
     const match = await prisma.openMatch.findUnique({
       where: { id: row.id },
-      include: { participants: { where: { status: 'JOINED' } } },
+      include: {
+        participants: { where: { status: 'JOINED' }, include: { payment: true } },
+        booking: { include: { payment: true } },
+      },
     })
     if (!match) continue
     if (match.participants.length >= match.minPlayers) {
-      await maybeConfirmOpenMatch(match.id)
-      continue
+      const confirmed = await maybeConfirmOpenMatch(match.id)
+      if (confirmed?.status === 'CONFIRMED' || confirmed?.status === 'COMPLETED') continue
+      // SPLIT full + all shares PAID but settle failed → keep for settle retry; do not cancel.
+      if (match.paymentMode === 'SPLIT_ONLINE') {
+        const allSharesPaid = match.participants.every((p) =>
+          p.shareAmount <= 0 || p.payment?.status === 'PAID',
+        )
+        if (allSharesPaid) continue
+      }
+      // HOST_PAYS (or SPLIT with unpaid seats): free the court after cutoff.
     }
     await cancelOpenMatch({ openMatchId: match.id, reason: 'open_match_expired' })
     results.push(match.id)
   }
-  return { expired: results.length, ids: results }
+
+  // Idempotent settle retry for CONFIRMED/COMPLETED SPLIT (covers pre-fix orphans).
+  let settledRetry = 0
+  const confirmedSplit = await prisma.openMatch.findMany({
+    where: {
+      paymentMode: 'SPLIT_ONLINE',
+      status: { in: ['CONFIRMED', 'COMPLETED'] },
+    },
+    select: { id: true },
+    take: 30,
+  })
+  for (const match of confirmedSplit) {
+    try {
+      const r = await settleOpenMatchOnConfirm(match.id)
+      if (r.settled) settledRetry += 1
+    }
+    catch (err) {
+      console.error('[openMatch:settleRetry]', match.id, err)
+    }
+  }
+
+  return { expired: results.length, ids: results, settledRetry }
 }
 
 export async function submitOpenMatchResult(opts: {
@@ -868,6 +1086,12 @@ export async function submitOpenMatchResult(opts: {
 
   const isParticipant = match.participants.some((p) => p.userId === opts.userId)
   if (!isParticipant) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+  if (opts.opponentUserId) {
+    const onRoster = match.participants.some((p) => p.userId === opts.opponentUserId)
+    if (!onRoster || opts.opponentUserId === opts.userId) {
+      throw createError({ statusCode: 400, statusMessage: 'OPEN_MATCH_INVALID_OPPONENT' })
+    }
+  }
 
   const result = await prisma.openMatchResult.create({
     data: {
@@ -939,6 +1163,17 @@ export async function submitOpenMatchPeerRatings(opts: {
   const joinedIds = new Set(match.participants.map((p) => p.userId))
   if (!joinedIds.has(opts.fromUserId)) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 
+  const clampLevel = (n: number) => {
+    const v = Number(n)
+    if (!Number.isFinite(v)) return 3
+    return Math.max(1, Math.min(7, v))
+  }
+  const clampFair = (n: number) => {
+    const v = Number(n)
+    if (!Number.isFinite(v)) return 3
+    return Math.max(1, Math.min(5, Math.round(v)))
+  }
+
   await prisma.$transaction(async (tx) => {
     for (const row of opts.ratings) {
       if (!joinedIds.has(row.toUserId) || row.toUserId === opts.fromUserId) continue
@@ -954,13 +1189,13 @@ export async function submitOpenMatchPeerRatings(opts: {
           openMatchId: match.id,
           fromUserId: opts.fromUserId,
           toUserId: row.toUserId,
-          perceivedLevel: row.perceivedLevel,
-          fairPlayScore: row.fairPlayScore,
+          perceivedLevel: clampLevel(row.perceivedLevel),
+          fairPlayScore: clampFair(row.fairPlayScore),
           note: row.note,
         },
         update: {
-          perceivedLevel: row.perceivedLevel,
-          fairPlayScore: row.fairPlayScore,
+          perceivedLevel: clampLevel(row.perceivedLevel),
+          fairPlayScore: clampFair(row.fairPlayScore),
           note: row.note,
         },
       })
@@ -974,11 +1209,29 @@ export async function submitOpenMatchPeerRatings(opts: {
     }
   })
 
+  // Skill Elo: once per (match, user), and only after every JOINED player has submitted ratings
+  // so peer averages are complete (first-writer incomplete Elo is avoided).
+  const historyUsers = await prisma.skillRatingHistory.findMany({
+    where: { openMatchId: match.id, reason: 'post_match' },
+    select: { userSportSkillRating: { select: { userId: true } } },
+  })
+  const alreadyUpdated = new Set(historyUsers.map((h) => h.userSportSkillRating.userId))
+  const pendingUsers = [...joinedIds].filter((userId) => !alreadyUpdated.has(userId))
+  if (!pendingUsers.length) {
+    return { saved: opts.ratings.length, skillUpdated: false as const, awaitingAllRaters: false as const }
+  }
+
+  const peerRows = await prisma.openMatchPeerRating.findMany({ where: { openMatchId: match.id } })
+  const raters = new Set(peerRows.map((pr) => pr.fromUserId))
+  const allHaveRated = [...joinedIds].every((userId) => raters.has(userId))
+  if (!allHaveRated) {
+    return { saved: opts.ratings.length, skillUpdated: false as const, awaitingAllRaters: true as const }
+  }
+
   const skills = await prisma.userSportSkillRating.findMany({
     where: { sportId: match.sportId, userId: { in: [...joinedIds] } },
   })
   const skillMap = new Map(skills.map((s) => [s.userId, s.rating]))
-  const peerRows = await prisma.openMatchPeerRating.findMany({ where: { openMatchId: match.id } })
   const byTarget = new Map<string, { levels: number[], fair: number[] }>()
   for (const pr of peerRows) {
     const bucket = byTarget.get(pr.toUserId) || { levels: [], fair: [] }
@@ -987,7 +1240,7 @@ export async function submitOpenMatchPeerRatings(opts: {
     byTarget.set(pr.toUserId, bucket)
   }
 
-  const outcomes = [...joinedIds].map((userId) => {
+  const outcomes = pendingUsers.map((userId) => {
     const peers = byTarget.get(userId)
     const opponents = [...joinedIds].filter((id) => id !== userId)
     const opponentRating = opponents.length
@@ -1013,7 +1266,7 @@ export async function submitOpenMatchPeerRatings(opts: {
     userOutcomes: outcomes,
   })
 
-  return { saved: opts.ratings.length }
+  return { saved: opts.ratings.length, skillUpdated: true as const, awaitingAllRaters: false as const }
 }
 
 async function notifyOpenMatchSafe(opts: {

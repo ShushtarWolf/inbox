@@ -11,8 +11,10 @@ import {
   isOpenMatchClubAllowlistActive,
   isOpenMatchSplitEnabled,
   MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  nextOpenMatchSeatIndex,
   openMatchFillCutoffMinutes,
   openMatchFillCutoffMinutesForMode,
+  openMatchJoinIdempotencyKey,
   parseOpenMatchClubAllowlist,
   splitSlotPriceToman,
   viewerLevelCompatibleWithOpenMatch,
@@ -109,16 +111,16 @@ describe('openMatch', () => {
     expect(openMatchFillCutoffMinutesForMode('SPLIT_ONLINE', {})).toBe(DEFAULT_OPEN_MATCH_FILL_CUTOFF_MINUTES)
   })
 
-  it('defaults SPLIT_ONLINE create guard; HOST_PAYS create is not blocked by fill window', () => {
+  it('blocks create when fill cutoff is already past (both modes)', () => {
     const slotDate = '2026-12-10'
     const startTime = '18:00'
     const start = new Date(`${slotDate}T${startTime}:00+03:30`)
-    const tooLate = new Date(start.getTime() - 12 * 60 * 60_000)
+    const tooLateForSplit = new Date(start.getTime() - 12 * 60 * 60_000)
     expect(assertOpenMatchFillCutoffAllowsCreate({
       slotDate,
       startTime,
       paymentMode: 'SPLIT_ONLINE',
-      now: tooLate,
+      now: tooLateForSplit,
     })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE_FOR_SPLIT')
 
     const ok = new Date(start.getTime() - 48 * 60 * 60_000)
@@ -128,12 +130,14 @@ describe('openMatch', () => {
       paymentMode: 'SPLIT_ONLINE',
       now: ok,
     })).toBeNull()
+
+    const tooLateForHost = new Date(start.getTime() - 30 * 60_000)
     expect(assertOpenMatchFillCutoffAllowsCreate({
       slotDate,
       startTime,
       paymentMode: 'HOST_PAYS',
-      now: tooLate,
-    })).toBeNull()
+      now: tooLateForHost,
+    })).toBe('OPEN_MATCH_SLOT_TOO_CLOSE')
   })
 
   it('keeps SPLIT_ONLINE off unless env flag is true', () => {
@@ -153,9 +157,24 @@ describe('openMatch', () => {
     expect(shares.reduce((a, b) => a + b, 0)).toBe(total)
   })
 
+  it('picks lowest free seat from remaining share amounts', () => {
+    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001])).toBe(1)
+    expect(nextOpenMatchSeatIndex(600_000, 4, [150_000, 150_000])).toBe(2)
+    // Host seat0 + seat1 taken → next free is seat 2.
+    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001, 150_000])).toBe(2)
+  })
+
   it('filters list compatibility for viewer level', () => {
     expect(viewerLevelCompatibleWithOpenMatch(3.5, 3, 4)).toBe(true)
     expect(viewerLevelCompatibleWithOpenMatch(5, 3, 4)).toBe(false)
     expect(viewerLevelCompatibleWithOpenMatch(null, 3, 4)).toBe(true)
+  })
+
+  it('builds a fresh rejoin idempotency key with attempt suffix', () => {
+    const base = openMatchJoinIdempotencyKey('om', 'user', 'part')
+    const attempt = openMatchJoinIdempotencyKey('om', 'user', 'part', 'abc123')
+    expect(base).toBe('open-match:om:user:part')
+    expect(attempt).toBe('open-match:om:user:part:abc123')
+    expect(attempt).not.toBe(base)
   })
 })

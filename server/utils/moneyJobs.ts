@@ -26,6 +26,9 @@ export async function enqueueMoneyJobsForPaidPayment(
   if (isWalletTopUpPayment(payment)) {
     types.push('TOPUP_CREDIT')
   }
+  else if (payment.purpose === 'open_match') {
+    // Share rails settle once on match confirm — do not enqueue per-share SETTLE.
+  }
   else if (canSettleOwnerForPaidPayment(payment)) {
     types.push('SETTLE')
   }
@@ -144,6 +147,7 @@ async function processOneMoneyJob(job: {
       || result.reason === 'cash_not_settled'
       || result.reason === 'ipg_unverified'
       || result.reason === 'not_paid_booking'
+      || result.reason === 'deferred_open_match'
     ) {
       await markJobDone(job.id, prisma)
       return { processed: true as const, reason: result.reason }
