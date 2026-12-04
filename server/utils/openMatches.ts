@@ -390,12 +390,20 @@ export async function listOpenMatches(filters: {
   })
 
   let viewerSkills = new Map<string, number | null>()
+  let viewerGender: string | null = null
   if (filters.viewerUserId) {
-    const skills = await prisma.userSportSkillRating.findMany({
-      where: { userId: filters.viewerUserId },
-      select: { sportId: true, rating: true },
-    })
+    const [skills, viewer] = await Promise.all([
+      prisma.userSportSkillRating.findMany({
+        where: { userId: filters.viewerUserId },
+        select: { sportId: true, rating: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: filters.viewerUserId },
+        select: { gender: true },
+      }),
+    ])
     viewerSkills = new Map(skills.map((s) => [s.sportId, s.rating]))
+    viewerGender = viewer?.gender ?? null
   }
 
   return rows
@@ -405,7 +413,30 @@ export async function listOpenMatches(filters: {
       const pricePerPlayer = shares[0] ?? 0
       const viewerRating = viewerSkills.get(row.sportId) ?? null
       return {
-        ...row,
+        id: row.id,
+        status: row.status,
+        paymentMode: row.paymentMode,
+        matchType: row.matchType,
+        maxPlayers: row.maxPlayers,
+        minPlayers: row.minPlayers,
+        minLevel: row.minLevel,
+        maxLevel: row.maxLevel,
+        slotTotalPrice: row.slotTotalPrice,
+        fillCutoffAt: row.fillCutoffAt,
+        club: row.club,
+        court: {
+          id: row.court.id,
+          nameFa: row.court.nameFa,
+          nameEn: row.court.nameEn,
+          audience: row.court.audience,
+        },
+        sport: row.sport,
+        slot: row.slot,
+        participants: row.participants.map((p) => ({
+          id: p.id,
+          isHost: p.isHost,
+          user: p.user,
+        })),
         openSpots: Math.max(0, row.maxPlayers - joined),
         pricePerPlayer,
         viewerSkillRating: viewerRating,
@@ -420,6 +451,10 @@ export async function listOpenMatches(filters: {
         const skill = row.viewerSkillRating
         if (skill != null && skill > row.maxLevel + 0.01) return false
       }
+      if (filters.viewerUserId) {
+        const audience = parseCourtAudience(row.court.audience)
+        if (courtAudienceBlockReason(audience, parseGender(viewerGender))) return false
+      }
       return true
     })
 }
@@ -429,19 +464,18 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
   const match = await prisma.openMatch.findUnique({
     where: { id },
     include: {
-      club: true,
-      court: true,
-      sport: true,
-      slot: true,
-      booking: { include: { payment: true } },
+      club: { select: { id: true, slug: true, nameFa: true, nameEn: true, city: true } },
+      court: { select: { id: true, nameFa: true, nameEn: true, audience: true } },
+      sport: { select: { id: true, slug: true, nameFa: true, nameEn: true, icon: true } },
+      slot: { select: { date: true, startTime: true, endTime: true } },
+      booking: { select: { id: true, paymentStatus: true, payment: { select: { id: true, status: true } } } },
       participants: {
         where: { status: 'JOINED' },
         include: {
-          user: { select: { id: true, name: true, nameFamily: true, avatarUrl: true, gender: true } },
+          user: { select: { id: true, name: true, nameFamily: true, avatarUrl: true } },
           payment: { select: { id: true, status: true, amount: true } },
         },
       },
-      results: true,
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
@@ -452,6 +486,7 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
       sportId: match.sportId,
       userId: { in: match.participants.map((p) => p.userId) },
     },
+    select: { userId: true, rating: true, assessmentStatus: true },
   })
   const skillByUser = new Map(skillRows.map((r) => [r.userId, r]))
 
@@ -493,11 +528,35 @@ export async function getOpenMatchDetail(id: string, viewerUserId?: string) {
 
   const shares = splitSlotPriceToman(match.slotTotalPrice, match.maxPlayers)
   return {
-    match,
+    match: {
+      id: match.id,
+      status: match.status,
+      paymentMode: match.paymentMode,
+      matchType: match.matchType,
+      note: match.note,
+      sportId: match.sportId,
+      slotTotalPrice: match.slotTotalPrice,
+      bookingId: match.bookingId,
+      maxPlayers: match.maxPlayers,
+      minPlayers: match.minPlayers,
+      minLevel: match.minLevel,
+      maxLevel: match.maxLevel,
+      fillCutoffAt: match.fillCutoffAt,
+      club: match.club,
+      court: match.court,
+      sport: match.sport,
+      slot: match.slot,
+    },
     participants: joined.map((p, idx) => ({
-      ...p,
-      skill: skillByUser.get(p.userId) || null,
+      id: p.id,
+      userId: p.userId,
+      isHost: p.isHost,
       shareAmount: p.shareAmount || shares[idx] || shares[0],
+      payment: isJoined && (p.userId === viewerUserId || isHost)
+        ? p.payment
+        : (p.payment ? { id: p.payment.id, status: p.payment.status } : null),
+      skill: skillByUser.get(p.userId) || null,
+      user: p.user,
     })),
     pricePerPlayer: shares[0] ?? 0,
     viewerSkill,
@@ -976,6 +1035,12 @@ export async function submitOpenMatchResult(opts: {
 
   const isParticipant = match.participants.some((p) => p.userId === opts.userId)
   if (!isParticipant) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+  if (opts.opponentUserId) {
+    const onRoster = match.participants.some((p) => p.userId === opts.opponentUserId)
+    if (!onRoster || opts.opponentUserId === opts.userId) {
+      throw createError({ statusCode: 400, statusMessage: 'OPEN_MATCH_INVALID_OPPONENT' })
+    }
+  }
 
   const result = await prisma.openMatchResult.create({
     data: {
@@ -1047,6 +1112,9 @@ export async function submitOpenMatchPeerRatings(opts: {
   const joinedIds = new Set(match.participants.map((p) => p.userId))
   if (!joinedIds.has(opts.fromUserId)) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 
+  const clampLevel = (n: number) => Math.max(1, Math.min(7, Number(n) || 3))
+  const clampFair = (n: number) => Math.max(1, Math.min(5, Math.round(Number(n) || 3)))
+
   await prisma.$transaction(async (tx) => {
     for (const row of opts.ratings) {
       if (!joinedIds.has(row.toUserId) || row.toUserId === opts.fromUserId) continue
@@ -1062,13 +1130,13 @@ export async function submitOpenMatchPeerRatings(opts: {
           openMatchId: match.id,
           fromUserId: opts.fromUserId,
           toUserId: row.toUserId,
-          perceivedLevel: row.perceivedLevel,
-          fairPlayScore: row.fairPlayScore,
+          perceivedLevel: clampLevel(row.perceivedLevel),
+          fairPlayScore: clampFair(row.fairPlayScore),
           note: row.note,
         },
         update: {
-          perceivedLevel: row.perceivedLevel,
-          fairPlayScore: row.fairPlayScore,
+          perceivedLevel: clampLevel(row.perceivedLevel),
+          fairPlayScore: clampFair(row.fairPlayScore),
           note: row.note,
         },
       })
@@ -1081,6 +1149,18 @@ export async function submitOpenMatchPeerRatings(opts: {
       })
     }
   })
+
+  const alreadyRated = await prisma.skillRatingHistory.findFirst({
+    where: {
+      openMatchId: match.id,
+      reason: 'post_match',
+      userSportSkillRating: { userId: opts.fromUserId },
+    },
+    select: { id: true },
+  })
+  if (alreadyRated) {
+    return { saved: opts.ratings.length, skillUpdated: false as const }
+  }
 
   const skills = await prisma.userSportSkillRating.findMany({
     where: { sportId: match.sportId, userId: { in: [...joinedIds] } },
@@ -1095,33 +1175,44 @@ export async function submitOpenMatchPeerRatings(opts: {
     byTarget.set(pr.toUserId, bucket)
   }
 
-  const outcomes = [...joinedIds].map((userId) => {
-    const peers = byTarget.get(userId)
-    const opponents = [...joinedIds].filter((id) => id !== userId)
-    const opponentRating = opponents.length
-      ? opponents.reduce((s, id) => s + (skillMap.get(id) ?? 3), 0) / opponents.length
-      : 3
-    return {
-      userId,
-      outcome: 0.5,
-      opponentRating,
-      peerPerceivedLevel: peers?.levels.length
-        ? peers.levels.reduce((a, b) => a + b, 0) / peers.levels.length
-        : null,
-      fairPlayScore: peers?.fair.length
-        ? Math.round(peers.fair.reduce((a, b) => a + b, 0) / peers.fair.length)
-        : null,
-    }
+  // Only apply skill once per rater submission for users who lack post_match history on this match.
+  const historyUsers = await prisma.skillRatingHistory.findMany({
+    where: { openMatchId: match.id, reason: 'post_match' },
+    select: { userSportSkillRating: { select: { userId: true } } },
   })
+  const alreadyUpdated = new Set(historyUsers.map((h) => h.userSportSkillRating.userId))
 
-  await applyPostMatchSkillUpdates({
-    openMatchId: match.id,
-    sportId: match.sportId,
-    matchType: match.matchType,
-    userOutcomes: outcomes,
-  })
+  const outcomes = [...joinedIds]
+    .filter((userId) => !alreadyUpdated.has(userId))
+    .map((userId) => {
+      const peers = byTarget.get(userId)
+      const opponents = [...joinedIds].filter((id) => id !== userId)
+      const opponentRating = opponents.length
+        ? opponents.reduce((s, id) => s + (skillMap.get(id) ?? 3), 0) / opponents.length
+        : 3
+      return {
+        userId,
+        outcome: 0.5,
+        opponentRating,
+        peerPerceivedLevel: peers?.levels.length
+          ? peers.levels.reduce((a, b) => a + b, 0) / peers.levels.length
+          : null,
+        fairPlayScore: peers?.fair.length
+          ? Math.round(peers.fair.reduce((a, b) => a + b, 0) / peers.fair.length)
+          : null,
+      }
+    })
 
-  return { saved: opts.ratings.length }
+  if (outcomes.length) {
+    await applyPostMatchSkillUpdates({
+      openMatchId: match.id,
+      sportId: match.sportId,
+      matchType: match.matchType,
+      userOutcomes: outcomes,
+    })
+  }
+
+  return { saved: opts.ratings.length, skillUpdated: outcomes.length > 0 }
 }
 
 async function notifyOpenMatchSafe(opts: {

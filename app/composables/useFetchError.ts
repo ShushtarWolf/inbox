@@ -180,6 +180,7 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     OPEN_MATCH_NOT_CANCELLABLE: 'openMatch.errors.notCancellable',
     OPEN_MATCH_SLOT_STARTED: 'openMatch.errors.slotStarted',
     OPEN_MATCH_LEVEL_RANGE_INVALID: 'openMatch.errors.levelRangeInvalid',
+    OPEN_MATCH_INVALID_OPPONENT: 'openMatch.errors.invalidOpponent',
     BOOKING_LINK_HOST_PAYS_ONLY: 'openMatch.errors.bookingLinkHostPaysOnly',
   }
   const i18nKey = errorKeyMap[raw]
