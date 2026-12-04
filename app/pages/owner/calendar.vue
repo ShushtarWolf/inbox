@@ -2184,11 +2184,36 @@ const blockSheetMode = computed((): 'block' | 'unblock' => {
 
 const blockWeeklyEnabled = computed(() => blockAnchorSlotIds.value.length > 0)
 
-const blockWeeklyActive = computed(() =>
+/** Week stepper on block sheet: always for unblock; weekly mode only when blocking. */
+const blockWeeklyStepperVisible = computed(() =>
   blockWeeklyEnabled.value
+  && (blockSheetMode.value === 'unblock' || blockRepeatMode.value === 'weekly'),
+)
+
+const blockWeeklyBlockMultiActive = computed(() =>
+  blockSheetMode.value === 'block'
+  && blockWeeklyEnabled.value
   && blockRepeatMode.value === 'weekly'
   && clampWeeklyWeeks(blockWeeks.value) > 1,
 )
+
+/** Unblock N weeks must not depend on فصلی/هفتگی toggle (hidden in unblock mode since b8b12cbc). */
+const blockWeeklyUnblockMultiActive = computed(() =>
+  blockSheetMode.value === 'unblock'
+  && blockWeeklyEnabled.value
+  && clampWeeklyWeeks(blockWeeks.value) > 1,
+)
+
+const blockWeeklyMultiActive = computed(() =>
+  blockWeeklyBlockMultiActive.value || blockWeeklyUnblockMultiActive.value,
+)
+
+watch(blockSheetMode, (mode) => {
+  if (mode !== 'unblock') return
+  if (blockRepeatMode.value === 'weekly') return
+  blockRepeatMode.value = 'weekly'
+  clearBlockWeeklyPreview()
+})
 
 const blockSeasonActive = computed(() =>
   blockWeeklyEnabled.value
@@ -5618,7 +5643,7 @@ onMounted(() => {
               </li>
             </ul>
             <p
-              v-if="(blockWeeklyActive || blockSeasonActive) && slotsForBlock().length > 1"
+              v-if="(blockWeeklyMultiActive || blockSeasonActive) && slotsForBlock().length > 1"
               class="text-start text-[11px] font-medium text-brand-gray-600"
             >
               {{ t('owner.blockWeekly.patternHint') }}
@@ -5649,7 +5674,7 @@ onMounted(() => {
             </div>
 
             <div
-              v-if="blockWeeklyEnabled && blockRepeatMode === 'weekly'"
+              v-if="blockWeeklyStepperVisible"
               class="flex items-center justify-between gap-3 border border-brand-gray-200 bg-white px-3 py-2.5"
               style="border-radius: var(--sz-canva-radius);"
             >
@@ -5747,7 +5772,7 @@ onMounted(() => {
             </div>
 
             <div
-              v-if="blockPreview && blockWeeklyActive"
+              v-if="blockPreview && blockWeeklyBlockMultiActive"
               class="space-y-3 bg-brand-lavender px-4 py-3 text-start text-sm font-bold text-brand-navy"
               style="border-radius: var(--sz-canva-radius);"
             >
@@ -5782,7 +5807,7 @@ onMounted(() => {
             </div>
 
             <div
-              v-if="unblockPreview && blockWeeklyActive"
+              v-if="unblockPreview && blockWeeklyUnblockMultiActive"
               class="space-y-3 bg-brand-lavender px-4 py-3 text-start text-sm font-bold text-brand-navy"
               style="border-radius: var(--sz-canva-radius);"
             >
@@ -5862,20 +5887,20 @@ onMounted(() => {
               {{ t('owner.blockSeason.previewRequired') }}
             </p>
             <p
-              v-if="blockWeeklyActive && blockSheetMode === 'block' && !blockPreview"
+              v-if="blockWeeklyBlockMultiActive && !blockPreview"
               class="text-start text-xs font-medium text-brand-primary"
             >
               {{ t('owner.blockWeekly.previewRequired') }}
             </p>
             <p
-              v-if="blockWeeklyActive && blockSheetMode === 'unblock' && !unblockPreview"
+              v-if="blockWeeklyUnblockMultiActive && !unblockPreview"
               class="text-start text-xs font-medium text-brand-primary"
             >
               {{ t('owner.blockWeekly.previewUnblockRequired') }}
             </p>
             <p v-if="actionError" class="venus-alert-error">{{ actionError }}</p>
             <button
-              v-if="blockWeeklyActive || blockSeasonActive"
+              v-if="blockWeeklyMultiActive || blockSeasonActive"
               type="button"
               class="canva-gate-btn-secondary"
               :disabled="previewing || saving"
@@ -5897,7 +5922,7 @@ onMounted(() => {
                 saving
                   || previewing
                   || (
-                    blockWeeklyActive
+                    blockWeeklyUnblockMultiActive
                     && (
                       !unblockPreview
                       || unblockPreview.weeks !== blockWeeks
@@ -5911,7 +5936,7 @@ onMounted(() => {
               {{
                 saving
                   ? t('common.loading')
-                  : (blockWeeklyActive ? t('owner.blockWeekly.confirmUnblockWeekly') : t('owner.unblock'))
+                  : (blockWeeklyUnblockMultiActive ? t('owner.blockWeekly.confirmUnblockWeekly') : t('owner.unblock'))
               }}
             </button>
             <button
@@ -5930,7 +5955,7 @@ onMounted(() => {
                     )
                   )
                   || (
-                    blockWeeklyActive
+                    blockWeeklyBlockMultiActive
                     && (
                       !blockPreview
                       || blockPreview.weeks !== blockWeeks
