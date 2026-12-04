@@ -559,6 +559,12 @@ model Club {
   /** Optional extra mobile for club-side booking SMS (desk staff not in workers). */
   bookingNotifyPhone String?
   whatsapp      String?
+  instagram     String?
+  telegram      String?
+  website       String?
+  eitaa         String?
+  rubika        String?
+  bale          String?
   amenitiesJson String?
   policiesJson  String?
   pricingJson   String?

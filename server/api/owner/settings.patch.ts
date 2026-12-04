@@ -2,6 +2,7 @@ import { clampBookingHorizonDays } from '#shared/bookingHorizon.ts'
 import { parseClubImageInput } from '#shared/clubImageUrl.ts'
 import { submitClubShebaChange } from '../../utils/shebaChange'
 import { parseSessionDurationsJson } from '#shared/courtFacilities.ts'
+import { normalizeClubSocialPatch, normalizeClubSocialField } from '#shared/clubSocialLinks.ts'
 
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'settings')
@@ -26,6 +27,12 @@ export default defineEventHandler(async (event) => {
     receiptPhone?: string | null
     bookingNotifyPhone?: string | null
     whatsapp?: string | null
+    instagram?: string | null
+    telegram?: string | null
+    website?: string | null
+    eitaa?: string | null
+    rubika?: string | null
+    bale?: string | null
     image?: string | null
     amenitiesJson?: string | null
     sessionDurationsJson?: string | null
@@ -83,7 +90,29 @@ export default defineEventHandler(async (event) => {
   if (body.phone !== undefined) data.phone = body.phone?.trim() || null
   if (body.receiptPhone !== undefined) data.receiptPhone = body.receiptPhone?.trim() || null
   if (body.bookingNotifyPhone !== undefined) data.bookingNotifyPhone = body.bookingNotifyPhone?.trim() || null
-  if (body.whatsapp !== undefined) data.whatsapp = body.whatsapp?.trim() || null
+  if (body.whatsapp !== undefined) {
+    const raw = body.whatsapp?.trim() || null
+    if (!raw) data.whatsapp = null
+    else {
+      const normalized = normalizeClubSocialField('whatsapp', raw)
+      if (!normalized) throw createError({ statusCode: 400, statusMessage: 'whatsapp is invalid' })
+      data.whatsapp = normalized
+    }
+  }
+  {
+    const { data: socialData, errors } = normalizeClubSocialPatch({
+      instagram: body.instagram,
+      telegram: body.telegram,
+      website: body.website,
+      eitaa: body.eitaa,
+      rubika: body.rubika,
+      bale: body.bale,
+    })
+    if (Object.keys(errors).length) {
+      throw createError({ statusCode: 400, statusMessage: 'One or more social links are invalid' })
+    }
+    Object.assign(data, socialData)
+  }
   if (body.image !== undefined) {
     const parsed = parseClubImageInput(body.image)
     if (!parsed.ok) {
@@ -160,6 +189,12 @@ export default defineEventHandler(async (event) => {
     receiptPhone: updated.receiptPhone,
     bookingNotifyPhone: updated.bookingNotifyPhone,
     whatsapp: updated.whatsapp,
+    instagram: updated.instagram,
+    telegram: updated.telegram,
+    website: updated.website,
+    eitaa: updated.eitaa,
+    rubika: updated.rubika,
+    bale: updated.bale,
     image: updated.image,
     openHour: updated.openHour,
     closeHour: updated.closeHour,
