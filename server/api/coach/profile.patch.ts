@@ -19,29 +19,34 @@ export default defineEventHandler(async (event) => {
     isBookable?: boolean
   }>(event)
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      locale: body.locale === 'en' ? 'en' : body.locale === 'fa' ? 'fa' : undefined,
-      avatarUrl: body.photo !== undefined ? (body.photo?.trim() || null) : undefined,
-    },
-  })
-
   const photo = body.photo !== undefined ? (body.photo?.trim() || null) : undefined
   if (photo && !isValidMediaUrl(photo)) {
     throw createError({ statusCode: 400, statusMessage: 'photo must be a valid URL' })
   }
 
-  const updatedCoach = await prisma.coach.update({
-    where: { id: coach.id },
-    data: {
-      bioFa: body.bioFa,
-      bioEn: body.bioEn ?? body.bioFa,
-      sessionPrice: body.sessionPrice !== undefined ? Math.round(body.sessionPrice) : undefined,
-      photo,
-      credentialsJson: body.credentials !== undefined ? JSON.stringify(body.credentials) : undefined,
-      isBookable: body.isBookable !== undefined ? Boolean(body.isBookable) : undefined,
-    },
+  const userUpdate = {
+    locale: body.locale === 'en' ? 'en' : body.locale === 'fa' ? 'fa' : undefined,
+    avatarUrl: body.photo !== undefined ? photo : undefined,
+  }
+
+  const coachUpdate = {
+    bioFa: body.bioFa,
+    bioEn: body.bioEn ?? body.bioFa,
+    sessionPrice: body.sessionPrice !== undefined ? Math.round(body.sessionPrice) : undefined,
+    photo,
+    credentialsJson: body.credentials !== undefined ? JSON.stringify(body.credentials) : undefined,
+    isBookable: body.isBookable !== undefined ? Boolean(body.isBookable) : undefined,
+  }
+
+  const updatedCoach = await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: userUpdate,
+    })
+    return tx.coach.update({
+      where: { id: coach.id },
+      data: coachUpdate,
+    })
   })
 
   const sessionUser = await prisma.user.findUnique({ where: { id: user.id } })
