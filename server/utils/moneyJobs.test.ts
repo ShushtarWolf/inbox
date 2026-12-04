@@ -128,6 +128,39 @@ describe('moneyJobs', () => {
     expect(createMany).not.toHaveBeenCalled()
   })
 
+  it('does not enqueue SETTLE for deferred open_match athlete shares', async () => {
+    findUnique.mockResolvedValue({
+      id: 'pay-share',
+      status: 'PAID',
+      purpose: 'open_match',
+      method: 'PAID',
+      metadataJson: JSON.stringify({ openMatchId: 'om-1', openMatchParticipantId: 'part-1' }),
+    })
+
+    const result = await enqueueMoneyJobsForPaidPayment('pay-share')
+
+    expect(result.enqueued).toBe(0)
+    expect(createMany).not.toHaveBeenCalled()
+  })
+
+  it('enqueues SETTLE for open_match club settlement rows', async () => {
+    findUnique.mockResolvedValue({
+      id: 'pay-settle',
+      status: 'PAID',
+      purpose: 'open_match',
+      method: 'PAID',
+      metadataJson: JSON.stringify({ openMatchSettlement: true, openMatchId: 'om-1' }),
+    })
+
+    const result = await enqueueMoneyJobsForPaidPayment('pay-settle')
+
+    expect(result.enqueued).toBe(1)
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ paymentId: 'pay-settle', type: 'SETTLE', status: 'PENDING' }],
+      skipDuplicates: true,
+    })
+  })
+
   it('repeat callback (no ledger yet) must not close the SETTLE job', async () => {
     await markMoneyJobsDoneForPaidPayment('pay-1')
     expect(updateMany).not.toHaveBeenCalled()

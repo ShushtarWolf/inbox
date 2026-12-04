@@ -61,8 +61,9 @@ Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mir
 
 - Host gets seat 0 share + `purpose=open_match` payment on create; UI starts checkout (or «پرداخت سهم من» on detail).
 - Joiners get the next seat share inside the join transaction; unpaid join → checkout.
-- `maybeConfirmOpenMatch` requires a full JOINED roster with every share PAID. Club settle runs **before** status flips to `CONFIRMED` (no orphan confirmed-without-credit). Settle uses `slotTotalPrice` even if share payment amounts drifted.
-- Club settlement is idempotent (`open-match-settle:{matchId}`); per-share `open_match` payments do not credit the club on their own PAID.
+- `maybeConfirmOpenMatch` requires a full JOINED roster with every share PAID **and** `sum(PAID share amounts) === slotTotalPrice`. Mismatch defers confirm (no settle, no CONFIRMED). Club settle runs **before** status flips to `CONFIRMED` (no orphan confirmed-without-credit).
+- Club settlement is idempotent (`open-match-settle:{matchId}`); per-share `open_match` payments do not credit the club on their own PAID. Money-jobs enqueue `SETTLE` only for the settlement row (`openMatchSettlement`), never athlete shares.
+- Cancel while `OPEN`/`FULL` refunds PAID shares to wallet (no share settle/clawback — dual-rail skipped for deferred shares) and clawbacks **all** settlement payments (booking-linked or booking-free `open-match-settle:*`). `CONFIRMED`/`COMPLETED` cancel needs ops `allowConfirmedCancel`.
 - Open-match court bookings are **exempt** from the 15-minute online soft-hold sweep; cancel / expire-unfilled frees the slot.
 - Leave/cancel abandons unpaid share payments (`FAILED`) and releases any split-wallet debit; PAID shares refund to wallet.
 - Abandoned `PENDING_ONLINE` → `FAILED` via expire-pending releases the seat (`LEFT`).

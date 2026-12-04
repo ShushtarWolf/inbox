@@ -148,4 +148,25 @@ describe('maybeConfirmOpenMatch', () => {
     expect(await maybeConfirmOpenMatch('om-1')).toBeNull()
     expect(openMatchUpdate).not.toHaveBeenCalled()
   })
+
+  it('does not confirm SPLIT when paid share sum !== slotTotalPrice', async () => {
+    openMatchFindUnique.mockResolvedValue({
+      id: 'om-1',
+      status: 'FULL',
+      paymentMode: 'SPLIT_ONLINE',
+      minPlayers: 2,
+      maxPlayers: 2,
+      slotTotalPrice: 200_000,
+      bookingId: 'b1',
+      participants: [
+        { shareAmount: 100_000, paymentId: 'p1', payment: { status: 'PAID', amount: 90_000 }, userId: 'u1' },
+        { shareAmount: 100_000, paymentId: 'p2', payment: { status: 'PAID', amount: 100_000 }, userId: 'u2' },
+      ],
+      booking: { payment: null, paymentStatus: 'PENDING_ONLINE' },
+    })
+
+    expect(await maybeConfirmOpenMatch('om-1')).toBeNull()
+    expect(settleOpenMatchOnConfirm).not.toHaveBeenCalled()
+    expect(openMatchUpdate).not.toHaveBeenCalled()
+  })
 })

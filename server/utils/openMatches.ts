@@ -15,6 +15,7 @@ import {
   isOpenMatchSplitEnabled,
   nextOpenMatchSeatIndex,
   openMatchJoinIdempotencyKey,
+  openMatchSettlementIdempotencyKey,
   splitSlotPriceToman,
 } from '#shared/openMatch.ts'
 import { minutesUntilSlotStart } from '#shared/localDate.ts'
@@ -791,10 +792,51 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
   return { left: true, refund }
 }
 
+export { openMatchSettlementIdempotencyKey }
+
+/**
+ * Claw back every club settlement payment for a match (booking-linked and booking-free).
+ * Idempotent via clawbackOwnerForPayment.
+ */
+export async function clawbackOpenMatchSettlements(openMatchId: string, bookingId?: string) {
+  const key = openMatchSettlementIdempotencyKey(openMatchId)
+  const rows = await prisma.payment.findMany({
+    where: {
+      OR: [
+        { idempotencyKey: key },
+        ...(bookingId ? [{ bookingId }] : []),
+        // Booking-free settle rows still embed openMatchId in metadata.
+        { metadataJson: { contains: `"openMatchId":"${openMatchId}"` } },
+        { metadataJson: { contains: `"openMatchId": "${openMatchId}"` } },
+      ],
+    },
+    select: { id: true, status: true, metadataJson: true, idempotencyKey: true },
+    take: 20,
+  })
+  const settlementIds = new Set<string>()
+  for (const row of rows) {
+    if (row.idempotencyKey === key) {
+      settlementIds.add(row.id)
+      continue
+    }
+    const meta = parsePaymentMetadata(row.metadataJson)
+    if (meta.openMatchSettlement === true && String(meta.openMatchId || '') === openMatchId) {
+      settlementIds.add(row.id)
+    }
+  }
+  const results = []
+  for (const paymentId of settlementIds) {
+    results.push(await clawbackOwnerForPayment(paymentId))
+  }
+  return { paymentIds: [...settlementIds], results }
+}
+
 export async function cancelOpenMatch(opts: {
   openMatchId: string
   actorUserId?: string
   reason: string
+  /** Ops-only: allow cancel/refund after CONFIRMED (always clawbacks settlement). */
+  allowConfirmedCancel?: boolean
 }) {
   assertProductEnabled()
   const match = await prisma.openMatch.findUnique({
@@ -811,11 +853,12 @@ export async function cancelOpenMatch(opts: {
   if (match.status === 'CANCELLED' || match.status === 'EXPIRED') {
     return { already: true as const }
   }
-  // System expire / host-share-fail may run after cutoff; athlete-initiated cancel stays gated.
+  // Default: only while filling. CONFIRMED/COMPLETED need explicit ops allowConfirmedCancel.
+  if (!opts.allowConfirmedCancel && !['OPEN', 'FULL'].includes(match.status)) {
+    throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
+  }
+  // Athlete-initiated cancel also blocked after slot start.
   if (opts.reason === 'host_left' || opts.actorUserId) {
-    if (!['OPEN', 'FULL'].includes(match.status)) {
-      throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
-    }
     if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
       throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_SLOT_STARTED' })
     }
@@ -846,11 +889,15 @@ export async function cancelOpenMatch(opts: {
   const bookingMeta = bookingPayment
     ? parsePaymentMetadata(bookingPayment.metadataJson)
     : {}
+  // Always clawback settlement rows (booking-linked or booking-free open-match-settle:*).
+  const clawed = match.paymentMode === 'SPLIT_ONLINE'
+    ? await clawbackOpenMatchSettlements(match.id, match.bookingId)
+    : { paymentIds: [] as string[], results: [] }
   const isSplitSettlement = match.paymentMode === 'SPLIT_ONLINE'
-    && bookingMeta.openMatchSettlement === true
-  if (isSplitSettlement && bookingPayment?.status === 'PAID') {
-    await clawbackOwnerForPayment(bookingPayment.id)
-  }
+    && (
+      bookingMeta.openMatchSettlement === true
+      || clawed.paymentIds.length > 0
+    )
 
   await cancelCourtBooking({
     bookingId: match.bookingId,
@@ -928,10 +975,10 @@ export async function maybeConfirmOpenMatch(openMatchId: string, db: DbClient = 
   if (unpaid) return null
 
   const paidSum = match.participants.reduce((sum, p) => sum + (p.payment?.status === 'PAID' ? p.payment.amount : 0), 0)
-  // Full paid roster is enough to confirm; club settle always uses slotTotalPrice.
-  // Warn (but do not block) if share payment amounts drifted from the fixed split.
+  // Club settle uses slotTotalPrice — refuse confirm when collected shares do not match.
   if (paidSum !== match.slotTotalPrice) {
-    console.warn('[openMatch] share sum mismatch — confirming full paid roster', openMatchId, paidSum, match.slotTotalPrice)
+    console.warn('[openMatch] share sum mismatch — defer confirm', openMatchId, paidSum, match.slotTotalPrice)
+    return null
   }
 
   // Settle club BEFORE flipping to CONFIRMED so a settle failure cannot orphan a confirmed match.

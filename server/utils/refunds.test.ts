@@ -324,6 +324,25 @@ describe('refundPaymentForCancellation', () => {
       expect(clawbackOwnerForPayment).toHaveBeenCalledWith('pay-w', tx)
     })
 
+    it('skips settle and clawback for deferred open_match athlete shares', async () => {
+      findUnique.mockResolvedValue({
+        ...walletPaid(null),
+        id: 'pay-om-share',
+        purpose: 'open_match',
+        metadataJson: JSON.stringify({ openMatchId: 'om-1', openMatchParticipantId: 'part-1' }),
+      })
+      update.mockResolvedValue({ id: 'pay-om-share', status: 'REFUNDED' })
+      const result = await refundPaymentForCancellation({
+        paymentId: 'pay-om-share',
+        userId: 'user-1',
+        reason: 'open_match_leave',
+      })
+      expect(result.refunded).toBe(true)
+      expect(creditWallet).toHaveBeenCalled()
+      expect(creditOwnerForPaidPayment).not.toHaveBeenCalled()
+      expect(clawbackOwnerForPayment).not.toHaveBeenCalled()
+    })
+
     it('zero refund still puts the kept money on the club books', async () => {
       findUnique.mockResolvedValue(walletPaid(null))
       const result = await refundPaymentForCancellation({
