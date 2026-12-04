@@ -259,12 +259,23 @@
 
 ---
 
+### OM — هم‌بازی (open match)
+
+| # | سناریو | نوع | پرداخت | اقدام | نتیجه پولی | مسیر کد | ریسک |
+|---|--------|-----|--------|--------|------------|---------|------|
+| OM01 | SPLIT سهم‌ها PAID → confirm | split | wallet/IPG shares | `maybeConfirmOpenMatch` | یک تسویه باشگاه روی `slotTotalPrice` (`settleOpenMatchOnConfirm`)؛ سهم‌ها `deferred_open_match` | `openMatches.ts`, `settlement.ts` | **بالا** |
+| OM02 | leave با PENDING share | split | pending | leave | `FAILED` + آزاد کیف split؛ بدون capture دیرهنگام | `abandonOpenMatchUnpaidShare` | بالا |
+| OM03 | hold ۱۵ دقیقه روی booking هم‌بازی | split/host | pending booking | sweep | **معاف** — اسلات آزاد نمی‌شود تا cancel/expire | `onlinePaymentHold.ts` | **بالا** |
+
+---
+
 ## نمایه فایل‌های پولی (مرجع سریع)
 
 | حوزه | فایل‌ها |
 |------|---------|
 | رزرو ورزشکار | `server/api/bookings/court.post.ts` |
 | checkout | `server/api/payments/checkout.post.ts`, `shared/splitPay.ts` |
+| هم‌بازی | `server/utils/openMatches.ts`, `settleOpenMatchOnConfirm` |
 | callback SEP | `server/routes/payments/callback/sep.*`, `shared/paymentCallback.ts` |
 | همگام‌سازی | `server/utils/paymentSync.ts`, `server/utils/paymentClaim.ts` |
 | تسویه | `server/utils/settlement.ts` |

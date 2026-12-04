@@ -55,5 +55,8 @@ Uses `LIARA_API_TOKEN`. Runtime sync: `server/plugins/public-runtime-env.ts` mir
 - Host gets seat 0 share + `purpose=open_match` payment on create; UI starts checkout (or «پرداخت سهم من» on detail).
 - Joiners get the next seat share inside the join transaction; unpaid join → checkout.
 - `maybeConfirmOpenMatch` requires **every** JOINED share PAID and `paidSum === slotTotalPrice` (full roster).
+- Club settlement runs **once on confirm** (`settleOpenMatchOnConfirm`): booking-linked settlement payment for `slotTotalPrice`. Per-share `open_match` payments do not credit the club on their own PAID.
+- Open-match court bookings are **exempt** from the 15-minute online soft-hold sweep; cancel / expire-unfilled frees the slot.
+- Leave/cancel abandons unpaid share payments (`FAILED`) and releases any split-wallet debit; PAID shares refund to wallet.
 - Abandoned `PENDING_ONLINE` → `FAILED` via expire-pending releases the seat (`LEFT`).
 - Unfilled after `fillCutoffAt` → `expire-unfilled` (money-jobs cron).

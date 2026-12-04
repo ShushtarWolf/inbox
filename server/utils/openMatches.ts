@@ -24,6 +24,7 @@ import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { shouldPreserveUnsettledCapture } from '#shared/paymentInFlight.ts'
 import { cancelCourtBooking } from './cancellations'
 import { refundPaymentForCancellation } from './refunds'
+import { clawbackOwnerForPayment, settleOpenMatchOnConfirm } from './settlement'
 import { readUserSkillForSport } from './skillRating'
 import { applyPostMatchSkillUpdates } from './skillRating'
 import {
@@ -734,14 +735,27 @@ export async function cancelOpenMatch(opts: {
     }
   }
 
+  const bookingPayment = match.booking.payment
+  const bookingMeta = bookingPayment
+    ? parsePaymentMetadata(bookingPayment.metadataJson)
+    : {}
+  const isSplitSettlement = match.paymentMode === 'SPLIT_ONLINE'
+    && bookingMeta.openMatchSettlement === true
+  if (isSplitSettlement && bookingPayment?.status === 'PAID') {
+    await clawbackOwnerForPayment(bookingPayment.id)
+  }
+
   await cancelCourtBooking({
     bookingId: match.bookingId,
     slotId: match.slotId,
     actorUserId: opts.actorUserId,
     reason: opts.reason,
-    paymentId: match.booking.payment?.id,
+    paymentId: bookingPayment?.id,
     userId: match.booking.userId,
-    moneyOutcome: match.booking.payment?.status === 'PAID' ? 'full_wallet_refund' : 'zero_refund',
+    // SPLIT settlement payment is club bookkeeping — clawback above; do not refund host the slot total.
+    moneyOutcome: isSplitSettlement
+      ? 'zero_refund'
+      : (bookingPayment?.status === 'PAID' ? 'full_wallet_refund' : 'zero_refund'),
     skipLinkedCoachSession: true,
   })
 
@@ -821,6 +835,12 @@ export async function maybeConfirmOpenMatch(openMatchId: string, db: DbClient = 
     where: { id: match.id },
     data: { status: 'CONFIRMED' },
   })
+  try {
+    await settleOpenMatchOnConfirm(match.id, db)
+  }
+  catch (err) {
+    console.error('[openMatch:settleOnConfirm]', match.id, err)
+  }
   await notifyOpenMatchConfirmed(match.id, match.participants.map((p) => p.userId))
   return db.openMatch.findUnique({ where: { id: match.id } })
 }

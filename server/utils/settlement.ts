@@ -34,6 +34,7 @@ import { notifyAdminWithdrawRequest } from './adminNotify'
 import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
@@ -763,6 +764,13 @@ export async function creditOwnerForPaidPayment(
   if (!payment || payment.status !== 'PAID' || payment.purpose === 'topup') {
     return { credited: false as const, reason: 'not_paid_booking' as const }
   }
+  // Athlete open-match shares settle once on match confirm (see settleOpenMatchOnConfirm).
+  if (payment.purpose === 'open_match') {
+    const meta = parsePaymentMetadata(payment.metadataJson)
+    if (meta.openMatchSettlement !== true) {
+      return { credited: false as const, reason: 'deferred_open_match' as const }
+    }
+  }
   // Desk cash / complimentary never entered platform float — do not create withdrawable liability.
   if (payment.method === 'CASH') {
     return { credited: false as const, reason: 'cash_not_settled' as const }
@@ -894,6 +902,99 @@ export async function creditOwnerForPaidPayment(
     return prisma.$transaction(run)
   }
   return run(db as Prisma.TransactionClient)
+}
+
+/**
+ * SPLIT_ONLINE: credit the club once for slotTotalPrice when the match confirms.
+ * Creates (or reuses) a booking-linked settlement payment, then runs normal club settle.
+ * Athlete share payments (purpose=open_match) stay deferred until this runs.
+ */
+export async function settleOpenMatchOnConfirm(
+  openMatchId: string,
+  db: DbClient = prisma,
+) {
+  const match = await db.openMatch.findUnique({
+    where: { id: openMatchId },
+    include: {
+      booking: { include: { payment: true, slot: { select: { date: true } } } },
+      slot: { select: { date: true } },
+    },
+  })
+  if (!match || match.paymentMode !== 'SPLIT_ONLINE') {
+    return { settled: false as const, reason: 'not_split' as const }
+  }
+  if (match.status !== 'CONFIRMED' && match.status !== 'COMPLETED') {
+    return { settled: false as const, reason: 'not_confirmed' as const }
+  }
+
+  const amount = Math.max(0, Math.floor(match.slotTotalPrice))
+  if (amount <= 0) {
+    return { settled: false as const, reason: 'zero_amount' as const }
+  }
+
+  let settlementPaymentId = match.booking.payment?.id || null
+  if (settlementPaymentId) {
+    const existingMeta = parsePaymentMetadata(match.booking.payment?.metadataJson)
+    if (existingMeta.openMatchSettlement === true && match.booking.payment?.status === 'PAID') {
+      const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
+      return {
+        settled: credit.credited || credit.reason === 'already_settled',
+        reason: credit.reason,
+        paymentId: settlementPaymentId,
+      }
+    }
+    // Unexpected booking payment without settlement flag — do not overwrite athlete rails.
+    if (match.booking.payment && existingMeta.openMatchSettlement !== true) {
+      return { settled: false as const, reason: 'booking_payment_busy' as const }
+    }
+  }
+
+  if (!settlementPaymentId) {
+    const created = await db.payment.create({
+      data: {
+        amount,
+        method: 'PAID',
+        status: 'PAID',
+        provider: 'pay_at_club',
+        purpose: 'booking',
+        bookingId: match.bookingId,
+        metadataJson: JSON.stringify({
+          openMatchSettlement: true,
+          openMatchId: match.id,
+          walletCheckout: true,
+        }),
+      },
+    })
+    settlementPaymentId = created.id
+  }
+  else {
+    await db.payment.update({
+      where: { id: settlementPaymentId },
+      data: {
+        amount,
+        method: 'PAID',
+        status: 'PAID',
+        provider: 'pay_at_club',
+        metadataJson: JSON.stringify({
+          openMatchSettlement: true,
+          openMatchId: match.id,
+          walletCheckout: true,
+        }),
+      },
+    })
+  }
+
+  await db.booking.update({
+    where: { id: match.bookingId },
+    data: { paymentStatus: 'PAID', paymentMethod: 'PAID' },
+  })
+
+  const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
+  return {
+    settled: credit.credited || credit.reason === 'already_settled',
+    reason: credit.reason,
+    paymentId: settlementPaymentId,
+  }
 }
 
 /**
