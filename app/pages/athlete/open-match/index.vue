@@ -8,6 +8,7 @@ const { localizedField } = useLocalizedField()
 const { openMatchFillCutoffHours, openMatchSplitEnabled } = usePilotFlags()
 const {
   openMatchAthleteVisible,
+  openMatchGate,
   openMatchGateEnabled,
   openMatchGatePending,
 } = useOpenMatchAthleteNav()
@@ -135,7 +136,12 @@ onMounted(async () => {
           {{ headlineSkill ? t('openMatch.reassessSkill') : t('openMatch.assessSkillCta') }}
         </button>
         <NuxtLink
-          :to="localePath('/athlete/open-match/new')"
+          :to="localePath({
+            path: '/athlete/open-match/new',
+            query: openMatchGate?.allowlist?.[0]
+              ? { club: openMatchGate.allowlist[0] }
+              : undefined,
+          })"
           class="bg-brand-primary px-3 py-2 text-sm font-bold text-white"
         >
           {{ t('openMatch.createCta') }}

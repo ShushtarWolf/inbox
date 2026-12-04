@@ -15,6 +15,7 @@ import { checkoutPreservedMetadata } from '#shared/financeDiscount.ts'
 import { getPaymentsMode, PAYMENT_CURRENCY, type PaymentProvider } from '#shared/payments.ts'
 import { canCoverBookingWithWallet } from '#shared/walletTopUp.ts'
 import { normalizeUseWallet, readSplitPayMeta, splitPayParts } from '#shared/splitPay.ts'
+import { openMatchJoinIdempotencyKey } from '#shared/openMatch.ts'
 import { signReceiptToken } from '#shared/receiptToken.ts'
 import { getPaymentService } from '../../utils/payments/service'
 import {
@@ -78,6 +79,7 @@ export default defineEventHandler(async (event) => {
 
   let amount = 0
   let competitionId: string | undefined
+  let openMatchId: string | undefined
   let existingPayment: {
     id: string
     amount: number
@@ -159,6 +161,7 @@ export default defineEventHandler(async (event) => {
     if (participant.openMatch.paymentMode !== 'SPLIT_ONLINE') {
       throw createError({ statusCode: 400, statusMessage: 'OPEN_MATCH_NOT_SPLIT' })
     }
+    openMatchId = participant.openMatchId
     if (participant.payment && participant.payment.status !== 'SUPERSEDED') existingPayment = participant.payment
     else amount = participant.shareAmount
   }
@@ -217,7 +220,9 @@ export default defineEventHandler(async (event) => {
     const previousStatus = existingPayment?.status || ''
     const debitNote = body.competitionEntryId
       ? 'Competition entry payment from wallet'
-      : 'Booking payment from wallet'
+      : body.openMatchParticipantId
+        ? 'Open match share from wallet'
+        : 'Booking payment from wallet'
     const { payment, claimedNow } = await prisma.$transaction(async (tx) => {
       // Claim unpaid → PAID first so a parallel wallet pay cannot double-debit.
       if (existingPayment) {
@@ -316,6 +321,42 @@ export default defineEventHandler(async (event) => {
         return { payment: created, claimedNow: true }
       }
 
+      if (body.openMatchParticipantId && openMatchId) {
+        const idempotencyKey = openMatchJoinIdempotencyKey(
+          openMatchId,
+          user.id,
+          body.openMatchParticipantId,
+          randomBytes(8).toString('hex'),
+        )
+        const created = await tx.payment.create({
+          data: {
+            amount: payableAmount,
+            method: 'PAID',
+            status: 'PAID',
+            provider: 'pay_at_club',
+            purpose: 'open_match',
+            userId: user.id,
+            idempotencyKey,
+            metadataJson: JSON.stringify({
+              walletCheckout: true,
+              walletUserId: user.id,
+              openMatchId,
+              openMatchParticipantId: body.openMatchParticipantId,
+            }),
+          },
+        })
+        await debitWallet(user.id, payableAmount, {
+          type: 'PAYMENT_DEBIT',
+          paymentId: created.id,
+          note: debitNote,
+        }, tx)
+        await tx.openMatchParticipant.update({
+          where: { id: body.openMatchParticipantId },
+          data: { paymentId: created.id },
+        })
+        return { payment: created, claimedNow: true }
+      }
+
       if (body.bookingId) {
         const parent = await tx.booking.updateMany({
           where: { id: body.bookingId, status: { not: 'CANCELLED' } },
@@ -353,6 +394,8 @@ export default defineEventHandler(async (event) => {
     await runPaidBookkeepingThenNotify(payment.id, previousStatus, async () => {
       await syncPaymentToParent(payment.id)
       await syncCompetitionEntryOnPayment(payment.id)
+      const { confirmOpenMatchShareFromPayment } = await import('../../utils/openMatches')
+      await confirmOpenMatchShareFromPayment(payment.id)
       await enqueueMoneyJobsForPaidPayment(payment.id)
       await creditOwnerForPaidPayment(payment.id, claimedNow ? previousStatus : 'PAID')
       const { markMoneyJobsDoneForPaidPayment } = await import('../../utils/moneyJobs')
@@ -398,12 +441,21 @@ export default defineEventHandler(async (event) => {
   if (body.bookingId) {
     preservedMetadata.receiptToken = signReceiptToken(body.bookingId, receiptSigningSecret())
   }
+  if (body.openMatchParticipantId && openMatchId) {
+    preservedMetadata.openMatchId = openMatchId
+    preservedMetadata.openMatchParticipantId = body.openMatchParticipantId
+  }
   let supersededPaymentId: string | null = null
   if (existingPayment && isPaymentPayableOnline(existingPayment.status)) {
     // Competition checkout keeps the join-linked payment and refreshes intent in place —
     // except split-pay, whose wallet rail must be released on a fresh row (in-place refresh drops split meta).
     const existingIsSplit = Boolean(readSplitPayMeta(parsePaymentMetadata(existingPayment.metadataJson)))
-    if (!body.competitionEntryId || useWalletMode === 'partial' || existingIsSplit) {
+    if (
+      !body.competitionEntryId
+      || body.openMatchParticipantId
+      || useWalletMode === 'partial'
+      || existingIsSplit
+    ) {
       const superseded = await supersedeForCheckout(existingPayment.id, existingPayment)
       if (superseded.keep) {
         return {
@@ -464,6 +516,12 @@ export default defineEventHandler(async (event) => {
     ? competitionJoinIdempotencyKey(competitionId, user.id, body.competitionEntryId)
     : randomBytes(16).toString('hex')
 
+  const checkoutPurpose = body.competitionEntryId
+    ? 'competition' as const
+    : body.openMatchParticipantId
+      ? 'open_match' as const
+      : undefined
+
   let session
   if (useWalletMode === 'partial') {
     const walletPart = Math.floor(Number(preservedMetadata.walletDebitAmount) || 0)
@@ -475,7 +533,7 @@ export default defineEventHandler(async (event) => {
           status: 'PENDING_ONLINE',
           provider: 'sep',
           idempotencyKey,
-          purpose: body.competitionEntryId ? 'competition' : 'booking',
+          purpose: checkoutPurpose || 'booking',
           userId: user.id,
           bookingId: body.bookingId,
           coachSessionId: body.coachSessionId,
@@ -495,6 +553,12 @@ export default defineEventHandler(async (event) => {
           data: { paymentId: row.id },
         })
       }
+      if (body.openMatchParticipantId) {
+        await tx.openMatchParticipant.update({
+          where: { id: body.openMatchParticipantId },
+          data: { paymentId: row.id },
+        })
+      }
       return row.id
     })
 
@@ -505,8 +569,9 @@ export default defineEventHandler(async (event) => {
         coachSessionId: body.coachSessionId,
         packageBookingId: body.packageBookingId,
         competitionEntryId: body.competitionEntryId,
+        openMatchParticipantId: body.openMatchParticipantId,
         userId: user.id,
-        purpose: body.competitionEntryId ? 'competition' : undefined,
+        purpose: checkoutPurpose,
         idempotencyKey,
         existingPaymentId: pendingPaymentId,
         preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,
@@ -528,10 +593,11 @@ export default defineEventHandler(async (event) => {
       coachSessionId: body.coachSessionId,
       packageBookingId: body.packageBookingId,
       competitionEntryId: body.competitionEntryId,
-      userId: body.competitionEntryId ? user.id : undefined,
-      purpose: body.competitionEntryId ? 'competition' : undefined,
+      openMatchParticipantId: body.openMatchParticipantId,
+      userId: (body.competitionEntryId || body.openMatchParticipantId) ? user.id : undefined,
+      purpose: checkoutPurpose,
       idempotencyKey,
-      existingPaymentId: body.competitionEntryId && existingPayment
+      existingPaymentId: (body.competitionEntryId || body.openMatchParticipantId) && existingPayment
         ? existingPayment.id
         : undefined,
       preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,
@@ -545,6 +611,12 @@ export default defineEventHandler(async (event) => {
   if (body.competitionEntryId) {
     await prisma.competitionEntry.update({
       where: { id: body.competitionEntryId },
+      data: { paymentId: session.paymentId },
+    })
+  }
+  if (body.openMatchParticipantId && session.paymentId) {
+    await prisma.openMatchParticipant.update({
+      where: { id: body.openMatchParticipantId },
       data: { paymentId: session.paymentId },
     })
   }

@@ -58,6 +58,11 @@ export function shouldExpectSettlementLedgerEntry(payment: {
 }): boolean {
   if (payment.status !== 'PAID') return false
   if (payment.purpose === 'topup') return false
+  // Open-match athlete shares settle once on confirm (booking settlement payment).
+  if (payment.purpose === 'open_match') {
+    const meta = parsePaymentMetadata(payment.metadataJson)
+    if (meta.openMatchSettlement !== true) return false
+  }
   if (payment.method === 'CASH') return false
   if (!canSettleOwnerForPaidPayment(payment)) return false
   const amount = Math.max(0, Math.floor(Number(payment.amount) || 0))

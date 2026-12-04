@@ -9,9 +9,26 @@ const { localizedField } = useLocalizedField()
 const { openMatchFillCutoffHours } = usePilotFlags()
 const { openMatchGateEnabled, openMatchGatePending } = useOpenMatchAthleteNav()
 const { fetchErrorMessage } = useFetchError()
-const { startCheckout } = useCheckout()
+const {
+  startCheckout,
+  canCoverWithWallet,
+  canSplitWithWallet,
+} = useCheckout()
+const { data: walletData, refresh: refreshWallet } = useAuthedFetch<{ balance?: number }>('/api/wallet', {
+  key: 'open-match-detail-wallet',
+})
+const walletBalance = computed(() => Number(walletData.value?.balance || 0))
 
 const id = computed(() => String(route.params.id || ''))
+
+function resolveUseWalletMode(
+  amount: number,
+  paymentStatus?: string | null,
+): boolean | 'full' | 'partial' | false {
+  if (canCoverWithWallet(walletBalance.value, amount, paymentStatus || 'PENDING_ONLINE')) return true
+  if (canSplitWithWallet(walletBalance.value, amount, paymentStatus || 'PENDING_ONLINE')) return 'partial'
+  return false
+}
 
 type OpenMatchDetailPayload = {
   match: {
@@ -110,7 +127,15 @@ async function joinMatch() {
       participant?: { id: string }
     }>(`/api/open-matches/${id.value}/join`, { method: 'POST' })
     if (result.payment && result.participant?.id) {
-      await startCheckout({ openMatchParticipantId: result.participant.id, useWallet: true })
+      await refreshWallet()
+      const amount = Number(
+        (result.payment as { amount?: number }).amount
+        || detail.value?.pricePerPlayer
+        || 0,
+      )
+      const status = result.payment.status || 'PENDING_ONLINE'
+      const useWallet = resolveUseWalletMode(amount, status)
+      await startCheckout({ openMatchParticipantId: result.participant.id, useWallet })
       return
     }
     await refresh()
@@ -137,7 +162,10 @@ async function payHostCourt() {
   actionError.value = ''
   actionPending.value = true
   try {
-    await startCheckout({ bookingId, useWallet: true })
+    await refreshWallet()
+    const amount = Number(detail.value?.match.slotTotalPrice || 0)
+    const useWallet = resolveUseWalletMode(amount, 'PENDING_ONLINE')
+    await startCheckout({ bookingId, useWallet })
     await refresh()
   } catch (err) {
     actionError.value = fetchErrorMessage(err, t('common.error'))
@@ -152,7 +180,10 @@ async function payMyShare() {
   actionError.value = ''
   actionPending.value = true
   try {
-    await startCheckout({ openMatchParticipantId: participantId, useWallet: true })
+    await refreshWallet()
+    const amount = Number(viewer.value?.shareAmount || detail.value?.pricePerPlayer || 0)
+    const useWallet = resolveUseWalletMode(amount, viewer.value?.paymentStatus || 'PENDING_ONLINE')
+    await startCheckout({ openMatchParticipantId: participantId, useWallet })
     await refresh()
   } catch (err) {
     actionError.value = fetchErrorMessage(err, t('common.error'))
@@ -225,7 +256,15 @@ const canJoin = computed(() => {
   if (viewer.value.isJoined) return false
   if (matchCancelled.value) return false
   if (detail.value.openSpots <= 0) return false
+  // Server join only allows OPEN/FULL before confirm; CONFIRMED means full roster.
   if (!['OPEN', 'FULL'].includes(detail.value.match.status)) return false
+  return true
+})
+
+const canLeaveOrCancel = computed(() => {
+  if (!viewer.value?.isJoined || matchCancelled.value) return false
+  if (detail.value?.match.status === 'COMPLETED') return false
+  if (viewer.value.slotEnded) return false
   return true
 })
 </script>
@@ -373,7 +412,7 @@ const canJoin = computed(() => {
           {{ t('openMatch.payShareCta') }}
         </button>
         <button
-          v-if="viewer?.isJoined"
+          v-if="canLeaveOrCancel"
           type="button"
           class="border border-brand-gray-200 px-4 py-2 text-sm text-brand-navy disabled:opacity-50"
           :disabled="actionPending"

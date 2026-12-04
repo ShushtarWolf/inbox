@@ -34,6 +34,7 @@ import { notifyAdminWithdrawRequest } from './adminNotify'
 import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
@@ -664,6 +665,17 @@ async function resolveClubIdForPayment(
       booking: { include: { slot: { include: { court: true } } } },
       packageBooking: { include: { package: { select: { clubId: true, startDate: true, finishDate: true } } } },
       competitionEntry: { include: { competition: { select: { clubId: true, eventAt: true } } } },
+      openMatchParticipant: {
+        include: {
+          openMatch: {
+            select: {
+              clubId: true,
+              bookingId: true,
+              slot: { select: { date: true } },
+            },
+          },
+        },
+      },
     },
   })
   if (!payment || payment.purpose === 'topup') return null
@@ -718,6 +730,29 @@ async function resolveClubIdForPayment(
       classDate,
     }
   }
+  // Open-match shares / tooling: resolve club via participant → match (settlement still uses booking-linked row).
+  const om = payment.openMatchParticipant?.openMatch
+  if (om?.clubId) {
+    return {
+      clubId: om.clubId,
+      bookingId: om.bookingId,
+      classDate: om.slot?.date || null,
+    }
+  }
+  const meta = parsePaymentMetadata(payment.metadataJson)
+  if (meta.openMatchId) {
+    const match = await db.openMatch.findUnique({
+      where: { id: String(meta.openMatchId) },
+      select: { clubId: true, bookingId: true, slot: { select: { date: true } } },
+    })
+    if (match?.clubId) {
+      return {
+        clubId: match.clubId,
+        bookingId: match.bookingId,
+        classDate: match.slot?.date || null,
+      }
+    }
+  }
   return null
 }
 
@@ -762,6 +797,13 @@ export async function creditOwnerForPaidPayment(
   const payment = await db.payment.findUnique({ where: { id: paymentId } })
   if (!payment || payment.status !== 'PAID' || payment.purpose === 'topup') {
     return { credited: false as const, reason: 'not_paid_booking' as const }
+  }
+  // Athlete open-match shares settle once on match confirm (see settleOpenMatchOnConfirm).
+  if (payment.purpose === 'open_match') {
+    const meta = parsePaymentMetadata(payment.metadataJson)
+    if (meta.openMatchSettlement !== true) {
+      return { credited: false as const, reason: 'deferred_open_match' as const }
+    }
   }
   // Desk cash / complimentary never entered platform float — do not create withdrawable liability.
   if (payment.method === 'CASH') {
@@ -894,6 +936,166 @@ export async function creditOwnerForPaidPayment(
     return prisma.$transaction(run)
   }
   return run(db as Prisma.TransactionClient)
+}
+
+/**
+ * SPLIT_ONLINE: credit the club once for slotTotalPrice when the match confirms.
+ * Creates (or reuses) a booking-linked settlement payment, then runs normal club settle.
+ * Athlete share payments (purpose=open_match) stay deferred until this runs.
+ */
+export async function settleOpenMatchOnConfirm(
+  openMatchId: string,
+  db: DbClient = prisma,
+  opts?: { allowPreConfirm?: boolean },
+) {
+  const match = await db.openMatch.findUnique({
+    where: { id: openMatchId },
+    include: {
+      booking: { include: { payment: true, slot: { select: { date: true } } } },
+      slot: { select: { date: true } },
+    },
+  })
+  if (!match || match.paymentMode !== 'SPLIT_ONLINE') {
+    return { settled: false as const, reason: 'not_split' as const }
+  }
+  const statusOk = match.status === 'CONFIRMED'
+    || match.status === 'COMPLETED'
+    || (opts?.allowPreConfirm === true && (match.status === 'FULL' || match.status === 'OPEN'))
+  if (!statusOk) {
+    return { settled: false as const, reason: 'not_confirmed' as const }
+  }
+
+  const amount = Math.max(0, Math.floor(match.slotTotalPrice))
+  if (amount <= 0) {
+    return { settled: false as const, reason: 'zero_amount' as const }
+  }
+
+  const settleMeta = {
+    openMatchSettlement: true as const,
+    openMatchId: match.id,
+    walletCheckout: true as const,
+  }
+  const settleIdempotencyKey = `open-match-settle:${match.id}`
+
+  // Prefer an existing settlement payment for this match (idempotent retries).
+  const existingSettlement = await db.payment.findFirst({
+    where: {
+      OR: [
+        { idempotencyKey: settleIdempotencyKey },
+        {
+          bookingId: match.bookingId,
+          status: 'PAID',
+        },
+      ],
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+  if (existingSettlement) {
+    const meta = parsePaymentMetadata(existingSettlement.metadataJson)
+    if (meta.openMatchSettlement === true && existingSettlement.status === 'PAID') {
+      const credit = await creditOwnerForPaidPayment(existingSettlement.id, undefined, db)
+      return {
+        settled: credit.credited || credit.reason === 'already_settled',
+        reason: credit.reason,
+        paymentId: existingSettlement.id,
+      }
+    }
+  }
+
+  let settlementPaymentId = match.booking.payment?.id || null
+  if (settlementPaymentId) {
+    const existingMeta = parsePaymentMetadata(match.booking.payment?.metadataJson)
+    if (existingMeta.openMatchSettlement === true && match.booking.payment?.status === 'PAID') {
+      const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
+      return {
+        settled: credit.credited || credit.reason === 'already_settled',
+        reason: credit.reason,
+        paymentId: settlementPaymentId,
+      }
+    }
+    // Non-settlement row on the booking (placeholder / stray). Unlink if not PAID so we can attach.
+    // If PAID (unexpected on SPLIT), leave it alone and settle via a booking-free settlement row.
+    if (match.booking.payment && existingMeta.openMatchSettlement !== true) {
+      const foreign = match.booking.payment
+      if (foreign.status === 'PAID') {
+        settlementPaymentId = null
+      }
+      else {
+        await db.payment.update({
+          where: { id: foreign.id },
+          data: {
+            bookingId: null,
+            status: ['PENDING_ONLINE', 'PENDING_AT_CLUB', 'PAY_AT_CLUB'].includes(foreign.status)
+              ? 'SUPERSEDED'
+              : foreign.status,
+            metadataJson: JSON.stringify({
+              ...existingMeta,
+              supersededForOpenMatchSettlement: true,
+              openMatchId: match.id,
+            }),
+          },
+        })
+        settlementPaymentId = null
+      }
+    }
+  }
+
+  const bookingTakenByForeignPaid = Boolean(
+    match.booking.payment
+    && parsePaymentMetadata(match.booking.payment.metadataJson).openMatchSettlement !== true
+    && match.booking.payment.status === 'PAID',
+  )
+
+  if (!settlementPaymentId) {
+    try {
+      const created = await db.payment.create({
+        data: {
+          amount,
+          method: 'PAID',
+          status: 'PAID',
+          provider: 'pay_at_club',
+          purpose: bookingTakenByForeignPaid ? 'open_match' : 'booking',
+          // When booking already has a PAID foreign payment, settle without bookingId and
+          // resolve the club via openMatchId metadata / participant.
+          bookingId: bookingTakenByForeignPaid ? null : match.bookingId,
+          idempotencyKey: settleIdempotencyKey,
+          metadataJson: JSON.stringify(settleMeta),
+        },
+      })
+      settlementPaymentId = created.id
+    }
+    catch (err) {
+      // Unique idempotency race — reuse existing settlement row.
+      const raced = await db.payment.findUnique({ where: { idempotencyKey: settleIdempotencyKey } })
+      if (!raced) throw err
+      settlementPaymentId = raced.id
+    }
+  }
+  else {
+    await db.payment.update({
+      where: { id: settlementPaymentId },
+      data: {
+        amount,
+        method: 'PAID',
+        status: 'PAID',
+        provider: 'pay_at_club',
+        idempotencyKey: settleIdempotencyKey,
+        metadataJson: JSON.stringify(settleMeta),
+      },
+    })
+  }
+
+  await db.booking.update({
+    where: { id: match.bookingId },
+    data: { paymentStatus: 'PAID', paymentMethod: 'PAID' },
+  })
+
+  const credit = await creditOwnerForPaidPayment(settlementPaymentId, undefined, db)
+  return {
+    settled: credit.credited || credit.reason === 'already_settled',
+    reason: credit.reason,
+    paymentId: settlementPaymentId,
+  }
 }
 
 /**
