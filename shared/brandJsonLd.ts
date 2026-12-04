@@ -1,3 +1,4 @@
+import { INBOX_ORGANIZATION_SAME_AS } from './brandSocial.ts'
 import { serializeJsonLd } from './jsonLd.ts'
 
 export type BrandJsonLdInput = {
@@ -12,10 +13,7 @@ function siteBase(url?: string) {
   return String(url || 'https://inboxs.ir').replace(/\/$/, '') || 'https://inboxs.ir'
 }
 
-/**
- * Organization + WebSite + WebApplication graph for brand–domain grounding.
- * Omits sameAs until we have verified public profile URLs (no inventing).
- */
+/** Organization + WebSite + WebApplication graph for brand–domain grounding. */
 export function buildBrandJsonLdGraph(input: BrandJsonLdInput) {
   const base = siteBase(input.siteUrl)
   const description = input.description.trim()
@@ -43,6 +41,7 @@ export function buildBrandJsonLdGraph(input: BrandJsonLdInput) {
           '@type': 'Country',
           name: 'Iran',
         },
+        sameAs: [...INBOX_ORGANIZATION_SAME_AS],
       },
       {
         '@type': 'WebSite',

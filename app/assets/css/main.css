@@ -5017,6 +5017,7 @@
   .canva-public-footer a { padding-inline:0 !important }
   .canva-public-footer > div:last-child { color:#6b6b67; font-weight:400 }
   .canva-public-footer > div.mb-2 { margin-bottom:0 }
+  .canva-public-footer .public-footer-trust { margin-bottom:0; gap:12px !important }
 }
 
 /* owner-settings — SoT cxbox panels: stacked fields, small gray labels, flat panels */

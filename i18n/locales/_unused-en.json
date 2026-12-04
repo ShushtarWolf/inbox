@@ -663,6 +663,9 @@
     "submit": "Submit review",
     "thanks": "Thanks for your review!"
   },
+  "footer": {
+    "instagramAriaLabel": "Inboxs on Instagram"
+  },
   "contact": {
     "us": "Contact us",
     "title": "Contact us",
