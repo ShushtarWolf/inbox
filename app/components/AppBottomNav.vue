@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isNavItemActive, type NavItem } from '#shared/nav.ts'
+import { primaryNavAriaCurrent } from '#shared/primaryNavA11y.ts'
 
 const NuxtLink = resolveComponent('NuxtLink')
 
@@ -7,12 +8,16 @@ const props = withDefaults(defineProps<{
   items: NavItem[]
   maxWidthClass?: string
   dark?: boolean
+  landmarkLabel?: string
 }>(), {
   maxWidthClass: 'max-w-lg',
   dark: false,
 })
 
+const { t } = useI18n()
 const route = useRoute()
+
+const navAriaLabel = computed(() => props.landmarkLabel ?? t('nav.landmarkBottom'))
 
 const linkItems = computed(() => props.items.filter((item) => !item.action))
 
@@ -33,6 +38,7 @@ function isActive(to: string) {
 
 <template>
   <nav
+    :aria-label="navAriaLabel"
     class="fixed inset-x-0 bottom-0 z-50 border-t pb-[var(--sz-safe-bottom)] shadow-venus-sm"
     :class="[
       'min-[431px]:hidden',
@@ -54,6 +60,7 @@ function isActive(to: string) {
         v-for="item in items"
         :key="item.to + item.label"
         v-bind="item.action ? { type: 'button' } : { to: item.to }"
+        :aria-current="item.action ? undefined : primaryNavAriaCurrent(isActive(item.to), false)"
         class="relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 py-3 text-center text-xs font-medium leading-tight transition-colors"
         :class="[
           scrollLayout
