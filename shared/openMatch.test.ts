@@ -11,6 +11,7 @@ import {
   isOpenMatchClubAllowlistActive,
   isOpenMatchSplitEnabled,
   MIN_OPEN_MATCH_FILL_CUTOFF_MINUTES,
+  nextOpenMatchSeatIndex,
   openMatchFillCutoffMinutes,
   openMatchFillCutoffMinutesForMode,
   parseOpenMatchClubAllowlist,
@@ -151,6 +152,13 @@ describe('openMatch', () => {
     )
     expect(shares[0]).toBe(150_001)
     expect(shares.reduce((a, b) => a + b, 0)).toBe(total)
+  })
+
+  it('picks lowest free seat from remaining share amounts', () => {
+    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001])).toBe(1)
+    expect(nextOpenMatchSeatIndex(600_000, 4, [150_000, 150_000])).toBe(2)
+    // Host (remainder seat) + one equal seat left → next free is seat 1.
+    expect(nextOpenMatchSeatIndex(600_001, 4, [150_001, 150_000])).toBe(1)
   })
 
   it('filters list compatibility for viewer level', () => {

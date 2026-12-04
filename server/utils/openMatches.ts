@@ -13,9 +13,11 @@ import {
   defaultMaxPlayersForSportSlug,
   isOpenMatchEnabled,
   isOpenMatchSplitEnabled,
+  nextOpenMatchSeatIndex,
   openMatchJoinIdempotencyKey,
   splitSlotPriceToman,
 } from '#shared/openMatch.ts'
+import { minutesUntilSlotStart } from '#shared/localDate.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { assertSlotBookable } from './reservations'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
@@ -165,10 +167,8 @@ export async function createOpenMatch(opts: {
       8,
     ),
   )
-  // SPLIT_ONLINE uses a fixed maxPlayers toman split — confirm needs a full paid roster.
-  const minPlayers = opts.paymentMode === 'SPLIT_ONLINE'
-    ? maxPlayers
-    : Math.max(2, Math.min(opts.minPlayers || 2, maxPlayers))
+  // Full roster before confirm (HOST_PAYS and SPLIT) — join stays open until maxPlayers.
+  const minPlayers = maxPlayers
 
   const fillBlock = assertOpenMatchFillCutoffAllowsCreate({
     slotDate: slot.date,
@@ -341,8 +341,9 @@ export async function listOpenMatches(filters: {
   viewerUserId?: string
 }) {
   assertProductEnabled()
+  // CONFIRMED only when still joinable (below max) — with minPlayers=maxPlayers, CONFIRMED means full.
   const where: Prisma.OpenMatchWhereInput = {
-    status: { in: ['OPEN', 'FULL', 'CONFIRMED'] },
+    status: { in: ['OPEN', 'FULL'] },
     fillCutoffAt: { gt: new Date() },
   }
   if (filters.sportId) where.sportId = filters.sportId
@@ -560,15 +561,21 @@ export async function joinOpenMatch(opts: {
   if (block) throw createError({ statusCode: 403, statusMessage: block })
 
   const { participant, shareAmount } = await prisma.$transaction(async (tx) => {
-    const liveJoined = await tx.openMatchParticipant.count({
+    const liveJoinedRows = await tx.openMatchParticipant.findMany({
       where: { openMatchId: match.id, status: 'JOINED' },
+      select: { shareAmount: true },
     })
-    if (liveJoined >= match.maxPlayers) {
+    if (liveJoinedRows.length >= match.maxPlayers) {
       throw createError({ statusCode: 403, statusMessage: 'OPEN_MATCH_FULL' })
     }
 
+    const seatIndex = nextOpenMatchSeatIndex(
+      match.slotTotalPrice,
+      match.maxPlayers,
+      liveJoinedRows.map((r) => r.shareAmount),
+    )
     const seatShare = match.paymentMode === 'SPLIT_ONLINE'
-      ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, liveJoined)
+      ? computeShareForParticipant(match.slotTotalPrice, match.maxPlayers, seatIndex)
       : 0
 
     const row = await tx.openMatchParticipant.upsert({
@@ -584,6 +591,7 @@ export async function joinOpenMatch(opts: {
         status: 'JOINED',
         shareAmount: seatShare,
         leftAt: null,
+        paymentId: null,
       },
     })
 
@@ -651,6 +659,18 @@ export async function joinOpenMatch(opts: {
   return { participant, payment, created: true as const }
 }
 
+function assertOpenMatchLeaveOrCancelAllowed(match: {
+  status: string
+  slot: { date: string, startTime: string }
+}) {
+  if (['CANCELLED', 'EXPIRED', 'COMPLETED'].includes(match.status)) {
+    throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
+  }
+  if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
+    throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_SLOT_STARTED' })
+  }
+}
+
 export async function leaveOpenMatch(opts: { openMatchId: string, userId: string }) {
   assertProductEnabled()
   const match = await prisma.openMatch.findUnique({
@@ -659,10 +679,12 @@ export async function leaveOpenMatch(opts: { openMatchId: string, userId: string
       club: { select: { id: true, slug: true } },
       participants: true,
       booking: { include: { payment: true } },
+      slot: { select: { date: true, startTime: true } },
     },
   })
   if (!match) throw createError({ statusCode: 404, statusMessage: 'Not found' })
   assertOpenMatchClubAllowed(match.club)
+  assertOpenMatchLeaveOrCancelAllowed(match)
   if (match.hostUserId === opts.userId) {
     return cancelOpenMatch({ openMatchId: match.id, actorUserId: opts.userId, reason: 'host_left' })
   }
@@ -723,6 +745,15 @@ export async function cancelOpenMatch(opts: {
   assertOpenMatchClubAllowed(match.club)
   if (match.status === 'CANCELLED' || match.status === 'EXPIRED') {
     return { already: true as const }
+  }
+  // System expire / host-share-fail may run after cutoff; athlete host_left still blocked above via leave.
+  if (opts.reason === 'host_left' || opts.actorUserId) {
+    if (match.status === 'COMPLETED') {
+      throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_NOT_CANCELLABLE' })
+    }
+    if (minutesUntilSlotStart(match.slot.date, match.slot.startTime) <= 0) {
+      throw createError({ statusCode: 409, statusMessage: 'OPEN_MATCH_SLOT_STARTED' })
+    }
   }
 
   const refunds: unknown[] = []

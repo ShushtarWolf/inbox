@@ -204,6 +204,26 @@ export function computeShareForParticipant(
   return shares[idx]!
 }
 
+/**
+ * Lowest free seat index given share amounts already held by JOINED players.
+ * Matches amounts greedily so leave/rejoin still covers the fixed maxPlayers split.
+ */
+export function nextOpenMatchSeatIndex(
+  slotTotalPrice: number,
+  maxPlayers: number,
+  joinedShareAmounts: number[],
+): number {
+  const shares = splitSlotPriceToman(slotTotalPrice, maxPlayers)
+  const used = shares.map(() => false)
+  for (const amt of joinedShareAmounts) {
+    const amount = Math.max(0, Math.floor(Number(amt) || 0))
+    const idx = shares.findIndex((s, i) => !used[i] && s === amount)
+    if (idx >= 0) used[idx] = true
+  }
+  const free = used.findIndex((u) => !u)
+  return free >= 0 ? free : Math.max(0, shares.length - 1)
+}
+
 export type OpenMatchListFilters = {
   sportId?: string
   clubId?: string

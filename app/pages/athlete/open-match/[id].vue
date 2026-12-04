@@ -256,7 +256,15 @@ const canJoin = computed(() => {
   if (viewer.value.isJoined) return false
   if (matchCancelled.value) return false
   if (detail.value.openSpots <= 0) return false
+  // Server join only allows OPEN/FULL before confirm; CONFIRMED means full roster.
   if (!['OPEN', 'FULL'].includes(detail.value.match.status)) return false
+  return true
+})
+
+const canLeaveOrCancel = computed(() => {
+  if (!viewer.value?.isJoined || matchCancelled.value) return false
+  if (detail.value?.match.status === 'COMPLETED') return false
+  if (viewer.value.slotEnded) return false
   return true
 })
 </script>
@@ -404,7 +412,7 @@ const canJoin = computed(() => {
           {{ t('openMatch.payShareCta') }}
         </button>
         <button
-          v-if="viewer?.isJoined"
+          v-if="canLeaveOrCancel"
           type="button"
           class="border border-brand-gray-200 px-4 py-2 text-sm text-brand-navy disabled:opacity-50"
           :disabled="actionPending"

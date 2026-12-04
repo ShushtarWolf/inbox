@@ -176,6 +176,8 @@ export function fetchErrorMessage(error: unknown, fallback: string, translate?: 
     OPEN_MATCH_NOT_SPLIT: 'openMatch.errors.notSplit',
     OPEN_MATCH_NOT_READY: 'openMatch.errors.notReady',
     OPEN_MATCH_NOT_COMPLETED: 'openMatch.errors.notCompleted',
+    OPEN_MATCH_NOT_CANCELLABLE: 'openMatch.errors.notCancellable',
+    OPEN_MATCH_SLOT_STARTED: 'openMatch.errors.slotStarted',
     BOOKING_LINK_HOST_PAYS_ONLY: 'openMatch.errors.bookingLinkHostPaysOnly',
   }
   const i18nKey = errorKeyMap[raw]
