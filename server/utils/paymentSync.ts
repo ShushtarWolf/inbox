@@ -61,8 +61,8 @@ export async function supersedePendingTopUpPayments(userId: string, db: DbClient
     if (credited) continue
 
     const meta = parsePaymentMetadata(payment.metadataJson)
-    await db.payment.update({
-      where: { id: payment.id },
+    const claimed = await db.payment.updateMany({
+      where: { id: payment.id, status: 'PENDING_ONLINE' },
       data: {
         status: 'FAILED',
         metadataJson: JSON.stringify({
@@ -72,6 +72,7 @@ export async function supersedePendingTopUpPayments(userId: string, db: DbClient
         }),
       },
     })
+    if (claimed.count !== 1) continue
   }
 }
 
