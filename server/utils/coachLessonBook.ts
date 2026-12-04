@@ -71,7 +71,7 @@ export async function bookCoachLessonsAtomic(input: {
       }> = []
 
       for (const slot of input.slots) {
-        await assertCoachTimeAvailable(input.coachId, slot.date, slot.startTime, tx)
+        await assertCoachTimeAvailable(input.coachId, slot.date, slot.startTime, tx, slot.endTime)
         const price = computeCoachCourtCharge({
           courtPrice: slot.courtPrice,
           startTime: slot.startTime,
