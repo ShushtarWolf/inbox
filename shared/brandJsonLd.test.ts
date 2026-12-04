@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildBrandJsonLdGraph } from './brandJsonLd.ts'
 
 describe('buildBrandJsonLdGraph', () => {
-  it('grounds اینباکس / Inbox to https://inboxs.ir without fake sameAs or reviews', () => {
+  it('grounds اینباکس / Inbox to https://inboxs.ir with verified Instagram sameAs only', () => {
     const graph = buildBrandJsonLdGraph({
       siteUrl: 'https://inboxs.ir/',
       description: 'اینباکس (Inbox) فقط روی https://inboxs.ir — رزرو آنلاین پدل و تنیس.',
@@ -16,7 +16,7 @@ describe('buildBrandJsonLdGraph', () => {
     expect(org.name).toBe('اینباکس')
     expect(org.alternateName).toEqual(['Inbox', 'inbox', 'inboxs'])
     expect(org.url).toBe('https://inboxs.ir')
-    expect(org).not.toHaveProperty('sameAs')
+    expect(org.sameAs).toEqual(['https://www.instagram.com/inboxs.ir'])
     expect(org).not.toHaveProperty('aggregateRating')
     expect(org).not.toHaveProperty('review')
     expect(String(org.description)).toContain('https://inboxs.ir')

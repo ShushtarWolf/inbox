@@ -132,7 +132,8 @@ onMounted(() => {
         ·
         <a href="tel:+989124777927" class="px-1 tabular-nums hover:text-brand-primary" dir="ltr">{{ formatPhone('09124777927') }}</a>
       </p>
-      <div class="mb-2 flex justify-center">
+      <div class="public-footer-trust mb-2 flex flex-wrap items-center justify-center gap-3 min-[431px]:gap-4">
+        <PublicFooterInstagramLink />
         <EnamadBadge />
       </div>
       <!-- Canva p1 slim strip (mobile); fat link row stays desktop -->
