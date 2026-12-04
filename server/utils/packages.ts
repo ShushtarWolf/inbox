@@ -587,19 +587,29 @@ export async function expireStalePendingPackageBookings(now = new Date()) {
   // Pay-at-club seats stay until desk collects or package starts — only online holds expire.
   let expired = 0
   for (const booking of stale) {
-    await prisma.$transaction(async (tx) => {
-      await tx.packageBooking.update({
-        where: { id: booking.id },
+    const claimed = await prisma.$transaction(async (tx) => {
+      const seat = await tx.packageBooking.updateMany({
+        where: {
+          id: booking.id,
+          status: 'PENDING',
+          paymentStatus: { in: ['PENDING_ONLINE', 'FAILED'] },
+        },
         data: { status: 'CANCELLED', cancelledAt: now, paymentStatus: 'FAILED' },
       })
+      if (seat.count !== 1) return false
+
       if (booking.payment && ['PENDING_ONLINE', 'FAILED'].includes(booking.payment.status)) {
-        await tx.payment.update({
-          where: { id: booking.payment.id },
+        await tx.payment.updateMany({
+          where: {
+            id: booking.payment.id,
+            status: { in: ['PENDING_ONLINE', 'FAILED'] },
+          },
           data: { status: 'FAILED' },
         })
       }
+      return true
     })
-    expired += 1
+    if (claimed) expired += 1
   }
   return { expired, scanned: stale.length }
 }

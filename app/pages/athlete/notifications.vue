@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { markAllNotificationsSequential } from '#shared/notificationMarkReadFlow.ts'
+import { fetchErrorMessage } from '~/composables/useFetchError'
+
 definePageMeta({ layout: 'dashboard-athlete', middleware: ['auth', 'role'], role: 'ATHLETE', ssr: false })
 
 const { t } = useI18n()
@@ -16,23 +19,54 @@ const { data, pending, error, refresh } = await useAuthedFetch<{
 }>('/api/notifications')
 
 const marking = ref<string | null>(null)
+const markingAll = ref(false)
+const actionError = ref('')
+
+function clearActionError() {
+  actionError.value = ''
+}
 
 async function markRead(id: string) {
+  if (markingAll.value) return
   marking.value = id
+  clearActionError()
   try {
     await $fetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
     await refresh()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('notifications.markReadFailed'), t)
   } finally {
     marking.value = null
   }
 }
 
 async function markAllRead() {
+  if (markingAll.value || marking.value) return
   const unread = data.value?.notifications.filter((n) => !n.readAt) || []
-  for (const n of unread) {
-    await $fetch(`/api/notifications/${n.id}/read`, { method: 'PATCH' })
+  if (!unread.length) return
+
+  markingAll.value = true
+  clearActionError()
+  try {
+    const result = await markAllNotificationsSequential(unread.map((n) => n.id), (id) =>
+      $fetch(`/api/notifications/${id}/read`, { method: 'PATCH' }),
+    )
+    if (result.ok) {
+      await refresh()
+      return
+    }
+    if (result.partial) {
+      actionError.value = t('notifications.markAllPartial', {
+        done: result.markedCount,
+        total: result.total,
+      })
+      await refresh()
+      return
+    }
+    actionError.value = fetchErrorMessage(result.error, t('notifications.markAllFailed'), t)
+  } finally {
+    markingAll.value = false
   }
-  await refresh()
 }
 </script>
 
@@ -50,14 +84,19 @@ async function markAllRead() {
         <button
           v-if="data?.unreadCount"
           type="button"
-          class="bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur"
+          class="bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur disabled:opacity-50"
           style="border-radius: var(--sz-canva-radius);"
+          :disabled="markingAll"
           @click="markAllRead"
         >
           {{ t('notifications.markAllRead') }}
         </button>
       </div>
     </section>
+
+    <p v-if="actionError" class="text-sm text-brand-primary" role="alert">
+      {{ actionError }}
+    </p>
 
     <AppAsyncState :pending="pending" :error="error" skeleton-variant="default">
       <div v-if="!data?.notifications.length" class="canva-panel text-center text-sm text-brand-gray-600">
@@ -81,8 +120,8 @@ async function markAllRead() {
             <button
               v-if="!item.readAt"
               type="button"
-              class="shrink-0 text-xs font-bold text-brand-primary"
-              :disabled="marking === item.id"
+              class="shrink-0 text-xs font-bold text-brand-primary disabled:opacity-50"
+              :disabled="marking === item.id || markingAll"
               @click="markRead(item.id)"
             >
               {{ t('notifications.markRead') }}
