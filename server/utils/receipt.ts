@@ -24,6 +24,12 @@ export function receiptUrlForBooking(bookingId: string) {
   return `${siteUrl().replace(/\/$/, '')}${receiptPath(token)}`
 }
 
+/** Public receipt / pay-return URL for a class-package seat. */
+export function receiptUrlForPackageBooking(packageBookingId: string) {
+  const token = signReceiptToken(`packageBooking:${packageBookingId}`, receiptSigningSecret())
+  return `${siteUrl().replace(/\/$/, '')}${receiptPath(token)}`
+}
+
 export function payUrlForPin(pin: string) {
   return `${siteUrl().replace(/\/$/, '')}${payPath(pin)}`
 }

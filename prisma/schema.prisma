@@ -1009,6 +1009,8 @@ model PackageDraft {
   capacity   Int           @default(8)
   price      Int
   discount   Int           @default(0)
+  /** Club → coach wage for this class (report-only until settlement wires package fees). */
+  coachFee   Int           @default(0)
   level      Int?
   status     PackageStatus @default(DRAFT)
   startDate  String?

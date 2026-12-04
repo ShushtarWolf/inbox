@@ -108,6 +108,45 @@ export default defineEventHandler(async (event) => {
       take: txLimit,
     })
     : coachSessions
+  const packageBookingInclude = {
+    payment: true,
+    athlete: { select: { name: true, nameFamily: true, phone: true } },
+    package: {
+      select: {
+        id: true,
+        title: true,
+        startDate: true,
+        finishDate: true,
+        coachFee: true,
+        coach: { select: { id: true, nameFa: true, nameEn: true } },
+      },
+    },
+  } as const
+  // Date filter for packages uses class startDate (string YYYY-MM-DD), not createdAt.
+  const packageBookings = await prisma.packageBooking.findMany({
+    where: {
+      package: {
+        clubId: club.id,
+        ...(statDate ? { startDate: statDate } : {}),
+      },
+    },
+    include: packageBookingInclude,
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  })
+  const listPackageBookings = wideList
+    ? await prisma.packageBooking.findMany({
+      where: {
+        package: {
+          clubId: club.id,
+          ...(listDate ? { startDate: listDate } : {}),
+        },
+      },
+      include: packageBookingInclude,
+      orderBy: { createdAt: 'desc' },
+      take: txLimit,
+    })
+    : packageBookings
   const contacts = await prisma.contact.findMany({ where: { clubId: club.id } })
   const waitlistEntries = await prisma.waitlistEntry.findMany({ where: { clubId: club.id } })
   const courts = await prisma.court.findMany({ where: { clubId: club.id }, include: { slots: true } })
@@ -143,6 +182,18 @@ export default defineEventHandler(async (event) => {
     return financeIncomeAmount(session.payment, session.price, {
       bookingStatus: session.status,
       paymentStatus: paymentStatusOf(session),
+    })
+  }
+
+  function amountOfPackageSeat(seat: {
+    status?: string
+    payment?: { amount: number; status?: string } | null
+    paymentStatus?: string
+    price: number
+  }) {
+    return financeIncomeAmount(seat.payment, seat.price, {
+      bookingStatus: seat.status,
+      paymentStatus: paymentStatusOf(seat),
     })
   }
 
@@ -189,7 +240,7 @@ export default defineEventHandler(async (event) => {
   const today = todayDateStr()
   const jToday = isoToJalaali(today)
   const monthStart = jalaaliToIso(jToday.jy, jToday.jm, 1)
-  const [revenueBookingRows, revenueSessionRows, detachedKeptRows] = await Promise.all([
+  const [revenueBookingRows, revenueSessionRows, revenuePackageRows, detachedKeptRows, packageCoachFeeRows] = await Promise.all([
     prisma.booking.findMany({
       where: {
         slot: { court: { clubId: club.id } },
@@ -212,6 +263,17 @@ export default defineEventHandler(async (event) => {
         payment: { select: { amount: true, method: true, status: true, metadataJson: true } },
       },
     }),
+    prisma.packageBooking.findMany({
+      where: {
+        package: { clubId: club.id },
+        payment: { isNot: null },
+      },
+      select: {
+        status: true,
+        package: { select: { startDate: true } },
+        payment: { select: { id: true, amount: true, method: true, status: true, metadataJson: true } },
+      },
+    }),
     // Kept-on-cancel money whose cancelled booking was removed by a re-book (staleBooking.ts).
     prisma.payment.findMany({
       where: {
@@ -221,10 +283,31 @@ export default defineEventHandler(async (event) => {
       },
       select: { id: true, amount: true, method: true, status: true, metadataJson: true },
     }),
+    // Recorded class coach wages (report) — not auto-settled to coach wallet in this slice.
+    prisma.packageDraft.findMany({
+      where: {
+        clubId: club.id,
+        status: { not: 'CANCELLED' },
+        coachId: { not: null },
+        coachFee: { gt: 0 },
+      },
+      select: { startDate: true, coachFee: true, status: true },
+    }),
   ])
   const courtRevenueRows = [
     ...revenueBookingRows.map((row) => ({
       date: row.slot.date,
+      paymentId: row.payment!.id,
+      revenue: {
+        amount: row.payment!.amount,
+        method: row.payment!.method,
+        status: row.payment!.status,
+        bookingStatus: row.status,
+        metadataJson: row.payment!.metadataJson,
+      } satisfies RevenueRow,
+    })),
+    ...revenuePackageRows.map((row) => ({
+      date: row.package.startDate || '',
       paymentId: row.payment!.id,
       revenue: {
         amount: row.payment!.amount,
@@ -248,16 +331,28 @@ export default defineEventHandler(async (event) => {
       })),
   ]
   // Coach lesson fees settle to the coach wallet (online) or the coach (cash) — not club money.
-  const coachFeeRows = revenueSessionRows.map((row) => ({
-    date: row.date,
-    revenue: {
-      amount: row.payment!.amount,
-      method: row.payment!.method,
-      status: row.payment!.status,
-      bookingStatus: row.status,
-      metadataJson: row.payment!.metadataJson,
-    } satisfies RevenueRow,
-  }))
+  const coachFeeRows = [
+    ...revenueSessionRows.map((row) => ({
+      date: row.date,
+      revenue: {
+        amount: row.payment!.amount,
+        method: row.payment!.method,
+        status: row.payment!.status,
+        bookingStatus: row.status,
+        metadataJson: row.payment!.metadataJson,
+      } satisfies RevenueRow,
+    })),
+    ...packageCoachFeeRows.map((row) => ({
+      date: row.startDate || '',
+      revenue: {
+        amount: row.coachFee,
+        method: 'CASH' as const,
+        status: 'PAID' as const,
+        bookingStatus: row.status === 'OPEN' ? 'CONFIRMED' : 'PENDING',
+        metadataJson: null,
+      } satisfies RevenueRow,
+    })),
+  ]
   const totalSummary = summarizeCollectedRevenue(courtRevenueRows.map((row) => row.revenue))
   const coachFeesTotal = summarizeCollectedRevenue(coachFeeRows.map((row) => row.revenue))
   // Online net actually credited to the club wallet (after commission, minus clawbacks).
@@ -314,7 +409,7 @@ export default defineEventHandler(async (event) => {
   // Full open receivables (all dates) — never the take:50 period list sample.
   // PaymentStatus enum only — NOT_PAID is PaymentMethod, not status (Prisma rejects it).
   const unpaidStatusIn = ['PAY_AT_CLUB', 'PENDING_AT_CLUB', 'PENDING_ONLINE', 'FAILED'] as const
-  const [unpaidBookingRows, unpaidSessionRows] = await Promise.all([
+  const [unpaidBookingRows, unpaidSessionRows, unpaidPackageRows] = await Promise.all([
     prisma.booking.findMany({
       where: {
         status: { not: 'CANCELLED' },
@@ -348,13 +443,30 @@ export default defineEventHandler(async (event) => {
         payment: { select: { amount: true, status: true } },
       },
     }),
+    prisma.packageBooking.findMany({
+      where: {
+        status: { not: 'CANCELLED' },
+        package: { clubId: club.id },
+        OR: [
+          { payment: { status: { in: [...unpaidStatusIn] } } },
+          { payment: null, paymentStatus: { in: [...unpaidStatusIn] } },
+        ],
+      },
+      select: {
+        paymentStatus: true,
+        price: true,
+        payment: { select: { amount: true, status: true } },
+      },
+    }),
   ])
   const unpaidBookingsOpen = unpaidBookingRows.filter((booking) => isUnpaidPaymentStatus(paymentStatusOf(booking)))
   const unpaidSessionsOpen = unpaidSessionRows.filter((session) => isUnpaidPaymentStatus(paymentStatusOf(session)))
+  const unpaidPackageOpen = unpaidPackageRows.filter((seat) => isUnpaidPaymentStatus(paymentStatusOf(seat)))
   const unpaidAmount =
     unpaidBookingsOpen.reduce((sum, booking) => sum + amountOfBooking(booking), 0)
     + unpaidSessionsOpen.reduce((sum, session) => sum + amountOfSession(session), 0)
-  const unpaid = unpaidBookingsOpen.length + unpaidSessionsOpen.length
+    + unpaidPackageOpen.reduce((sum, seat) => sum + amountOfPackageSeat(seat), 0)
+  const unpaid = unpaidBookingsOpen.length + unpaidSessionsOpen.length + unpaidPackageOpen.length
 
   function reservedStamp(date: string, startTime: string) {
     const time = /^\d{2}:\d{2}/.test(startTime || '') ? startTime.slice(0, 5) : '00:00'
@@ -472,6 +584,46 @@ export default defineEventHandler(async (event) => {
         seasonSessionCount: seriesLedger.seasonSessionCount,
         unpaid: session.status !== 'CANCELLED' && isUnpaidPaymentStatus(paymentStatus),
         ...discountFields(amountOfSession(session), session.payment?.metadataJson),
+      }
+    }),
+    ...listPackageBookings.map((seat) => {
+      const paymentStatus = paymentStatusOf(seat)
+      const coachName = seat.package.coach?.nameFa ? toPersianDigits(seat.package.coach.nameFa) : ''
+      const title = toPersianDigits(seat.package.title)
+      const coachFee = seat.package.coachFee || 0
+      const reservationLabel = coachName
+        ? (coachFee > 0
+            ? `${title} · ${coachName} · دستمزد ${toPersianDigits(String(coachFee))}`
+            : `${title} · ${coachName}`)
+        : title
+      return {
+        id: seat.id,
+        guestName: resolveLinkedGuestDisplayName({
+          userName: seat.athlete?.name,
+          userNameFamily: seat.athlete?.nameFamily,
+        }),
+        guestMobile: seat.athlete?.phone || null,
+        paymentMethod: seat.payment?.method || null,
+        paymentStatus,
+        amount: amountOfPackageSeat(seat),
+        sessionValue: sessionValueOf(seat.payment, seat.price),
+        bookingStatus: seat.status,
+        kind: 'package' as const,
+        bookingKind: 'package' as const,
+        sessionType: seat.package.coach ? ('coach' as const) : ('free' as const),
+        coachId: seat.package.coach?.id || null,
+        coachName: seat.package.coach?.nameFa || null,
+        coachFee,
+        reservationLabel,
+        reservedAt: reservedStamp(seat.package.startDate || localDateString(seat.createdAt), '00:00'),
+        paidAt: paidStamp(paymentStatus, seat.payment?.createdAt),
+        displayStatus: null,
+        comments: null,
+        isRecurring: true,
+        coveredByBookingId: null,
+        seasonSessionCount: null,
+        unpaid: seat.status !== 'CANCELLED' && isUnpaidPaymentStatus(paymentStatus),
+        ...discountFields(amountOfPackageSeat(seat), seat.payment?.metadataJson),
       }
     }),
   ]

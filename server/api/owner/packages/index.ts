@@ -1,5 +1,7 @@
+import type { OwnerPackagePlayerInput } from '#shared/packageSeatPayment.ts'
 import { assertPackagesEnabled, packagesEnabledForEvent } from '../../../utils/packagesGate'
 import { assertDateNotInPast } from '../../../utils/reservations'
+import { createOwnerPackageSeats, publishPackageDraft } from '../../../utils/packages'
 
 export default defineEventHandler(async (event) => {
   const { club, user } = await requireOwnerClub(event, 'calendar')
@@ -11,6 +13,14 @@ export default defineEventHandler(async (event) => {
       include: {
         coach: true,
         court: true,
+        bookings: {
+          where: { status: { not: 'CANCELLED' } },
+          include: {
+            athlete: { select: { id: true, name: true, nameFamily: true, phone: true } },
+            payment: { select: { id: true, amount: true, method: true, status: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         _count: { select: { bookings: true, players: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -23,6 +33,7 @@ export default defineEventHandler(async (event) => {
     capacity?: number
     price?: number
     discount?: number
+    coachFee?: number
     level?: number
     startDate?: string
     finishDate?: string
@@ -33,6 +44,7 @@ export default defineEventHandler(async (event) => {
     timesJson?: string
     days?: string[]
     dayTimes?: Record<string, { start: string; end: string }>
+    players?: OwnerPackagePlayerInput[]
     publish?: boolean
   }>(event)
 
@@ -59,6 +71,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Finish date must be on or after start date' })
   }
 
+  const capacity = Math.max(1, Math.round(Number(body.capacity) || 8))
+  const players = Array.isArray(body.players) ? body.players : []
+  if (players.length > capacity) {
+    throw createError({ statusCode: 409, statusMessage: 'Package is full' })
+  }
+
+  const coachFeeRaw = Math.round(Number(body.coachFee) || 0)
+  const coachFee = body.coachId ? Math.max(0, coachFeeRaw) : 0
+
   const daysJson = body.daysJson
     || (body.days?.length ? JSON.stringify(body.days) : null)
   const timesJson = body.timesJson
@@ -69,9 +90,10 @@ export default defineEventHandler(async (event) => {
       clubId: club.id,
       courtId: body.courtId,
       title: body.title?.trim() || 'پکیج جدید',
-      capacity: body.capacity || 8,
+      capacity,
       price: body.price || 0,
       discount: body.discount || 0,
+      coachFee,
       level: body.level ?? null,
       startDate: body.startDate,
       finishDate: body.finishDate,
@@ -82,21 +104,33 @@ export default defineEventHandler(async (event) => {
       createdByUserId: user.id,
       status: 'DRAFT',
     },
+  })
+
+  let seats: Awaited<ReturnType<typeof createOwnerPackageSeats>> = []
+  if (players.length) {
+    seats = await createOwnerPackageSeats({
+      packageId: draft.id,
+      clubId: club.id,
+      players,
+    })
+  }
+
+  if (body.publish) {
+    const published = await publishPackageDraft({
+      packageId: draft.id,
+      clubId: club.id,
+      actorUserId: user.id,
+    })
+    return { ...published, seats }
+  }
+
+  const full = await prisma.packageDraft.findUniqueOrThrow({
+    where: { id: draft.id },
     include: {
       coach: true,
       court: true,
       _count: { select: { bookings: true, players: true } },
     },
   })
-
-  if (body.publish) {
-    const { publishPackageDraft } = await import('../../../utils/packages')
-    return publishPackageDraft({
-      packageId: draft.id,
-      clubId: club.id,
-      actorUserId: user.id,
-    })
-  }
-
-  return draft
+  return { ...full, seats }
 })

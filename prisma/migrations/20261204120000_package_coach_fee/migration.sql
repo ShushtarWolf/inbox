@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "PackageDraft" ADD COLUMN "coachFee" INTEGER NOT NULL DEFAULT 0;
