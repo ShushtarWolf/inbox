@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Canva p25: personalized athlete home inside phone shell (not public layout). */
+import { buildHomeClubDetailQuery } from '#shared/homeClubDetailQuery.ts'
 import { isPastDate } from '#shared/localDate.ts'
 import { normalizeTod, type TimeOfDayPref } from '#shared/timeOfDay.ts'
 
@@ -107,10 +108,12 @@ function bookingLink(path: '/clubs', querySport?: string) {
 }
 
 function clubHref(slug: string) {
-  const query: Record<string, string> = {}
-  if (date.value) query.date = date.value
-  const todQuery = normalizeTod(tod.value)
-  if (todQuery) query.tod = todQuery
+  const query = buildHomeClubDetailQuery({
+    sport: sport.value,
+    city: city.value,
+    date: date.value,
+    tod: tod.value,
+  })
   return localePath({ path: `/clubs/${slug}`, query })
 }
 
