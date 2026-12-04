@@ -91,6 +91,13 @@ type ClubDetail = {
   descriptionEn?: string
   amenities?: string[]
   phone?: string
+  whatsapp?: string | null
+  instagram?: string | null
+  telegram?: string | null
+  website?: string | null
+  eitaa?: string | null
+  rubika?: string | null
+  bale?: string | null
   openHour?: number | null
   closeHour?: number | null
   testimonials?: Array<{ id: string; authorName: string; rating: number; body: string }>
@@ -1547,6 +1554,7 @@ async function shareClub() {
                 <p class="canva-club-more-label">{{ t('clubs.contactLabel') }}</p>
                 <a class="canva-club-more-value canva-club-detail-link" dir="ltr" :href="`tel:${club.phone}`">{{ formatPhone(club.phone) }}</a>
               </div>
+              <AppClubSocialLinks :club="club" />
             </div>
             <div class="canva-club-more-map">
               <iframe

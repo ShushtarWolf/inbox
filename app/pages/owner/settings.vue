@@ -37,6 +37,12 @@ interface OwnerSettingsClub {
   receiptPhone?: string | null
   bookingNotifyPhone?: string | null
   whatsapp?: string | null
+  instagram?: string | null
+  telegram?: string | null
+  website?: string | null
+  eitaa?: string | null
+  rubika?: string | null
+  bale?: string | null
   image?: string | null
   openHour?: number
   closeHour?: number
@@ -182,6 +188,12 @@ const form = reactive({
   receiptPhone: '',
   bookingNotifyPhone: '',
   whatsapp: '',
+  instagram: '',
+  telegram: '',
+  website: '',
+  eitaa: '',
+  rubika: '',
+  bale: '',
   image: '',
   amenities: [] as string[],
   sessionDurations: [60] as number[],
@@ -335,6 +347,12 @@ function applyClubData() {
   form.receiptPhone = club.receiptPhone || ''
   form.bookingNotifyPhone = club.bookingNotifyPhone || ''
   form.whatsapp = club.whatsapp || ''
+  form.instagram = club.instagram || ''
+  form.telegram = club.telegram || ''
+  form.website = club.website || ''
+  form.eitaa = club.eitaa || ''
+  form.rubika = club.rubika || ''
+  form.bale = club.bale || ''
   loadedImage = club.image || null
   form.image = club.image || ''
   const allowedSlugs = new Set<string>(COURT_FACILITY_OPTIONS.map((item) => item.slug))
@@ -368,6 +386,12 @@ function formSnapshot() {
     receiptPhone: form.receiptPhone,
     bookingNotifyPhone: form.bookingNotifyPhone,
     whatsapp: form.whatsapp,
+    instagram: form.instagram,
+    telegram: form.telegram,
+    website: form.website,
+    eitaa: form.eitaa,
+    rubika: form.rubika,
+    bale: form.bale,
     image: form.image,
     amenities: [...form.amenities],
     sessionDurations: [...form.sessionDurations],
@@ -634,6 +658,12 @@ async function save() {
       receiptPhone: form.receiptPhone || null,
       bookingNotifyPhone: form.bookingNotifyPhone || null,
       whatsapp: form.whatsapp || null,
+      instagram: form.instagram || null,
+      telegram: form.telegram || null,
+      website: form.website || null,
+      eitaa: form.eitaa || null,
+      rubika: form.rubika || null,
+      bale: form.bale || null,
       amenitiesJson: JSON.stringify(form.amenities),
       sessionDurationsJson: JSON.stringify(form.sessionDurations),
       // Calendar grid uses this DB field; keep it synced to the shortest allowed duration.
@@ -825,16 +855,10 @@ const courtFormTitle = computed(() => {
               referrerpolicy="no-referrer-when-downgrade"
             />
           </div>
-          <div class="grid grid-cols-2 gap-2 owner-settings-pair">
-            <label class="block text-sm">
-              <span class="mb-1 block font-bold">{{ t('common.mobile') }}</span>
-              <input v-model="form.phone" dir="ltr" class="neo-input tabular-nums">
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1 block font-bold">{{ t('common.whatsapp') }}</span>
-              <input v-model="form.whatsapp" dir="ltr" class="neo-input tabular-nums">
-            </label>
-          </div>
+          <label class="block text-sm">
+            <span class="mb-1 block font-bold">{{ t('common.mobile') }}</span>
+            <input v-model="form.phone" dir="ltr" class="neo-input tabular-nums">
+          </label>
           <label class="block text-sm">
             <span class="mb-1 block font-bold">{{ t('owner.settingsPage.receiptPhone') }}</span>
             <input v-model="form.receiptPhone" dir="ltr" inputmode="tel" class="neo-input tabular-nums" :placeholder="form.phone">
@@ -845,6 +869,43 @@ const courtFormTitle = computed(() => {
             <input v-model="form.bookingNotifyPhone" dir="ltr" inputmode="tel" class="neo-input tabular-nums">
             <span class="mt-1 block text-xs opacity-70">{{ t('owner.settingsPage.bookingNotifyPhoneHint') }}</span>
           </label>
+        </div>
+
+        <div class="canva-panel space-y-3">
+          <div>
+            <h2 class="font-bold text-brand-navy">{{ t('owner.settingsPage.socialLinks') }}</h2>
+            <p class="mt-1 text-sm text-brand-gray-600">{{ t('owner.settingsPage.socialLinksHint') }}</p>
+          </div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialInstagram') }}</span>
+              <input v-model="form.instagram" dir="ltr" class="neo-input" autocomplete="off" placeholder="@club">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialTelegram') }}</span>
+              <input v-model="form.telegram" dir="ltr" class="neo-input" autocomplete="off" placeholder="@channel">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('common.whatsapp') }}</span>
+              <input v-model="form.whatsapp" dir="ltr" class="neo-input tabular-nums" inputmode="tel">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialWebsite') }}</span>
+              <input v-model="form.website" dir="ltr" class="neo-input" autocomplete="off" placeholder="https://">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialEitaa') }}</span>
+              <input v-model="form.eitaa" dir="ltr" class="neo-input" autocomplete="off">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialRubika') }}</span>
+              <input v-model="form.rubika" dir="ltr" class="neo-input" autocomplete="off">
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1 block font-bold">{{ t('owner.settingsPage.socialBale') }}</span>
+              <input v-model="form.bale" dir="ltr" class="neo-input" autocomplete="off">
+            </label>
+          </div>
         </div>
 
         <!-- مدت سانس‌ها -->
