@@ -145,6 +145,9 @@ export async function previewWeeklyUnblock(opts: {
   for (const row of occurrences) {
     const startTime = formatHour(hourFromTime(row.startTime))
     const date = row.date
+    if (isSlotStartInPast(date, startTime)) {
+      continue
+    }
     await ensureSlotsForDate(opts.clubId, date)
     const existing = await prisma.slot.findFirst({
       where: { courtId: row.courtId, date, startTime, displayStatus: { not: 'CANCELLED' } },
