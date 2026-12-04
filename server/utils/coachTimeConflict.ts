@@ -1,20 +1,57 @@
 import type { Prisma } from '@prisma/client'
+import { addOneHour } from './reservations'
 
-type Db = Pick<Prisma.TransactionClient, 'coachSession' | 'booking'>
+type Db = Pick<Prisma.TransactionClient, 'coachSession' | 'booking' | '$queryRaw'>
 
 export type CoachTimeConflict =
   | { kind: 'coach_session'; sessionId: string }
   | { kind: 'court_booking'; bookingId: string }
 
-/** Active coach commitment at an exact slot start (marketplace session or court-tagged booking). */
+/** HH:MM half-open interval overlap (lexicographic compare is safe for zero-padded times). */
+export function findCoachAvailabilityForSession(
+  availability: Array<{ dayOfWeek: number; startTime: string; endTime: string }>,
+  dayOfWeek: number,
+  sessionStart: string,
+  sessionEnd: string,
+) {
+  return availability.find((item) =>
+    item.dayOfWeek === dayOfWeek
+    && item.startTime <= sessionStart
+    && item.endTime >= sessionEnd,
+  )
+}
+
+export function coachTimeIntervalsOverlap(
+  existingStart: string,
+  existingEnd: string,
+  requestedStart: string,
+  requestedEnd: string,
+): boolean {
+  return existingStart < requestedEnd && existingEnd > requestedStart
+}
+
+async function lockCoachRow(coachId: string, db: Db) {
+  if ('$queryRaw' in db && typeof db.$queryRaw === 'function') {
+    await db.$queryRaw`SELECT id FROM "Coach" WHERE id = ${coachId} FOR UPDATE`
+  }
+}
+
+/** Active coach commitment overlapping an interval (marketplace session or court-tagged booking). */
 export async function findCoachTimeConflict(
   coachId: string,
   date: string,
   startTime: string,
+  endTime: string = addOneHour(startTime),
   db: Db = prisma,
 ): Promise<CoachTimeConflict | null> {
   const session = await db.coachSession.findFirst({
-    where: { coachId, date, startTime, status: { not: 'CANCELLED' } },
+    where: {
+      coachId,
+      date,
+      status: { not: 'CANCELLED' },
+      startTime: { lt: endTime },
+      endTime: { gt: startTime },
+    },
     select: { id: true },
   })
   if (session) return { kind: 'coach_session', sessionId: session.id }
@@ -23,7 +60,11 @@ export async function findCoachTimeConflict(
     where: {
       coachId,
       status: { not: 'CANCELLED' },
-      slot: { date, startTime },
+      slot: {
+        date,
+        startTime: { lt: endTime },
+        endTime: { gt: startTime },
+      },
     },
     select: { id: true },
   })
@@ -37,8 +78,10 @@ export async function assertCoachTimeAvailable(
   date: string,
   startTime: string,
   db: Db = prisma,
+  endTime: string = addOneHour(startTime),
 ) {
-  const conflict = await findCoachTimeConflict(coachId, date, startTime, db)
+  await lockCoachRow(coachId, db)
+  const conflict = await findCoachTimeConflict(coachId, date, startTime, endTime, db)
   if (conflict) {
     throw createError({
       statusCode: 409,

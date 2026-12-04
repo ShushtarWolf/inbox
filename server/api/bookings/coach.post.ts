@@ -11,7 +11,7 @@ import { isUniqueConstraintError } from '../../utils/prismaErrors'
 import { requireOnlinePaymentsForAthlete } from '../../utils/requireOnlinePayments'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { addOneHour, canManageReservation, assertSlotBookable } from '../../utils/reservations'
-import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
+import { assertCoachTimeAvailable, findCoachAvailabilityForSession } from '../../utils/coachTimeConflict'
 import { receiptSigningSecret } from '../../utils/receipt'
 
 export default defineEventHandler(async (event) => {
@@ -36,8 +36,12 @@ export default defineEventHandler(async (event) => {
   if (!coach.isBookable) throw createError({ statusCode: 409, statusMessage: 'Coach is not bookable' })
 
   const dayOfWeek = new Date(`${body.date}T00:00:00`).getDay()
-  const availability = coach.availability.find((item) =>
-    item.dayOfWeek === dayOfWeek && item.startTime <= body.startTime! && item.endTime > body.startTime!,
+  const sessionEnd = addOneHour(body.startTime!)
+  const availability = findCoachAvailabilityForSession(
+    coach.availability,
+    dayOfWeek,
+    body.startTime!,
+    sessionEnd,
   )
   if (!availability) {
     throw createError({ statusCode: 409, statusMessage: 'Coach is not available at this time' })
@@ -46,19 +50,18 @@ export default defineEventHandler(async (event) => {
   if (!canManageReservation(body.date, body.startTime, coach.club?.rescheduleWindowHours ?? 24)) {
     throw createError({ statusCode: 409, statusMessage: 'BOOKING_TOO_SOON' })
   }
-  await assertCoachTimeAvailable(coach.id, body.date, body.startTime)
-
   const paymentFields = initialPlatformPaymentFields(coach.sessionPrice)
   let session
   try {
     session = await prisma.$transaction(async (tx) => {
+      await assertCoachTimeAvailable(coach.id, body.date, body.startTime, tx, sessionEnd)
       const created = await tx.coachSession.create({
         data: {
           coachId: coach.id,
           athleteId: user.id,
           date: body.date,
           startTime: body.startTime,
-          endTime: addOneHour(body.startTime),
+          endTime: sessionEnd,
           price: coach.sessionPrice,
           paymentStatus: paymentFields.paymentStatus,
         },
