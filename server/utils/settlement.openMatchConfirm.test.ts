@@ -50,6 +50,12 @@ vi.mock('#shared/deskPaidGuard.ts', async (importOriginal) => {
   return { ...actual }
 })
 
+vi.mock('./moneyJobs', () => ({
+  enqueueMoneyJobsForPaidPayment: vi.fn().mockResolvedValue({ enqueued: 0 }),
+  markMoneyJobsDoneForPaidPayment: vi.fn(),
+  processPendingMoneyJobs: vi.fn(),
+}))
+
 const { settleOpenMatchOnConfirm } = await import('./settlement')
 
 describe('settleOpenMatchOnConfirm', () => {

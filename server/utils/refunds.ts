@@ -62,9 +62,14 @@ async function persistPaymentMeta(paymentId: string, meta: Record<string, unknow
 export async function ensureOwnerSettledBeforeCancel(paymentId: string, db: DbClient = prisma) {
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
-    select: { id: true, status: true, method: true },
+    select: { id: true, status: true, method: true, purpose: true, metadataJson: true },
   })
   if (!payment || payment.status !== 'PAID' || payment.method === 'CASH') return null
+  // Open-match athlete shares never settle the club — club credit is the match settlement row.
+  if (payment.purpose === 'open_match') {
+    const meta = parsePaymentMetadata(payment.metadataJson)
+    if (meta.openMatchSettlement !== true) return null
+  }
   return creditOwnerForPaidPayment(payment.id, undefined, db)
 }
 
@@ -222,10 +227,14 @@ export async function refundPaymentForCancellation(options: {
   // Always REFUNDED (terminal). Partial shares live in refundBps / refundedAmount —
   // a PARTIALLY_REFUNDED status was skipped by finance/wallet filters and SEP protectors.
 
+  const deferredOpenMatchShare = payment.purpose === 'open_match'
+    && existingMeta.openMatchSettlement !== true
+
   const apply = async (tx: DbClient) => {
     // Settle first (idempotent) so the clawback below — or the club's kept share on a partial
     // refund — always has a ledger row to act on and shows in owner finance.
-    if (!gatewayRefunded) {
+    // Deferred open-match shares never settle the club (match settlement row does).
+    if (!gatewayRefunded && !deferredOpenMatchShare) {
       await ensureOwnerSettledBeforeCancel(payment.id, tx)
     }
 
@@ -271,6 +280,9 @@ export async function refundPaymentForCancellation(options: {
         metadataJson: JSON.stringify(nextMeta),
       },
     })
+
+    // Share rails have no club ledger — clawback belongs on the match settlement payment.
+    if (deferredOpenMatchShare) return
 
     // A card reverse already returned the full charge, whatever refundBps says.
     if (refundBps >= 10_000 || gatewayRefunded) {

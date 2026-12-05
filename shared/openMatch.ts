@@ -172,6 +172,11 @@ export function openMatchJoinIdempotencyKey(
   return attemptSuffix ? `${base}:${attemptSuffix}` : base
 }
 
+/** One club settlement payment per SPLIT match (booking-linked or booking-free). */
+export function openMatchSettlementIdempotencyKey(openMatchId: string): string {
+  return `open-match-settle:${openMatchId}`
+}
+
 export type OpenMatchJoinGuardInput = {
   userGender: string | null | undefined
   courtAudience: string

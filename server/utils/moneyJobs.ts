@@ -1,8 +1,9 @@
 import type { Prisma } from '@prisma/client'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { isWalletTopUpPayment } from '#shared/walletTopUp.ts'
 import { notifyAdminSms } from './adminNotify'
 import { prisma } from './prisma'
-import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { creditOwnerForPaidPayment } from './settlement'
 import { promoteSplitPayAmountOnPaid } from './splitPayWallet'
 import { creditWalletForTopUpPayment } from './wallet'
@@ -27,7 +28,11 @@ export async function enqueueMoneyJobsForPaidPayment(
     types.push('TOPUP_CREDIT')
   }
   else if (payment.purpose === 'open_match') {
-    // Share rails settle once on match confirm — do not enqueue per-share SETTLE.
+    // Athlete shares stay deferred. Club settlement rows (openMatchSettlement) may enqueue SETTLE.
+    const meta = parsePaymentMetadata(payment.metadataJson)
+    if (meta.openMatchSettlement === true && canSettleOwnerForPaidPayment(payment)) {
+      types.push('SETTLE')
+    }
   }
   else if (canSettleOwnerForPaidPayment(payment)) {
     types.push('SETTLE')

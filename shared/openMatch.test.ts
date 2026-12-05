@@ -15,6 +15,7 @@ import {
   openMatchFillCutoffMinutes,
   openMatchFillCutoffMinutesForMode,
   openMatchJoinIdempotencyKey,
+  openMatchSettlementIdempotencyKey,
   parseOpenMatchClubAllowlist,
   splitSlotPriceToman,
   viewerLevelCompatibleWithOpenMatch,
@@ -176,5 +177,9 @@ describe('openMatch', () => {
     expect(base).toBe('open-match:om:user:part')
     expect(attempt).toBe('open-match:om:user:part:abc123')
     expect(attempt).not.toBe(base)
+  })
+
+  it('uses a stable club settlement idempotency key per match', () => {
+    expect(openMatchSettlementIdempotencyKey('om-99')).toBe('open-match-settle:om-99')
   })
 })
