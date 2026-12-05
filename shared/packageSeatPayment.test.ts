@@ -30,6 +30,15 @@ describe('resolveOwnerPackageSeatPrice', () => {
   it('rejects negative', () => {
     expect(() => resolveOwnerPackageSeatPrice(pkg, { price: -1 })).toThrow('INVALID_SEAT_PRICE')
   })
+
+  it('treats blank/NaN as list price (not free)', () => {
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: '' as unknown as number })).toBe(800_000)
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: Number.NaN })).toBe(800_000)
+  })
+
+  it('allows explicit zero complimentary seat', () => {
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: 0 })).toBe(0)
+  })
 })
 
 describe('resolveOwnerPackageSeatPayment', () => {

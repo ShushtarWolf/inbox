@@ -1,7 +1,10 @@
 import { assertPackagesEnabled } from '../../../../../utils/packagesGate'
-import { countActivePackageSeats, lockPackageRow } from '../../../../../utils/packages'
-import { ensureAthleteUserForOwnerDesk } from '../../../../../utils/phoneAuth'
+import { createOwnerPackageSeats } from '../../../../../utils/packages'
 
+/**
+ * Legacy path: add one unpaid CASH / OPEN seat as a PackageBooking (+ Payment).
+ * Does not create free PackagePlayer rows.
+ */
 export default defineEventHandler(async (event) => {
   assertPackagesEnabled(event)
   const { club } = await requireOwnerClub(event, 'calendar')
@@ -18,31 +21,24 @@ export default defineEventHandler(async (event) => {
   if (!body.guestName?.trim()) {
     throw createError({ statusCode: 400, statusMessage: 'guestName required' })
   }
-
-  const linkedUser = body.guestMobile?.trim() && !body.athleteId
-    ? await ensureAthleteUserForOwnerDesk(body.guestMobile, { name: body.guestName })
-    : null
-
-  return prisma.$transaction(async (tx) => {
-    await lockPackageRow(tx, packageId)
-    const pkg = await tx.packageDraft.findFirst({
-      where: { id: packageId, clubId: club.id },
+  if (!body.guestMobile?.trim()) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'guestMobile required for package seat payment',
     })
-    if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
+  }
 
-    const seats = await countActivePackageSeats(pkg.id, tx)
-    if (seats >= pkg.capacity) {
-      throw createError({ statusCode: 409, statusMessage: 'Package is full' })
-    }
-
-    return tx.packagePlayer.create({
-      data: {
-        packageId: pkg.id,
-        guestName: body.guestName!.trim(),
-        guestMobile: body.guestMobile?.trim() || null,
-        level: body.level ?? null,
-        athleteId: body.athleteId || linkedUser?.id || null,
-      },
-    })
+  const seats = await createOwnerPackageSeats({
+    packageId,
+    clubId: club.id,
+    players: [{
+      guestName: body.guestName.trim(),
+      guestMobile: body.guestMobile.trim(),
+      paymentMethod: 'CASH',
+      paymentStatus: 'PAY_AT_CLUB',
+      seatKind: 'OPEN',
+    }],
   })
+
+  return seats[0] || null
 })

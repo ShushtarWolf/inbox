@@ -156,9 +156,10 @@ export function financeRowTypeOf(tx: {
   isRecurring?: boolean | null
 }): FinanceRowType {
   if (tx.displayStatus === 'BLOCKED' || tx.bookingStatus === 'BLOCKED') return 'blocked'
-  if (tx.isRecurring) return 'season'
   const kind = financeBookingKindOf(tx)
+  // Package class seats before season — they must not badge as فصلی.
   if (kind === 'package') return 'package'
+  if (tx.isRecurring) return 'season'
   if (kind === 'coach') return 'coach'
   return 'reserved'
 }
@@ -250,6 +251,8 @@ export function selectFinanceTransactions<T extends FinanceTxTimes>(rows: T[], q
     if (payment !== 'all' && tx.kind === 'slot') return false
     if (query.hideCoach && tx.kind === 'coach') return false
     if (!query.hideCoach && session !== 'all') {
+      // Package seats use bookingKind / seatKind filters — not coach/free session chips.
+      if (financeBookingKindOf(tx) === 'package') return false
       const coach = isCoachFinanceTx(tx)
       if (session === 'coach' ? !coach : coach) return false
     }

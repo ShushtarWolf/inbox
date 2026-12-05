@@ -3156,6 +3156,10 @@
       "errorPreview": "بررسی تداخل انجام نشد.",
       "errorPublish": "انتشار پکیج انجام نشد.",
       "errorCancel": "لغو پکیج انجام نشد.",
+      "cancelConfirmTitle": "لغو پکیج؟",
+      "cancelConfirmBody": "«{title}» لغو می‌شود. {seats} صندلی فعال ({paid} پرداخت‌شده، {unpaid} پرداخت‌نشده) لغو و در صورت نیاز استرداد می‌شوند و سانس‌های زمین آزاد می‌گردند.",
+      "cancelConfirmCta": "لغو پکیج و استرداد",
+      "cancelling": "در حال لغو…",
       "errorMarkPaid": "ثبت پرداخت نقدی انجام نشد.",
       "status": {
         "DRAFT": "پیش‌نویس",

@@ -94,6 +94,21 @@ describe('selectFinanceTransactions', () => {
     expect(selectFinanceTransactions(rows, { guest: '۰۹۱۲۰۰۰۰۰۰۱' }).map((tx) => tx.guestName)).toEqual(['علی'])
   })
 
+  it('excludes package seats from coach/free session chips', () => {
+    const listed: FinanceTxTimes[] = [
+      {
+        ...rows[1]!,
+        bookingKind: 'package',
+        sessionType: 'coach',
+        packageSeatKind: 'STUDENT',
+      },
+      rows[2]!,
+    ]
+    expect(selectFinanceTransactions(listed, { session: 'coach' }).map((tx) => tx.guestName)).toEqual(['رضا'])
+    expect(selectFinanceTransactions(listed, { session: 'free' }).map((tx) => tx.guestName)).toEqual([])
+    expect(selectFinanceTransactions(listed, { bookingKind: 'package' }).map((tx) => tx.guestName)).toEqual(['سارا'])
+  })
+
   it('filters package seat kind (دانشجو / آزاد) and ignores non-package rows', () => {
     const listed = rows.map((tx, index) => ({
       ...tx,
@@ -270,6 +285,12 @@ describe('selectFinanceTransactions', () => {
     expect(financeRowTypeOf({ displayStatus: 'BLOCKED', bookingStatus: 'CONFIRMED' })).toBe('blocked')
     expect(financeRowTypeOf({ displayStatus: 'RESERVED', isRecurring: true, bookingKind: 'normal' })).toBe('season')
     expect(financeRowTypeOf({ displayStatus: 'RESERVED', bookingKind: 'package' })).toBe('package')
+    expect(financeRowTypeOf({
+      displayStatus: 'RESERVED',
+      bookingKind: 'package',
+      isRecurring: true,
+      sessionType: 'coach',
+    })).toBe('package')
     expect(financeRowTypeOf({ kind: 'coach', bookingKind: 'coach' })).toBe('coach')
     expect(financeRowTypeOf({ displayStatus: 'RESERVED', bookingKind: 'normal' })).toBe('reserved')
     expect(isBlockedFinanceTx({ displayStatus: 'BLOCKED' })).toBe(true)

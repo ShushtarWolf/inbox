@@ -47,8 +47,15 @@ export function resolveOwnerPackageSeatPrice(
   if (player.price === null || player.price === undefined) {
     return packageListSeatPrice(pkg)
   }
+  // Cleared number inputs become '' — treat as omit (list price), not free.
+  if (player.price === ('' as unknown as number)) {
+    return packageListSeatPrice(pkg)
+  }
   const n = Math.round(Number(player.price))
-  if (!Number.isFinite(n) || n < 0) {
+  if (!Number.isFinite(n)) {
+    return packageListSeatPrice(pkg)
+  }
+  if (n < 0) {
     throw new Error('INVALID_SEAT_PRICE')
   }
   return n
