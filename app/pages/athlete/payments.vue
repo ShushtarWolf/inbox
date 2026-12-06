@@ -79,6 +79,8 @@ const statusChips: Array<{ value: AthletePayStatusFilter, labelKey: string }> = 
   { value: 'all', labelKey: 'athlete.paymentFilterAll' },
   { value: 'paid', labelKey: 'athlete.paymentFilterPaid' },
   { value: 'unpaid', labelKey: 'athlete.paymentFilterUnpaid' },
+  { value: 'failed', labelKey: 'athlete.paymentFilterFailed' },
+  { value: 'cancelled', labelKey: 'athlete.paymentFilterCancelled' },
 ]
 
 const methodChips: Array<{ value: AthletePayMethodFilter, labelKey: string }> = [

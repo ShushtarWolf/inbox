@@ -690,6 +690,8 @@
     "paymentFilterAll": "همه",
     "paymentFilterPaid": "پرداخت شده",
     "paymentFilterUnpaid": "پرداخت نشده",
+    "paymentFilterFailed": "پرداخت ناموفق",
+    "paymentFilterCancelled": "لغو شده",
     "paymentFilterCash": "نقدی",
     "paymentFilterIpg": "درگاه",
     "paymentFilterWallet": "کیف پول",

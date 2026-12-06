@@ -1,6 +1,6 @@
 import { isPaidPaymentStatus, isUnpaidPaymentStatus } from './bookingPayment.ts'
 
-export type AthletePayStatusFilter = 'all' | 'paid' | 'unpaid'
+export type AthletePayStatusFilter = 'all' | 'paid' | 'unpaid' | 'failed' | 'cancelled'
 export type AthletePayMethodFilter = 'all' | 'cash' | 'ipg' | 'wallet'
 export type AthletePaySortKey = 'date' | 'amount' | 'status'
 export type AthletePaySortDir = 'asc' | 'desc'
@@ -12,6 +12,7 @@ export type AthletePaymentRow = {
   date?: string | null
   createdAt: string
   amount: number
+  bookingStatus?: string | null
 }
 
 export type AthletePayQuery = {
@@ -29,9 +30,15 @@ export function athletePaymentSortDate(row: Pick<AthletePaymentRow, 'date' | 'cr
   return String(raw).slice(0, 10)
 }
 
-export function matchesAthletePayStatus(status: string, filter: AthletePayStatusFilter = 'all') {
+export function matchesAthletePayStatus(
+  status: string,
+  filter: AthletePayStatusFilter = 'all',
+  bookingStatus?: string | null,
+) {
   if (filter === 'all') return true
   if (filter === 'paid') return isPaidPaymentStatus(status)
+  if (filter === 'failed') return status === 'FAILED'
+  if (filter === 'cancelled') return bookingStatus === 'CANCELLED'
   return isUnpaidPaymentStatus(status)
 }
 
@@ -95,7 +102,7 @@ export function selectAthletePayments<T extends AthletePaymentRow>(
   const sortKey = query.sortKey || 'date'
   const sortDir = query.sortDir || 'desc'
   const filtered = rows.filter((row) => (
-    matchesAthletePayStatus(row.status, status)
+    matchesAthletePayStatus(row.status, status, row.bookingStatus)
     && matchesAthletePayMethod(row.method, method)
     && matchesDateRange(athletePaymentSortDate(row), query.dateFrom, query.dateTo)
   ))

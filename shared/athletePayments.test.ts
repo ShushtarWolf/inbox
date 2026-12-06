@@ -43,6 +43,9 @@ describe('selectAthletePayments', () => {
     expect(selectAthletePayments(rows, { method: 'wallet' }).map((r) => r.id)).toEqual(['1'])
     expect(selectAthletePayments(rows, { method: 'ipg' }).map((r) => r.id)).toEqual(['2'])
     expect(selectAthletePayments(rows, { method: 'cash' }).map((r) => r.id)).toEqual(['3'])
+    const withCancel = rows.map((row) => row.id === '2' ? { ...row, bookingStatus: 'CANCELLED' } : row)
+    expect(selectAthletePayments(rows, { status: 'failed' }).map((r) => r.id)).toEqual(['2'])
+    expect(selectAthletePayments(withCancel, { status: 'cancelled' }).map((r) => r.id)).toEqual(['2'])
   })
 
   it('filters by date range using slot date or created day', () => {
