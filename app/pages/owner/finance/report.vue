@@ -56,6 +56,7 @@ type OwnerFinanceSegments = {
 
 type OwnerFinanceFunnel = {
   confirmed?: number
+  paid?: number
   total?: number
 }
 
@@ -340,15 +341,18 @@ function downloadReport() {
 
         <section>
           <h2 class="mb-2 text-start text-sm font-bold text-brand-navy">{{ t('owner.financePage.funnelTitle') }}</h2>
-          <div class="canva-finance-funnel-empty">
-            <p class="leading-relaxed">{{ t('owner.financePage.funnelPlaceholder') }}</p>
-            <div v-if="data?.funnel" class="canva-finance-funnel-empty-summary">
-              <p class="canva-finance-chip-label">{{ t('owner.financePage.funnelConfirmedTotalLabel') }}</p>
-              <p class="mt-1 text-sm font-bold tabular-nums text-brand-navy">
-                <bdi dir="ltr">
-                  {{ formatNumber(data.funnel.confirmed || 0) }} / {{ formatNumber(data.funnel.total || 0) }}
-                </bdi>
-              </p>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="canva-finance-signal-card text-start">
+              <p class="canva-finance-chip-label">{{ t('owner.financePage.funnelConfirmed') }}</p>
+              <p class="mt-1 text-lg font-bold tabular-nums text-brand-navy">{{ formatNumber(data?.funnel?.confirmed || 0) }}</p>
+            </div>
+            <div class="canva-finance-signal-card text-start">
+              <p class="canva-finance-chip-label">{{ t('owner.financePage.funnelPaid') }}</p>
+              <p class="mt-1 text-lg font-bold tabular-nums text-brand-navy">{{ formatNumber(data?.funnel?.paid || 0) }}</p>
+            </div>
+            <div class="canva-finance-signal-card text-start">
+              <p class="canva-finance-chip-label">{{ t('owner.financePage.funnelTotal') }}</p>
+              <p class="mt-1 text-lg font-bold tabular-nums text-brand-navy">{{ formatNumber(data?.funnel?.total || 0) }}</p>
             </div>
           </div>
         </section>

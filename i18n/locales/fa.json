@@ -2828,6 +2828,9 @@
       "ltvTitle": "ارزش طول عمر مشتری",
       "funnelTitle": "قیف رزرو (۷ روز اخیر)",
       "funnelPlaceholder": "نمای قیف در نسخه‌های بعدی تکمیل می‌شود",
+      "funnelConfirmed": "تأییدشده",
+      "funnelPaid": "پرداخت‌شده",
+      "funnelTotal": "کل رزروها",
       "funnelConfirmedTotalLabel": "تأیید‌شده / کل رزروها",
       "downloadReport": "دانلود گزارش"
     },
