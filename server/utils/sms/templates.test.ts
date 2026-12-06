@@ -56,6 +56,7 @@ describe('SMS templates', () => {
     expect(renderSmsTemplate('PASSWORD_RESET', { resetUrl: 'https://example.com/r' })).toContain('https://example.com/r')
     expect(renderSmsTemplate('PASSWORD_RESET', { resetCode: '654321' })).toContain('654321')
     expect(renderSmsTemplate('CLUB_APPROVED', { clubName: 'Behnaz' })).toContain('Behnaz')
+    expect(renderSmsTemplate('COACH_REVOKED', { coachName: 'سارا' })).toContain('برداشته شد')
     expect(renderSmsTemplate('CAMPAIGN', { message: 'سلام باشگاه' })).toBe('سلام باشگاه')
   })
 
