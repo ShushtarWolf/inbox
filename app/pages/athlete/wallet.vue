@@ -179,6 +179,12 @@ watch(customAmount, () => {
   selectedPreset.value = null
 })
 
+function txNote(tx: { type?: string; note?: string | null }) {
+  const note = (tx.note || '').trim()
+  if (!note || note.startsWith('wallet-first:') || tx.type === 'REFUND_CREDIT') return ''
+  return note
+}
+
 function txLabel(tx: {
   type?: string
   amount: number
@@ -552,7 +558,7 @@ watch(
               </span>
             </div>
             <p class="mt-1 text-xs text-brand-gray-600" dir="auto">{{ formatDate(tx.createdAt) }}</p>
-            <p v-if="tx.note" class="mt-1 text-xs text-brand-gray-600">{{ tx.note }}</p>
+            <p v-if="txNote(tx)" class="mt-1 text-xs text-brand-gray-600">{{ txNote(tx) }}</p>
           </div>
         </div>
         <p v-else class="canva-panel text-sm text-brand-gray-600 text-start">{{ t('athlete.walletEmpty') }}</p>
