@@ -294,6 +294,34 @@ export type SiblingBookedSlot = {
   booking?: BookedSlotGuest | null
 }
 
+/** Same calendar date + same guest, live club BLOCKED hours (any court). */
+export function siblingBlockedSlots<T extends SiblingBookedSlot>(
+  slots: T[],
+  anchor: T,
+  courtOrder: string[] = [],
+): T[] {
+  if (!isMultiSelectBlockedSlot(anchor)) return []
+  const date = anchor.date || ''
+  const key = bookedGuestKey(anchor.booking)
+  const matched = slots.filter((slot) => {
+    if (slot.id === anchor.id) return true
+    if (!isMultiSelectBlockedSlot(slot)) return false
+    if ((slot.date || '') !== date) return false
+    if (!key) return slot.id === anchor.id
+    return bookedGuestKey(slot.booking) === key
+  })
+  return sortSlotsByTimeThenCourt(matched, courtOrder)
+}
+
+/** Checked same-day blocked siblings selected for scoped unblock. */
+export function checkedBlockedSlots<T extends { id: string; displayStatus?: string | null; booking?: BookedSlotGuest | null }>(
+  siblings: T[],
+  selectedIds: string[],
+): T[] {
+  const selected = new Set(selectedIds)
+  return siblings.filter((slot) => selected.has(slot.id) && isMultiSelectBlockedSlot(slot))
+}
+
 /** Same calendar date + same guest, live RESERVED/PENDING hours (any court). */
 export function siblingBookedSlots<T extends SiblingBookedSlot>(
   slots: T[],
