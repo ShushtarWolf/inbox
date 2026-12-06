@@ -484,6 +484,7 @@ function methodBadgeClass(tx: OwnerFinanceTransaction) {
 function methodBadgeLabel(tx: OwnerFinanceTransaction) {
   if (isBlockedFinanceTx(tx)) return '—'
   if (tx.bookingStatus === 'CANCELLED') return bookingStatusLabel('CANCELLED')
+  if (tx.paymentStatus === 'FAILED') return paymentStatusLabel('FAILED')
   const bucket = financePaymentBucket(tx)
   if (bucket === 'ipg') return t('owner.financePage.methodCashless')
   if (bucket === 'cash') return t('owner.financePage.methodCash')
