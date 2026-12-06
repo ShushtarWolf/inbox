@@ -1,14 +1,24 @@
 import type { OwnerPackagePlayerInput } from '#shared/packageSeatPayment.ts'
+import {
+  packageListSeatPrice,
+  packageUsesPerSessionFees,
+} from '#shared/packageSeatPayment.ts'
 import { assertPackagesEnabled, packagesEnabledForEvent } from '../../../utils/packagesGate'
 import { assertDateNotInPast } from '../../../utils/reservations'
-import { cancelPackageDraft, createOwnerPackageSeats, publishPackageDraft } from '../../../utils/packages'
+import {
+  cancelPackageDraft,
+  countPackageSessionsForDraft,
+  createOwnerPackageSeats,
+  publishPackageDraft,
+} from '../../../utils/packages'
 
 export default defineEventHandler(async (event) => {
   const { club, user } = await requireOwnerClub(event, 'calendar')
 
   if (event.method === 'GET') {
     if (!packagesEnabledForEvent(event)) return []
-    return prisma.packageDraft.findMany({
+    const sessionDuration = club.defaultSessionDurationMinutes || 60
+    const rows = await prisma.packageDraft.findMany({
       where: { clubId: club.id, status: { not: 'CANCELLED' } },
       include: {
         coach: true,
@@ -30,6 +40,14 @@ export default defineEventHandler(async (event) => {
       },
       orderBy: { createdAt: 'desc' },
     })
+    return rows.map((row) => {
+      const sessionCount = countPackageSessionsForDraft(row, sessionDuration)
+      return {
+        ...row,
+        sessionCount,
+        listSeatPrice: packageListSeatPrice(row, sessionCount),
+      }
+    })
   }
 
   assertPackagesEnabled(event)
@@ -38,6 +56,7 @@ export default defineEventHandler(async (event) => {
     capacity?: number
     price?: number
     discount?: number
+    courtFee?: number
     coachFee?: number
     level?: number
     startDate?: string
@@ -84,6 +103,16 @@ export default defineEventHandler(async (event) => {
 
   const coachFeeRaw = Math.round(Number(body.coachFee) || 0)
   const coachFee = body.coachId ? Math.max(0, coachFeeRaw) : 0
+  const courtFee = Math.max(0, Math.round(Number(body.courtFee) || 0))
+  const discount = Math.max(0, Math.round(Number(body.discount) || 0))
+  if (courtFee > 0 && discount > courtFee) {
+    throw createError({ statusCode: 400, statusMessage: 'DISCOUNT_EXCEEDS_COURT_FEE' })
+  }
+  const legacyPrice = Math.max(0, Math.round(Number(body.price) || 0))
+  if (courtFee <= 0 && legacyPrice <= 0) {
+    throw createError({ statusCode: 400, statusMessage: 'courtFee or price required' })
+  }
+  const storedPrice = courtFee > 0 ? 0 : legacyPrice
 
   const daysJson = body.daysJson
     || (body.days?.length ? JSON.stringify(body.days) : null)
@@ -96,8 +125,9 @@ export default defineEventHandler(async (event) => {
       courtId: body.courtId,
       title: body.title?.trim() || 'پکیج جدید',
       capacity,
-      price: body.price || 0,
-      discount: body.discount || 0,
+      price: storedPrice,
+      discount,
+      courtFee,
       coachFee,
       level: body.level ?? null,
       startDate: body.startDate,

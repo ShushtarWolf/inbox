@@ -16,11 +16,13 @@ import { canClaimExistingSlotForRecurring } from '#shared/recurringReserve.ts'
 import { initialPlatformPaymentFields } from '#shared/bookingPayment.ts'
 import {
   packageListSeatPrice,
+  packageListSeatPriceWithMembershipDiscount,
   resolveOwnerPackageSeatPayment,
   resolveOwnerPackageSeatPrice,
   resolvePackageSeatKind,
   type OwnerPackagePlayerInput,
 } from '#shared/packageSeatPayment.ts'
+import { findBestActiveMembership } from './discountMemberships'
 import { datesForWeekdaysInRange } from './seasonSlots'
 import { formatHour, hourEnd, addMinutes, ensureSlotsForDate } from './slots'
 import { hourFromTime } from './seasonSlots'
@@ -96,6 +98,45 @@ export function expandPackageSessions(
     }
   }
   return sessions
+}
+
+export function countPackageSessionsForDraft(
+  pkg: {
+    startDate?: string | null
+    finishDate?: string | null
+    daysJson?: string | null
+    timesJson?: string | null
+  },
+  sessionDurationMinutes = 60,
+  now?: Date,
+): number {
+  if (!pkg.startDate || !pkg.finishDate) return 1
+  const days = pkg.daysJson ? (JSON.parse(pkg.daysJson) as string[]) : []
+  const sessions = expandPackageSessions(
+    {
+      startDate: pkg.startDate,
+      finishDate: pkg.finishDate,
+      days,
+      timesJson: pkg.timesJson,
+      daysJson: pkg.daysJson,
+    },
+    sessionDurationMinutes,
+    now,
+  )
+  return Math.max(1, sessions.length)
+}
+
+function packageSessionCountForPricing(
+  pkg: {
+    startDate?: string | null
+    finishDate?: string | null
+    daysJson?: string | null
+    timesJson?: string | null
+    club?: { defaultSessionDurationMinutes?: number | null } | null
+  },
+): number {
+  const duration = pkg.club?.defaultSessionDurationMinutes || 60
+  return countPackageSessionsForDraft(pkg, duration)
 }
 
 export async function lockPackageRow(tx: Prisma.TransactionClient, packageId: string) {
@@ -548,7 +589,16 @@ export async function bookPackageSeat(opts: {
       throw createError({ statusCode: 409, statusMessage: 'Package is full' })
     }
 
-    const price = packageListSeatPrice(pkg)
+    const sessionCount = packageSessionCountForPricing(pkg)
+    const membership = await findBestActiveMembership({
+      clubId: pkg.clubId,
+      userId: opts.athleteId,
+    })
+    const price = packageListSeatPriceWithMembershipDiscount(
+      pkg,
+      sessionCount,
+      membership?.percent || 0,
+    )
     const paymentFields = initialPlatformPaymentFields(price)
     const booking = await tx.packageBooking.create({
       data: {
@@ -639,8 +689,10 @@ export async function createOwnerPackageSeats(opts: {
     await lockPackageRow(tx, opts.packageId)
     const pkg = await tx.packageDraft.findFirst({
       where: { id: opts.packageId, clubId: opts.clubId },
+      include: { club: { select: { defaultSessionDurationMinutes: true } } },
     })
     if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
+    const sessionCount = packageSessionCountForPricing(pkg)
     if (pkg.status === 'CANCELLED') {
       throw createError({ statusCode: 409, statusMessage: 'PACKAGE_CANCELLED' })
     }
@@ -654,15 +706,28 @@ export async function createOwnerPackageSeats(opts: {
     for (let i = 0; i < prepared.length; i++) {
       const row = prepared[i]!
       const raw = opts.players[i]!
+      const seatKind = resolvePackageSeatKind(raw.seatKind)
+      let membershipPercent = 0
+      const rawPrice = raw.price
+      const priceOmitted = rawPrice === null
+        || rawPrice === undefined
+        || rawPrice === ('' as unknown as number)
+        || (typeof rawPrice === 'number' && !Number.isFinite(rawPrice))
+      if (priceOmitted && seatKind === 'STUDENT') {
+        const membership = await findBestActiveMembership({
+          clubId: opts.clubId,
+          userId: row.athleteId,
+        })
+        membershipPercent = membership?.percent || 0
+      }
       let price: number
       try {
-        price = resolveOwnerPackageSeatPrice(pkg, raw)
+        price = resolveOwnerPackageSeatPrice(pkg, raw, sessionCount, membershipPercent)
       }
       catch {
         throw createError({ statusCode: 400, statusMessage: 'INVALID_SEAT_PRICE' })
       }
       const seatPay = resolveOwnerPackageSeatPayment(price, raw)
-      const seatKind = resolvePackageSeatKind(raw.seatKind)
 
       const existing = await tx.packageBooking.findFirst({
         where: {

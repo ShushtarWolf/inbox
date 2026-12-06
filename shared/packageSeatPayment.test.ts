@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  packageClassOperatingCost,
+  packageClassProfit,
+  packageCourtPortionPerSession,
   packageListSeatPrice,
+  packageListSeatPricePerSession,
+  packageListSeatPriceWithMembershipDiscount,
   resolveOwnerPackageSeatPayment,
   resolveOwnerPackageSeatPrice,
   resolvePackageSeatKind,
 } from './packageSeatPayment.ts'
 
-describe('packageListSeatPrice', () => {
-  it('applies package-wide discount', () => {
+describe('packageListSeatPrice (legacy)', () => {
+  it('applies package-wide discount on full class price', () => {
     expect(packageListSeatPrice({ price: 800_000, discount: 100_000 })).toBe(700_000)
   })
 
@@ -16,28 +21,57 @@ describe('packageListSeatPrice', () => {
   })
 })
 
-describe('resolveOwnerPackageSeatPrice', () => {
-  const pkg = { price: 800_000, discount: 0 }
+describe('per-session court + coach fees', () => {
+  const pkg = {
+    courtFee: 400_000,
+    coachFee: 150_000,
+    discount: 50_000,
+    price: 0,
+  }
 
-  it('defaults to list price', () => {
-    expect(resolveOwnerPackageSeatPrice(pkg, {})).toBe(800_000)
+  it('discount applies only to court portion per session', () => {
+    expect(packageCourtPortionPerSession(pkg)).toBe(350_000)
+    expect(packageListSeatPricePerSession(pkg)).toBe(500_000)
+  })
+
+  it('multiplies by session count for list seat price', () => {
+    expect(packageListSeatPrice(pkg, 8)).toBe(4_000_000)
+  })
+
+  it('student-card percent applies to court share only', () => {
+    expect(packageListSeatPriceWithMembershipDiscount(pkg, 1, 50)).toBe(325_000)
+    expect(packageListSeatPriceWithMembershipDiscount(pkg, 8, 50)).toBe(2_600_000)
+  })
+
+  it('class profit subtracts full court + coach costs (club funds discount)', () => {
+    const revenue = 4_000_000
+    expect(packageClassOperatingCost(pkg, 8)).toBe(4_400_000)
+    expect(packageClassProfit(revenue, pkg, 8)).toBe(-400_000)
+  })
+})
+
+describe('resolveOwnerPackageSeatPrice', () => {
+  const pkg = { courtFee: 200_000, coachFee: 50_000, discount: 0, price: 0 }
+
+  it('defaults to list price with session count', () => {
+    expect(resolveOwnerPackageSeatPrice(pkg, {}, 5)).toBe(1_250_000)
   })
 
   it('allows per-seat override (discounted athlete)', () => {
-    expect(resolveOwnerPackageSeatPrice(pkg, { price: 500_000 })).toBe(500_000)
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: 500_000 }, 5)).toBe(500_000)
   })
 
   it('rejects negative', () => {
-    expect(() => resolveOwnerPackageSeatPrice(pkg, { price: -1 })).toThrow('INVALID_SEAT_PRICE')
+    expect(() => resolveOwnerPackageSeatPrice(pkg, { price: -1 }, 1)).toThrow('INVALID_SEAT_PRICE')
   })
 
   it('treats blank/NaN as list price (not free)', () => {
-    expect(resolveOwnerPackageSeatPrice(pkg, { price: '' as unknown as number })).toBe(800_000)
-    expect(resolveOwnerPackageSeatPrice(pkg, { price: Number.NaN })).toBe(800_000)
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: '' as unknown as number }, 2)).toBe(500_000)
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: Number.NaN }, 2)).toBe(500_000)
   })
 
   it('allows explicit zero complimentary seat', () => {
-    expect(resolveOwnerPackageSeatPrice(pkg, { price: 0 })).toBe(0)
+    expect(resolveOwnerPackageSeatPrice(pkg, { price: 0 }, 2)).toBe(0)
   })
 })
 
