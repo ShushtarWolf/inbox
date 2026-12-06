@@ -193,7 +193,7 @@ async function removeGalleryImage(id: string) {
           </section>
 
           <section class="canva-panel space-y-3">
-            <h2 class="text-start text-sm font-bold text-brand-navy">{{ $t('register.clubGallery') }}</h2>
+            <h2 class="text-start text-sm font-bold text-brand-navy">{{ $t('coach.gallery') }}</h2>
             <div v-if="data?.media?.length" class="canva-photo-slots" role="list">
               <div
                 v-for="item in data.media"
