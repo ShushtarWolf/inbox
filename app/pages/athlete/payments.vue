@@ -342,7 +342,10 @@ async function retryPay(row: { bookingId?: string | null; status: string }) {
                 <p class="mt-0.5 text-xs text-brand-gray-600">{{ statusLabel(row) }}</p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-1">
-                <p class="text-sm font-bold tabular-nums text-brand-navy">{{ formatCurrency(row.amount) }}</p>
+                <p
+                  class="text-sm tabular-nums"
+                  :class="row.status === 'FAILED' ? 'font-normal text-brand-gray-500' : 'font-bold text-brand-navy'"
+                >{{ formatCurrency(row.amount) }}</p>
                 <span class="canva-finance-method-badge" :class="methodBadgeClass(row.method)">
                   {{ methodLabel(row.method) }}
                 </span>
@@ -404,7 +407,10 @@ async function retryPay(row: { bookingId?: string | null; status: string }) {
                       {{ methodLabel(row.method) }}
                     </span>
                   </td>
-                  <td class="tabular-nums font-bold whitespace-nowrap">{{ formatCurrency(row.amount) }}</td>
+                  <td
+                    class="tabular-nums whitespace-nowrap"
+                    :class="row.status === 'FAILED' ? 'font-normal text-brand-gray-500' : 'font-bold'"
+                  >{{ formatCurrency(row.amount) }}</td>
                   <td>
                     <button
                       v-if="row.bookingId && canPayOnline(row.status)"
