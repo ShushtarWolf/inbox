@@ -47,6 +47,7 @@ import {
   mergeGuestMobileFromDom,
   applyGuestMobileInput,
 } from '#shared/ownerDeskGuestForm.ts'
+import { exactMobileGuestSearchPick } from '#shared/ownerGuestSearchQuery.ts'
 import { resolveSeasonGuestFields } from '#shared/seasonFormHydrate.ts'
 import { shouldExitBookedSelectForFreeSlot } from '#shared/ownerCalendarSelection.ts'
 import { deskPaymentAnchorSlot } from '#shared/deskPaymentAnchor.ts'
@@ -1198,7 +1199,7 @@ function clearGuestSearch() {
   guestSearchPending.value = false
 }
 
-async function runGuestSearch(raw: string) {
+async function runGuestSearch(raw: string, field: 'name' | 'mobile') {
   const q = raw.trim()
   if (q.length < 2) {
     guestSuggestions.value = []
@@ -1211,10 +1212,17 @@ async function runGuestSearch(raw: string) {
   guestSearchOpen.value = true
   try {
     const res = await $fetch<{ guests: GuestSearchHit[] }>('/api/owner/guests/search', {
-      query: { q },
+      query: { q, field },
     })
     if (requestId !== guestSearchRequest) return
     guestSuggestions.value = res.guests || []
+    const autoPick = field === 'mobile'
+      ? exactMobileGuestSearchPick(q, guestSuggestions.value)
+      : null
+    if (autoPick) {
+      selectGuestSuggestion(autoPick)
+      return
+    }
   } catch {
     if (requestId !== guestSearchRequest) return
     guestSuggestions.value = []
@@ -1226,7 +1234,7 @@ async function runGuestSearch(raw: string) {
   }
 }
 
-function scheduleGuestSearch(raw: string) {
+function scheduleGuestSearch(raw: string, field: 'name' | 'mobile') {
   const q = raw.trim()
   if (guestSearchTimer) clearTimeout(guestSearchTimer)
   guestSearchTimer = null
@@ -1242,11 +1250,11 @@ function scheduleGuestSearch(raw: string) {
   const lastAt = guestSearchScheduledAt.value
   if (!lastAt || now - lastAt >= maxWaitMs) {
     guestSearchScheduledAt.value = now
-    void runGuestSearch(raw)
+    void runGuestSearch(raw, field)
   }
   guestSearchTimer = setTimeout(() => {
     guestSearchScheduledAt.value = Date.now()
-    void runGuestSearch(raw)
+    void runGuestSearch(raw, field)
     guestSearchTimer = null
   }, 120)
 }
@@ -1256,7 +1264,7 @@ const guestSearchSource = ref<'name' | 'mobile'>('name')
 function onGuestNameFieldInput() {
   if (Date.now() < guestInputSuppressUntil) return
   guestSearchSource.value = 'name'
-  scheduleGuestSearch(formatGuestDisplayName(form.guestName, form.guestFamily))
+  scheduleGuestSearch(formatGuestDisplayName(form.guestName, form.guestFamily), 'name')
 }
 
 function syncGuestFieldsFromDom() {
@@ -1276,7 +1284,7 @@ function onGuestMobileInput(event: Event) {
   const raw = (event.target as HTMLInputElement).value
   form.guestMobile = applyGuestMobileInput(raw)
   guestSearchSource.value = 'mobile'
-  scheduleGuestSearch(form.guestMobile)
+  scheduleGuestSearch(form.guestMobile, 'mobile')
 }
 
 function syncGuestInputsFromModel() {
