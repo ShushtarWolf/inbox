@@ -137,12 +137,12 @@ function sortLabel(key: AthletePaySortKey) {
 }
 
 function statusLabel(row: Pick<PaymentRow, 'status' | 'method' | 'deskCashReturn' | 'failReason' | 'cancellationReason' | 'bookingStatus'>) {
-  const displayStatus = athletePaymentStatusForDisplay(row)
-  if (displayStatus === 'REFUNDED' && row.method === 'CASH') {
+  if (row.status === 'REFUNDED' && row.method === 'CASH') {
     if (row.deskCashReturn === 'returned') return t('athlete.paymentStatusRefundedCashReturned')
     return t('athlete.paymentStatusRefundedCashOwed')
   }
-  if (displayStatus === 'REFUNDED' && row.method !== 'CASH') return t('athlete.paymentStatusRefundedWallet')
+  if (row.status === 'REFUNDED') return t('athlete.paymentStatusRefundedWallet')
+  const displayStatus = athletePaymentStatusForDisplay(row)
   if (displayStatus === 'CANCELLED') return t('booking.status.CANCELLED')
   if (isHoldExpiredPaymentFailure({
     status: row.status,
