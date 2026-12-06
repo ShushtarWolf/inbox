@@ -1,4 +1,4 @@
-import { softRevokeCoach } from '../../../utils/coachRevoke'
+import { softRevokeCoach } from '../../../../utils/coachRevoke'
 
 /**
  * Reject a PENDING application, or soft-revoke an APPROVED coach (same money-safe side effects).

@@ -1,4 +1,4 @@
-import { softRevokeCoach } from '../../../utils/coachRevoke'
+import { softRevokeCoach } from '../../../../utils/coachRevoke'
 
 /**
  * Soft-revoke an APPROVED coach (policy A).
