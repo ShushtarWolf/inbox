@@ -21,6 +21,11 @@ function monthLabel(key: string) {
   const j = isoToJalaali(`${key}-01`)
   return PERSIAN_MONTHS[j.jm - 1] || key.slice(5)
 }
+
+function amountLabel(amount: number) {
+  if (amount >= 1000) return `${formatNumber(Math.round(amount / 1000))} ${t('coach.chartThousands')}`
+  return formatNumber(amount)
+}
 </script>
 
 <template>
@@ -31,7 +36,7 @@ function monthLabel(key: string) {
         :key="item.key"
         class="coach-bar-chart-col"
       >
-        <span class="coach-bar-chart-value tabular-nums">{{ formatNumber(Math.round(item.amount / 1000)) }}k</span>
+        <span class="coach-bar-chart-value tabular-nums">{{ amountLabel(item.amount) }}</span>
         <div class="coach-bar-chart-track">
           <div class="coach-bar-chart-fill" :style="{ height: barHeight(item.amount) }" />
         </div>

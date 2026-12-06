@@ -148,7 +148,7 @@ async function removeGalleryImage(id: string) {
             <AppFormField :label="$t('coaches.credentials')">
               <textarea v-model="credentialsText" class="neo-textarea" rows="3" :placeholder="$t('register.credentialsHint')" />
             </AppFormField>
-            <AppFormField :label="$t('owner.packagePage.coachPlaceholder')" numeric>
+            <AppFormField :label="$t('booking.sessionPrice')" numeric>
               <AppNumericInput v-model="price" :min="0" />
             </AppFormField>
           </section>
@@ -193,7 +193,7 @@ async function removeGalleryImage(id: string) {
           </section>
 
           <section class="canva-panel space-y-3">
-            <h2 class="text-start text-sm font-bold text-brand-navy">{{ $t('register.clubGallery') }}</h2>
+            <h2 class="text-start text-sm font-bold text-brand-navy">{{ $t('coach.gallery') }}</h2>
             <div v-if="data?.media?.length" class="canva-photo-slots" role="list">
               <div
                 v-for="item in data.media"
