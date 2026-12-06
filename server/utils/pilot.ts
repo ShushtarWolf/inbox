@@ -1,18 +1,14 @@
 import type { H3Event } from 'h3'
 import { isPilotNoCoach } from '../../shared/pilot'
 
-function runtimePilotNoCoach(event?: H3Event): boolean {
-  if (!event) return false
-  try {
-    return Boolean(useRuntimeConfig(event).public.pilotNoCoach)
-  } catch {
-    return false
-  }
-}
-
-/** True when coach product is off (env and/or baked public runtimeConfig). */
-export function isCoachProductDisabled(event?: H3Event) {
-  return isPilotNoCoach() || runtimePilotNoCoach(event)
+/**
+ * True when coach product is off.
+ * Trust process env only — OR-ing baked `runtimeConfig.public.pilotNoCoach` blocked
+ * re-enable after `PILOT_NO_COACH=false` + restart when an older build had baked `true`.
+ * Client nav still follows public config (redeploy / plugin sync).
+ */
+export function isCoachProductDisabled(_event?: H3Event) {
+  return isPilotNoCoach()
 }
 
 export function assertCoachProductEnabled(event?: H3Event) {
