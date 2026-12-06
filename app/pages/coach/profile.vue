@@ -148,7 +148,7 @@ async function removeGalleryImage(id: string) {
             <AppFormField :label="$t('coaches.credentials')">
               <textarea v-model="credentialsText" class="neo-textarea" rows="3" :placeholder="$t('register.credentialsHint')" />
             </AppFormField>
-            <AppFormField :label="$t('owner.packagePage.coachPlaceholder')" numeric>
+            <AppFormField :label="$t('booking.sessionPrice')" numeric>
               <AppNumericInput v-model="price" :min="0" />
             </AppFormField>
           </section>
