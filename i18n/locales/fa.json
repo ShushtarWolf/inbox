@@ -2784,6 +2784,7 @@
       "bookingsCount": "رزروها",
       "recentTransactions": "پرداخت‌ها",
       "emptyTx": "هنوز پرداختی ثبت نشده است.",
+      "emptyReleases": "مبلغی برای آزادسازی در انتظار نیست.",
       "emptyFiltered": "با این فیلترها موردی پیدا نشد.",
       "reportsLocked": "شما به گزارش‌ها دسترسی ندارید.",
       "payoutsTitle": "تنظیمات تسویه",

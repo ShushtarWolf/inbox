@@ -708,7 +708,7 @@ function showUnpaidList() {
               {{ t('owner.financePage.walletReleaseRow', { amount: formatCurrency(row.amount), date: formatDate(row.releaseDate) }) }}
             </li>
           </ul>
-          <p v-else class="fin-note">{{ t('owner.financePage.emptyTx') }}</p>
+          <p v-else class="fin-note">{{ t('owner.financePage.emptyReleases') }}</p>
           <div class="fin-row fin-row-on-dark">
             <span>{{ t('owner.financePage.walletTotalBalance') }}</span>
             <b class="tabular-nums" :class="(walletParts.balance || 0) < 0 ? 'fin-debt-num' : ''">{{ formatCurrency(walletParts.balance || 0) }}</b>
