@@ -79,6 +79,8 @@ const statusChips: Array<{ value: AthletePayStatusFilter, labelKey: string }> = 
   { value: 'all', labelKey: 'athlete.paymentFilterAll' },
   { value: 'paid', labelKey: 'athlete.paymentFilterPaid' },
   { value: 'unpaid', labelKey: 'athlete.paymentFilterUnpaid' },
+  { value: 'failed', labelKey: 'athlete.paymentFilterFailed' },
+  { value: 'cancelled', labelKey: 'athlete.paymentFilterCancelled' },
 ]
 
 const methodChips: Array<{ value: AthletePayMethodFilter, labelKey: string }> = [
@@ -137,12 +139,12 @@ function sortLabel(key: AthletePaySortKey) {
 }
 
 function statusLabel(row: Pick<PaymentRow, 'status' | 'method' | 'deskCashReturn' | 'failReason' | 'cancellationReason' | 'bookingStatus'>) {
-  const displayStatus = athletePaymentStatusForDisplay(row)
-  if (displayStatus === 'REFUNDED' && row.method === 'CASH') {
+  if (row.status === 'REFUNDED' && row.method === 'CASH') {
     if (row.deskCashReturn === 'returned') return t('athlete.paymentStatusRefundedCashReturned')
     return t('athlete.paymentStatusRefundedCashOwed')
   }
-  if (displayStatus === 'REFUNDED' && row.method !== 'CASH') return t('athlete.paymentStatusRefundedWallet')
+  if (row.status === 'REFUNDED') return t('athlete.paymentStatusRefundedWallet')
+  const displayStatus = athletePaymentStatusForDisplay(row)
   if (displayStatus === 'CANCELLED') return t('booking.status.CANCELLED')
   if (isHoldExpiredPaymentFailure({
     status: row.status,
@@ -170,9 +172,14 @@ function methodBadgeClass(method: string) {
 
 function rowTitle(row: PaymentRow) {
   if (row.kind === 'topup') return t('athlete.walletTypeTopUp')
+  const club = row.club ? localizedField(row.club, 'nameFa', 'nameEn') : ''
+  if (row.kind === 'coach') {
+    const label = t('athlete.paymentCoachSession')
+    return club ? `${label} · ${club}` : label
+  }
   const base = row.title || t('home.bookCourt')
-  if (!row.club) return base
-  return `${base} · ${localizedField(row.club, 'nameFa', 'nameEn')}`
+  if (!club) return base
+  return `${base} · ${club}`
 }
 
 async function retryPay(row: { bookingId?: string | null; status: string }) {
@@ -340,7 +347,10 @@ async function retryPay(row: { bookingId?: string | null; status: string }) {
                 <p class="mt-0.5 text-xs text-brand-gray-600">{{ statusLabel(row) }}</p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-1">
-                <p class="text-sm font-bold tabular-nums text-brand-navy">{{ formatCurrency(row.amount) }}</p>
+                <p
+                  class="text-sm tabular-nums"
+                  :class="row.status === 'FAILED' ? 'font-normal text-brand-gray-500' : 'font-bold text-brand-navy'"
+                >{{ formatCurrency(row.amount) }}</p>
                 <span class="canva-finance-method-badge" :class="methodBadgeClass(row.method)">
                   {{ methodLabel(row.method) }}
                 </span>
@@ -402,7 +412,10 @@ async function retryPay(row: { bookingId?: string | null; status: string }) {
                       {{ methodLabel(row.method) }}
                     </span>
                   </td>
-                  <td class="tabular-nums font-bold whitespace-nowrap">{{ formatCurrency(row.amount) }}</td>
+                  <td
+                    class="tabular-nums whitespace-nowrap"
+                    :class="row.status === 'FAILED' ? 'font-normal text-brand-gray-500' : 'font-bold'"
+                  >{{ formatCurrency(row.amount) }}</td>
                   <td>
                     <button
                       v-if="row.bookingId && canPayOnline(row.status)"
