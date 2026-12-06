@@ -281,7 +281,7 @@ export default defineEventHandler(async (event) => {
     prisma.packageDraft.findMany({
       where: {
         clubId: club.id,
-        status: { not: 'CANCELLED' },
+        status: 'OPEN',
         coachId: { not: null },
         coachFee: { gt: 0 },
       },
@@ -589,7 +589,6 @@ export default defineEventHandler(async (event) => {
       const seatKindFa = packageSeatKind === 'STUDENT' ? 'دانشجو' : 'آزاد'
       const parts = [title, seatKindFa]
       if (coachName) parts.push(coachName)
-      if (coachFee > 0) parts.push(`دستمزد ${toPersianDigits(String(coachFee))}`)
       const reservationLabel = parts.join(' · ')
       return {
         id: seat.id,
@@ -606,7 +605,7 @@ export default defineEventHandler(async (event) => {
         kind: 'package' as const,
         bookingKind: 'package' as const,
         packageSeatKind,
-        sessionType: seat.package.coach ? ('coach' as const) : ('free' as const),
+        sessionType: 'free' as const,
         coachId: seat.package.coach?.id || null,
         coachName: seat.package.coach?.nameFa || null,
         coachFee,
@@ -615,7 +614,7 @@ export default defineEventHandler(async (event) => {
         paidAt: paidStamp(paymentStatus, seat.payment?.createdAt),
         displayStatus: null,
         comments: null,
-        isRecurring: true,
+        isRecurring: false,
         coveredByBookingId: null,
         seasonSessionCount: null,
         unpaid: seat.status !== 'CANCELLED' && isUnpaidPaymentStatus(paymentStatus),

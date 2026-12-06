@@ -30,6 +30,7 @@ import { deleteStaleCancelledBooking } from './staleBooking'
 import { ensureAthleteUserForOwnerDesk } from './phoneAuth'
 import { receiptUrlForPackageBooking } from './receipt'
 import { requireOnlinePaymentsForAthlete } from './requireOnlinePayments'
+import { cancelPackageBooking } from './cancellations'
 
 type DbClient = PrismaClient | Prisma.TransactionClient
 
@@ -446,7 +447,12 @@ export async function publishPackageDraft(opts: {
       include: {
         coach: true,
         court: true,
-        _count: { select: { bookings: true, players: true } },
+        _count: {
+          select: {
+            bookings: { where: { status: { not: 'CANCELLED' } } },
+            players: true,
+          },
+        },
       },
     })
   })
@@ -455,16 +461,55 @@ export async function publishPackageDraft(opts: {
 export async function cancelPackageDraft(opts: {
   packageId: string
   clubId: string
+  actorUserId?: string
 }) {
+  const pkg = await prisma.packageDraft.findFirst({
+    where: { id: opts.packageId, clubId: opts.clubId },
+  })
+  if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
+  if (pkg.status === 'CANCELLED') return pkg
+
+  // cancelPackageBooking opens its own tx + syncPaymentToParent — do not nest it.
+  const seats = await prisma.packageBooking.findMany({
+    where: {
+      packageId: pkg.id,
+      status: { not: 'CANCELLED' },
+    },
+    include: {
+      payment: { select: { id: true, userId: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+
+  for (const seat of seats) {
+    const userId = seat.athleteId || seat.payment?.userId || null
+    if (!userId) {
+      await prisma.packageBooking.update({
+        where: { id: seat.id },
+        data: { status: 'CANCELLED', cancelledAt: new Date() },
+      })
+      continue
+    }
+    await cancelPackageBooking({
+      packageBookingId: seat.id,
+      paymentId: seat.payment?.id || null,
+      userId,
+      actorUserId: opts.actorUserId,
+      reason: 'owner_package_cancel',
+      moneyOutcome: 'full_wallet_refund',
+    })
+  }
+
   return prisma.$transaction(async (tx) => {
     await lockPackageRow(tx, opts.packageId)
-    const pkg = await tx.packageDraft.findFirst({
+    const fresh = await tx.packageDraft.findFirst({
       where: { id: opts.packageId, clubId: opts.clubId },
     })
-    if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
-    await releasePackageCourtHolds(pkg.id, tx)
+    if (!fresh) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
+    if (fresh.status === 'CANCELLED') return fresh
+    await releasePackageCourtHolds(fresh.id, tx)
     return tx.packageDraft.update({
-      where: { id: pkg.id },
+      where: { id: fresh.id },
       data: { status: 'CANCELLED' },
     })
   })

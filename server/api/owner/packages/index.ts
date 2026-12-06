@@ -1,7 +1,7 @@
 import type { OwnerPackagePlayerInput } from '#shared/packageSeatPayment.ts'
 import { assertPackagesEnabled, packagesEnabledForEvent } from '../../../utils/packagesGate'
 import { assertDateNotInPast } from '../../../utils/reservations'
-import { createOwnerPackageSeats, publishPackageDraft } from '../../../utils/packages'
+import { cancelPackageDraft, createOwnerPackageSeats, publishPackageDraft } from '../../../utils/packages'
 
 export default defineEventHandler(async (event) => {
   const { club, user } = await requireOwnerClub(event, 'calendar')
@@ -21,7 +21,12 @@ export default defineEventHandler(async (event) => {
           },
           orderBy: { createdAt: 'asc' },
         },
-        _count: { select: { bookings: true, players: true } },
+        _count: {
+          select: {
+            bookings: { where: { status: { not: 'CANCELLED' } } },
+            players: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     })
@@ -106,6 +111,39 @@ export default defineEventHandler(async (event) => {
     },
   })
 
+  const countSelect = {
+    bookings: { where: { status: { not: 'CANCELLED' as const } } },
+    players: true,
+  }
+
+  // Publish before seats so a conflict 409 never leaves paid seats on a DRAFT.
+  if (body.publish) {
+    const published = await publishPackageDraft({
+      packageId: draft.id,
+      clubId: club.id,
+      actorUserId: user.id,
+    })
+    let seats: Awaited<ReturnType<typeof createOwnerPackageSeats>> = []
+    if (players.length) {
+      try {
+        seats = await createOwnerPackageSeats({
+          packageId: draft.id,
+          clubId: club.id,
+          players,
+        })
+      }
+      catch (err) {
+        await cancelPackageDraft({
+          packageId: draft.id,
+          clubId: club.id,
+          actorUserId: user.id,
+        })
+        throw err
+      }
+    }
+    return { ...published, seats }
+  }
+
   let seats: Awaited<ReturnType<typeof createOwnerPackageSeats>> = []
   if (players.length) {
     seats = await createOwnerPackageSeats({
@@ -115,21 +153,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (body.publish) {
-    const published = await publishPackageDraft({
-      packageId: draft.id,
-      clubId: club.id,
-      actorUserId: user.id,
-    })
-    return { ...published, seats }
-  }
-
   const full = await prisma.packageDraft.findUniqueOrThrow({
     where: { id: draft.id },
     include: {
       coach: true,
       court: true,
-      _count: { select: { bookings: true, players: true } },
+      _count: { select: countSelect },
     },
   })
   return { ...full, seats }

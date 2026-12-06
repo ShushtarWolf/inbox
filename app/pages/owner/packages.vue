@@ -96,6 +96,9 @@ useOwnerClubRefresh(refresh)
 const showForm = ref(false)
 const showConfirm = ref(false)
 const showPayLinks = ref(false)
+const showCancelConfirm = ref(false)
+const cancelTarget = ref<PackageRow | null>(null)
+const cancelling = ref(false)
 const saving = ref(false)
 const previewing = ref(false)
 const markingPaidId = ref('')
@@ -332,14 +335,21 @@ async function confirmPublish() {
         days: form.days,
         dayTimes: form.dayTimes,
         comment: form.comment || undefined,
-        players: form.players.map((p: PlayerFormRow) => ({
-          guestName: p.guestName.trim(),
-          guestMobile: p.guestMobile.trim(),
-          price: p.price === null || p.price === undefined ? undefined : p.price,
-          paymentMethod: p.paymentMethod,
-          paymentStatus: p.paymentMethod === 'CASH' ? p.paymentStatus : undefined,
-          seatKind: p.seatKind,
-        })),
+        players: form.players.map((p: PlayerFormRow) => {
+          const rawPrice = p.price as number | string | null | undefined
+          const priceBlank = rawPrice === null
+            || rawPrice === undefined
+            || rawPrice === ''
+            || (typeof rawPrice === 'number' && !Number.isFinite(rawPrice))
+          return {
+            guestName: p.guestName.trim(),
+            guestMobile: p.guestMobile.trim(),
+            price: priceBlank ? undefined : Number(rawPrice),
+            paymentMethod: p.paymentMethod,
+            paymentStatus: p.paymentMethod === 'CASH' ? p.paymentStatus : undefined,
+            seatKind: p.seatKind,
+          }
+        }),
         publish: true,
       },
     })
@@ -359,13 +369,45 @@ async function confirmPublish() {
   }
 }
 
-async function cancelPackage(id: string) {
+const cancelSeatStats = computed(() => {
+  const seats = cancelTarget.value?.bookings || []
+  const active = seats.filter((s) => s.status !== 'CANCELLED')
+  const paid = active.filter((s) => String(s.payment?.status || s.paymentStatus || '').toUpperCase() === 'PAID')
+  return {
+    total: active.length,
+    paid: paid.length,
+    unpaid: Math.max(0, active.length - paid.length),
+  }
+})
+
+function openCancelConfirm(pkg: PackageRow) {
+  cancelTarget.value = pkg
+  showCancelConfirm.value = true
+  formError.value = ''
+}
+
+function closeCancelConfirm() {
+  if (cancelling.value) return
+  showCancelConfirm.value = false
+  cancelTarget.value = null
+}
+
+async function confirmCancelPackage() {
+  const id = cancelTarget.value?.id
+  if (!id || cancelling.value) return
+  cancelling.value = true
+  formError.value = ''
   try {
     await $fetch(`/api/owner/packages/${id}/cancel`, { method: 'POST' })
+    showCancelConfirm.value = false
+    cancelTarget.value = null
     await refresh()
   }
   catch (err: unknown) {
     formError.value = fetchErrorMessage(err, t('owner.packagesPage.errorCancel'), t)
+  }
+  finally {
+    cancelling.value = false
   }
 }
 
@@ -467,7 +509,7 @@ watch(() => form.coachId, (id) => {
                 v-if="pkg.status !== 'CANCELLED'"
                 type="button"
                 class="text-xs font-bold text-brand-error"
-                @click="cancelPackage(pkg.id)"
+                @click="openCancelConfirm(pkg)"
               >
                 {{ t('owner.packagesPage.cancel') }}
               </button>
@@ -781,6 +823,45 @@ watch(() => form.coachId, (id) => {
         >
           {{ saving ? t('owner.packagesPage.publishing') : t('owner.packagesPage.publish') }}
         </button>
+      </div>
+    </AppModal>
+
+    <AppModal
+      :open="showCancelConfirm"
+      patterned
+      sheet
+      :title="t('owner.packagesPage.cancelConfirmTitle')"
+      max-width-class="canva-phone-shell"
+      @close="closeCancelConfirm"
+    >
+      <div class="space-y-3 px-1 pb-2 text-start">
+        <p class="text-sm text-brand-gray-700">
+          {{ t('owner.packagesPage.cancelConfirmBody', {
+            title: cancelTarget?.title || '',
+            seats: formatNumber(cancelSeatStats.total),
+            paid: formatNumber(cancelSeatStats.paid),
+            unpaid: formatNumber(cancelSeatStats.unpaid),
+          }) }}
+        </p>
+        <p v-if="formError" class="text-sm text-brand-error">{{ formError }}</p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="canva-settings-secondary-btn flex-1"
+            :disabled="cancelling"
+            @click="closeCancelConfirm"
+          >
+            {{ t('common.back') }}
+          </button>
+          <button
+            type="button"
+            class="canva-black-cta flex-1"
+            :disabled="cancelling"
+            @click="confirmCancelPackage"
+          >
+            {{ cancelling ? t('owner.packagesPage.cancelling') : t('owner.packagesPage.cancelConfirmCta') }}
+          </button>
+        </div>
       </div>
     </AppModal>
 

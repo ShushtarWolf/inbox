@@ -1,10 +1,11 @@
-import type { OwnerPackagePlayerInput } from '#shared/packageSeatPayment.ts'
 import { assertPackagesEnabled } from '../../../../../utils/packagesGate'
 import { createOwnerPackageSeats } from '../../../../../utils/packages'
 
 /**
- * Add one desk seat with per-person price and payment (IPG link / cash).
- * Prefer POST /api/owner/packages/:id/seats with a `players` array for bulk adds.
+ * Legacy path: add one unpaid CASH / OPEN seat as a PackageBooking (+ Payment).
+ * Does not create free PackagePlayer rows.
+ * Prefer POST /api/owner/packages/:id/seats with a `players` array for bulk /
+ * per-person price + IPG/cash desk seats.
  */
 export default defineEventHandler(async (event) => {
   assertPackagesEnabled(event)
@@ -12,21 +13,34 @@ export default defineEventHandler(async (event) => {
   const packageId = getRouterParam(event, 'id')
   if (!packageId) throw createError({ statusCode: 400, statusMessage: 'id required' })
 
-  const body = await readBody<OwnerPackagePlayerInput>(event)
+  const body = await readBody<{
+    guestName?: string
+    guestMobile?: string
+    level?: number
+    athleteId?: string
+  }>(event)
+
   if (!body.guestName?.trim()) {
     throw createError({ statusCode: 400, statusMessage: 'guestName required' })
   }
-  if (!String(body.guestMobile || '').trim()) {
+  if (!body.guestMobile?.trim()) {
     throw createError({
       statusCode: 400,
       statusMessage: 'guestMobile required for package seat payment',
     })
   }
 
-  const [seat] = await createOwnerPackageSeats({
+  const seats = await createOwnerPackageSeats({
     packageId,
     clubId: club.id,
-    players: [body],
+    players: [{
+      guestName: body.guestName.trim(),
+      guestMobile: body.guestMobile.trim(),
+      paymentMethod: 'CASH',
+      paymentStatus: 'PAY_AT_CLUB',
+      seatKind: 'OPEN',
+    }],
   })
-  return seat
+
+  return seats[0] || null
 })
