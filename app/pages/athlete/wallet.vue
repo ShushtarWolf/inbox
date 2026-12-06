@@ -199,13 +199,6 @@ function txLabel(tx: {
   refundBooking?: { date: string; startTime: string } | null
 }) {
   if (tx.type === 'REFUND_CREDIT') {
-    if (tx.refundBooking?.date && tx.refundBooking?.startTime) {
-      return t('athlete.walletCancelRefundDetail', {
-        date: formatDate(tx.refundBooking.date),
-        time: formatTimeLabel(tx.refundBooking.startTime),
-        amount: formatCurrency(Math.abs(tx.amount)),
-      })
-    }
     if (tx.refundChannelKey) return t(tx.refundChannelKey)
     return t('athlete.walletTypeRefund')
   }
