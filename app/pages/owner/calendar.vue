@@ -6165,9 +6165,9 @@ onMounted(() => {
               <span>{{ t('owner.seasonPage.acceptGap') }}</span>
             </label>
             <div class="venus-form-stack">
-              <AppFormField v-if="!pilotNoCoach" :label="t('owner.packagePage.coachPlaceholder')">
+              <AppFormField v-if="!pilotNoCoach" :label="t('owner.coachLabel')">
                 <select v-model="packageForm.coachId" class="neo-select">
-                  <option value="">{{ t('owner.packagePage.coachPlaceholder') }}</option>
+                  <option value="">{{ t('owner.coachPlaceholder') }}</option>
                   <option v-for="coach in clubCoaches" :key="coach.id" :value="coach.id">
                     {{ localizedField(coach, 'nameFa', 'nameEn') }} — {{ formatCurrency(coach.sessionPrice) }}
                   </option>
