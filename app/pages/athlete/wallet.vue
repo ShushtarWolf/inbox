@@ -179,6 +179,13 @@ watch(customAmount, () => {
   selectedPreset.value = null
 })
 
+function txAmountLabel(amount: number) {
+  const body = formatCurrency(Math.abs(amount))
+  if (amount > 0) return `+${body}`
+  if (amount < 0) return `−${body}`
+  return body
+}
+
 function txNote(tx: { type?: string; note?: string | null }) {
   const note = (tx.note || '').trim()
   if (!note || note.startsWith('wallet-first:') || tx.type === 'REFUND_CREDIT') return ''
@@ -553,8 +560,12 @@ watch(
           <div v-for="tx in data.transactions" :key="tx.id" class="canva-list-card text-sm text-start">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-brand-navy">{{ txLabel(tx) }}</span>
-              <span class="font-bold" :class="tx.amount > 0 ? 'text-brand-primary' : 'text-brand-gray-600'">
-                {{ formatCurrency(Math.abs(tx.amount)) }}
+              <span
+                class="font-bold tabular-nums"
+                dir="ltr"
+                :class="tx.amount > 0 ? 'text-emerald-700' : 'text-brand-primary'"
+              >
+                {{ txAmountLabel(tx.amount) }}
               </span>
             </div>
             <p class="mt-1 text-xs text-brand-gray-600" dir="auto">{{ formatDate(tx.createdAt) }}</p>
