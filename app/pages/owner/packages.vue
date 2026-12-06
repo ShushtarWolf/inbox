@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { IRAN_WEEKDAY_ORDER, type DayTimeRange } from '#shared/recurringSessions.ts'
 import { formatGuestDisplayName } from '#shared/guestName.ts'
+import {
+  packageListSeatPrice,
+  packageUsesPerSessionFees,
+} from '#shared/packageSeatPayment.ts'
 import { fetchErrorMessage } from '~/composables/useFetchError'
 
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
@@ -27,7 +31,10 @@ interface PackageRow {
   capacity: number
   price: number
   discount: number
+  courtFee?: number
   coachFee?: number
+  sessionCount?: number
+  listSeatPrice?: number
   level: number | null
   startDate: string | null
   finishDate: string | null
@@ -56,6 +63,11 @@ interface ConflictRow {
   date: string
   startTime: string
   label?: string
+}
+
+interface CoachFormRow {
+  coachId: string
+  coachFee: number
 }
 
 interface PlayerFormRow {
@@ -109,17 +121,16 @@ const createdSeats = ref<CreatedSeat[]>([])
 const form = reactive({
   title: '',
   capacity: 8,
-  price: 0,
+  courtFee: 0,
   discount: 0,
-  coachFee: 0,
   level: null as number | null,
   courtId: '',
-  coachId: '' as string,
   startDate: '',
   finishDate: '',
   days: [] as string[],
   dayTimes: {} as Record<string, DayTimeRange>,
   comment: '',
+  coach: null as CoachFormRow | null,
   players: [] as PlayerFormRow[],
 })
 
@@ -137,7 +148,32 @@ const hasConflicts = computed(() => (preview.value?.conflicts.length || 0) > 0)
 const canSubmitConfirm = computed(() =>
   Boolean(preview.value && preview.value.sessionCount > 0 && !hasConflicts.value && !saving.value),
 )
-const listPrice = computed(() => Math.max(0, form.price - form.discount))
+const pricingFields = computed(() => ({
+  courtFee: form.courtFee,
+  coachFee: form.coach?.coachId ? form.coach.coachFee : 0,
+  discount: form.discount,
+  price: 0,
+}))
+
+const previewSessionCount = computed(() => preview.value?.sessionCount || 0)
+
+const listPrice = computed(() =>
+  packageListSeatPrice(pricingFields.value, previewSessionCount.value || 1),
+)
+
+const enrolledRevenue = computed(() =>
+  form.players.reduce((sum, player) => sum + playerSeatPrice(player), 0),
+)
+
+function displayListSeatPrice(pkg: PackageRow) {
+  if (pkg.listSeatPrice !== undefined && pkg.listSeatPrice !== null) {
+    return pkg.listSeatPrice
+  }
+  if (packageUsesPerSessionFees(pkg)) {
+    return packageListSeatPrice(pkg, pkg.sessionCount || 1)
+  }
+  return Math.max(0, pkg.price - (pkg.discount || 0))
+}
 
 function courtLabel(court: CourtRow) {
   return locale.value === 'fa' ? court.nameFa : court.nameEn
@@ -198,6 +234,15 @@ function emptyPlayer(): PlayerFormRow {
   }
 }
 
+function addCoach() {
+  if (form.coach) return
+  form.coach = { coachId: '', coachFee: 0 }
+}
+
+function removeCoach() {
+  form.coach = null
+}
+
 function addPlayer() {
   if (form.players.length >= form.capacity) {
     formError.value = t('owner.packagesPage.playersOverCapacity')
@@ -213,12 +258,11 @@ function removePlayer(index: number) {
 function resetForm() {
   form.title = ''
   form.capacity = 8
-  form.price = 0
+  form.courtFee = 0
   form.discount = 0
-  form.coachFee = 0
   form.level = null
   form.courtId = courts.value[0]?.id || ''
-  form.coachId = ''
+  form.coach = null
   form.startDate = ''
   form.finishDate = ''
   form.days = []
@@ -278,8 +322,12 @@ function validatePlayers(): string | null {
 
 async function runPreview() {
   formError.value = ''
-  if (!form.courtId || !form.startDate || !form.finishDate || !form.days.length) {
+  if (!form.courtId || !form.startDate || !form.finishDate || !form.days.length || form.courtFee <= 0) {
     formError.value = t('owner.packagesPage.errorIncomplete')
+    return
+  }
+  if (form.discount > form.courtFee) {
+    formError.value = t('owner.packagesPage.discountExceedsCourt')
     return
   }
   if (form.finishDate < form.startDate) {
@@ -297,7 +345,7 @@ async function runPreview() {
       method: 'POST',
       body: {
         courtId: form.courtId,
-        coachId: form.coachId || null,
+        coachId: form.coach?.coachId || null,
         startDate: form.startDate,
         finishDate: form.finishDate,
         days: form.days,
@@ -324,12 +372,12 @@ async function confirmPublish() {
       body: {
         title: form.title,
         capacity: form.capacity,
-        price: form.price,
+        courtFee: form.courtFee,
         discount: form.discount,
-        coachFee: form.coachId ? form.coachFee : 0,
+        coachFee: form.coach?.coachId ? form.coach.coachFee : 0,
         level: form.level,
         courtId: form.courtId,
-        coachId: form.coachId || null,
+        coachId: form.coach?.coachId || null,
         startDate: form.startDate,
         finishDate: form.finishDate,
         days: form.days,
@@ -439,10 +487,9 @@ async function copyPayUrl(url: string) {
 }
 
 const selectedCourt = computed(() => courts.value.find((c) => c.id === form.courtId))
-const selectedCoach = computed(() => coaches.value.find((c) => c.id === form.coachId))
-
-watch(() => form.coachId, (id) => {
-  if (!id) form.coachFee = 0
+const selectedCoach = computed(() => {
+  const id = form.coach?.coachId
+  return id ? coaches.value.find((c) => c.id === id) : undefined
 })
 </script>
 
@@ -488,7 +535,7 @@ watch(() => form.coachId, (id) => {
                 <p class="font-bold text-brand-navy">{{ pkg.title }}</p>
                 <p class="text-xs text-brand-gray-600">
                   {{ statusLabel(pkg.status) }}
-                  · {{ formatCurrency(Math.max(0, pkg.price - (pkg.discount || 0))) }}
+                  · {{ formatCurrency(displayListSeatPrice(pkg)) }}
                   · {{ t('owner.packagesPage.seatsUsed', {
                     used: (pkg._count?.bookings || 0) + (pkg._count?.players || 0),
                     capacity: pkg.capacity,
@@ -501,8 +548,11 @@ watch(() => form.coachId, (id) => {
                 <p v-if="pkg.coach" class="text-xs text-brand-gray-600">
                   {{ t('owner.packagesPage.coach') }}: {{ coachLabel(pkg.coach) }}
                   <template v-if="pkg.coachFee">
-                    · {{ t('owner.packagesPage.coachFee') }}: {{ formatCurrency(pkg.coachFee) }}
+                    · {{ t('owner.packagesPage.coachFeePerSession') }}: {{ formatCurrency(pkg.coachFee) }}
                   </template>
+                </p>
+                <p v-if="pkg.courtFee" class="text-xs text-brand-gray-600">
+                  {{ t('owner.packagesPage.courtFeePerSession') }}: {{ formatCurrency(pkg.courtFee) }}
                 </p>
               </div>
               <button
@@ -567,50 +617,29 @@ watch(() => form.coachId, (id) => {
             <option v-for="court in courts" :key="court.id" :value="court.id">{{ courtLabel(court) }}</option>
           </select>
         </AppFormField>
-        <AppFormField :label="t('owner.packagesPage.coach')">
-          <select
-            v-model="form.coachId"
-            class="canva-input w-full"
-            :disabled="coachesPending"
-          >
-            <option value="">{{ t('owner.packagesPage.coachPlaceholder') }}</option>
-            <option
-              v-for="coach in coaches"
-              :key="coach.id"
-              :value="coach.id"
-            >
-              {{ coachLabel(coach) }}
-            </option>
-          </select>
-          <p v-if="coachesPending" class="mt-1 text-xs text-brand-gray-600">
-            {{ t('owner.packagesPage.coachLoading') }}
-          </p>
-          <p
-            v-else-if="!coaches.length"
-            class="mt-1 text-xs text-brand-gray-600"
-          >
-            {{ t('owner.packagesPage.coachEmpty') }}
-          </p>
-        </AppFormField>
-        <AppFormField
-          v-if="form.coachId"
-          :label="t('owner.packagesPage.coachFee')"
-          numeric
-        >
-          <input v-model.number="form.coachFee" type="number" min="0" class="canva-input w-full" >
-          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachFeeHint') }}</p>
-        </AppFormField>
+        <OwnerPackageSectionHeading
+          :title="t('owner.packagesPage.pricingSection')"
+          :hint="t('owner.packagesPage.pricingSectionHint')"
+        />
         <div class="grid grid-cols-2 gap-2">
           <AppFormField :label="t('owner.packagesPage.capacity')" numeric>
             <input v-model.number="form.capacity" type="number" min="1" class="canva-input w-full" >
           </AppFormField>
-          <AppFormField :label="t('owner.packagesPage.price')" numeric>
-            <input v-model.number="form.price" type="number" min="0" class="canva-input w-full" >
+          <AppFormField :label="t('owner.packagesPage.courtFeePerSession')" numeric>
+            <input v-model.number="form.courtFee" type="number" min="0" class="canva-input w-full" >
           </AppFormField>
         </div>
-        <AppFormField :label="t('owner.packagesPage.discount')" numeric>
-          <input v-model.number="form.discount" type="number" min="0" class="canva-input w-full" >
+        <AppFormField :label="t('owner.packagesPage.discountCourtOnly')" numeric>
+          <input v-model.number="form.discount" type="number" min="0" :max="form.courtFee || undefined" class="canva-input w-full" >
+          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.discountCourtOnlyHint') }}</p>
         </AppFormField>
+        <OwnerPackageEconomicsSummary
+          v-if="previewSessionCount > 0 || form.courtFee > 0"
+          :pricing="pricingFields"
+          :session-count="previewSessionCount"
+          :capacity="form.capacity"
+          :enrolled-revenue="enrolledRevenue"
+        />
         <AppFormField :label="t('owner.packagesPage.dateRange')" required>
           <AppDateRangeInput
             v-model:start="form.startDate"
@@ -644,7 +673,63 @@ watch(() => form.coachId, (id) => {
 
         <div class="space-y-2 border-t border-brand-gray-100 pt-3">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.players') }}</p>
+            <OwnerPackageSectionHeading :title="t('owner.packagesPage.coachesSection')" />
+            <button
+              v-if="!form.coach"
+              type="button"
+              class="text-xs font-bold text-[#c41e1e]"
+              @click="addCoach"
+            >
+              {{ t('owner.packagesPage.addCoach') }}
+            </button>
+          </div>
+          <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachesHint') }}</p>
+          <div
+            v-if="form.coach"
+            class="space-y-2 border border-brand-gray-200 p-2"
+            style="border-radius: var(--sz-canva-radius);"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.coachN', { n: 1 }) }}</p>
+              <button type="button" class="text-xs font-bold text-brand-error" @click="removeCoach">
+                {{ t('owner.packagesPage.removeCoach') }}
+              </button>
+            </div>
+            <AppFormField :label="t('owner.packagesPage.coach')">
+              <select
+                v-model="form.coach.coachId"
+                class="canva-input w-full"
+                :disabled="coachesPending"
+              >
+                <option disabled value="">{{ t('owner.packagesPage.coachPlaceholder') }}</option>
+                <option
+                  v-for="coach in coaches"
+                  :key="coach.id"
+                  :value="coach.id"
+                >
+                  {{ coachLabel(coach) }}
+                </option>
+              </select>
+              <p v-if="coachesPending" class="mt-1 text-xs text-brand-gray-600">
+                {{ t('owner.packagesPage.coachLoading') }}
+              </p>
+              <p
+                v-else-if="!coaches.length"
+                class="mt-1 text-xs text-brand-gray-600"
+              >
+                {{ t('owner.packagesPage.coachEmpty') }}
+              </p>
+            </AppFormField>
+            <AppFormField :label="t('owner.packagesPage.coachFeePerSession')" numeric>
+              <input v-model.number="form.coach.coachFee" type="number" min="0" class="canva-input w-full" >
+              <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachFeeHint') }}</p>
+            </AppFormField>
+          </div>
+        </div>
+
+        <div class="space-y-2 border-t border-brand-gray-100 pt-3">
+          <div class="flex items-center justify-between gap-2">
+            <OwnerPackageSectionHeading :title="t('owner.packagesPage.players')" />
             <button
               type="button"
               class="text-xs font-bold text-[#c41e1e]"
@@ -768,12 +853,14 @@ watch(() => form.coachId, (id) => {
           <li v-if="selectedCourt">{{ t('owner.packagesPage.court') }}: {{ courtLabel(selectedCourt) }}</li>
           <li v-if="selectedCoach">
             {{ t('owner.packagesPage.coach') }}: {{ coachLabel(selectedCoach) }}
-            <template v-if="form.coachFee">
-              · {{ t('owner.packagesPage.coachFee') }}: {{ formatCurrency(form.coachFee) }}
+            <template v-if="form.coach?.coachFee">
+              · {{ t('owner.packagesPage.coachFeePerSession') }}: {{ formatCurrency(form.coach.coachFee) }}
             </template>
           </li>
           <li>{{ t('owner.packagesPage.capacity') }}: {{ formatNumber(form.capacity) }}</li>
-          <li>{{ t('owner.packagesPage.price') }}: {{ formatCurrency(listPrice) }}</li>
+          <li>{{ t('owner.packagesPage.courtFeePerSession') }}: {{ formatCurrency(form.courtFee) }}</li>
+          <li v-if="form.discount">{{ t('owner.packagesPage.discountCourtOnly') }}: {{ formatCurrency(form.discount) }}</li>
+          <li>{{ t('owner.packagesPage.listSeatPrice') }}: {{ formatCurrency(listPrice) }}</li>
           <li v-if="form.startDate && form.finishDate">
             {{ formatIsoDate(form.startDate) }} — {{ formatIsoDate(form.finishDate) }}
           </li>

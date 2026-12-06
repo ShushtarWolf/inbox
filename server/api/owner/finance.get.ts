@@ -15,6 +15,7 @@ import { summarizeCashBook, summarizeOnlineOpen } from '#shared/dualRailBooks.ts
 import { computePaymentMethodBreakdown, isChargedPaidCheckout, summarizeCollectedRevenue, type RevenueRow } from '#shared/ownerRevenue.ts'
 import { isClubDeskHoldBooking } from '#shared/deskHoldBooking.ts'
 import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
+import { countPackageSessionsForDraft } from '../../utils/packages'
 
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'finance:view')
@@ -285,7 +286,14 @@ export default defineEventHandler(async (event) => {
         coachId: { not: null },
         coachFee: { gt: 0 },
       },
-      select: { startDate: true, coachFee: true, status: true },
+      select: {
+        startDate: true,
+        finishDate: true,
+        daysJson: true,
+        timesJson: true,
+        coachFee: true,
+        status: true,
+      },
     }),
   ])
   const courtRevenueRows = [
@@ -336,16 +344,22 @@ export default defineEventHandler(async (event) => {
         metadataJson: row.payment!.metadataJson,
       } satisfies RevenueRow,
     })),
-    ...packageCoachFeeRows.map((row) => ({
-      date: row.startDate || '',
-      revenue: {
-        amount: row.coachFee,
-        method: 'CASH' as const,
-        status: 'PAID' as const,
-        bookingStatus: row.status === 'OPEN' ? 'CONFIRMED' : 'PENDING',
-        metadataJson: null,
-      } satisfies RevenueRow,
-    })),
+    ...packageCoachFeeRows.map((row) => {
+      const sessions = countPackageSessionsForDraft(
+        row,
+        club.defaultSessionDurationMinutes || 60,
+      )
+      return {
+        date: row.startDate || '',
+        revenue: {
+          amount: (row.coachFee || 0) * sessions,
+          method: 'CASH' as const,
+          status: 'PAID' as const,
+          bookingStatus: row.status === 'OPEN' ? 'CONFIRMED' : 'PENDING',
+          metadataJson: null,
+        } satisfies RevenueRow,
+      }
+    }),
   ]
   const totalSummary = summarizeCollectedRevenue(courtRevenueRows.map((row) => row.revenue))
   const coachFeesTotal = summarizeCollectedRevenue(coachFeeRows.map((row) => row.revenue))

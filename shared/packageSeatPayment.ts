@@ -1,3 +1,4 @@
+import { applyDiscountPercent, clampDiscountPercent } from './discountCode.ts'
 import { getPaymentsMode, resolvePaymentProvider, type PaymentProvider } from './payments.ts'
 
 export type OwnerPackagePayMethod = 'IPG' | 'CASH'
@@ -8,7 +9,7 @@ export type PackageSeatKind = 'OPEN' | 'STUDENT'
 export type OwnerPackagePlayerInput = {
   guestName?: string | null
   guestMobile?: string | null
-  /** Seat price; omit/null → class list price (package.price − package.discount). */
+  /** Seat price; omit/null → class list seat price (see packageListSeatPrice). */
   price?: number | null
   /** IPG = pay link; CASH = desk till. */
   paymentMethod?: string | null
@@ -35,25 +36,127 @@ export type OwnerPackageSeatPayment = {
   bookingStatus: 'CONFIRMED' | 'PENDING'
 }
 
-/** Class list price after the package-wide discount (not per-seat overrides). */
-export function packageListSeatPrice(pkg: { price: number; discount?: number | null }): number {
-  return Math.max(0, Math.round(Number(pkg.price) || 0) - Math.max(0, Math.round(Number(pkg.discount) || 0)))
+export type PackagePricingFields = {
+  price?: number | null
+  discount?: number | null
+  courtFee?: number | null
+  coachFee?: number | null
+}
+
+/** New model: owner sets per-session court + coach fees on the package. */
+export function packageUsesPerSessionFees(pkg: PackagePricingFields): boolean {
+  return Math.max(0, Math.round(Number(pkg.courtFee) || 0)) > 0
+}
+
+function packageDiscount(pkg: PackagePricingFields): number {
+  return Math.max(0, Math.round(Number(pkg.discount) || 0))
+}
+
+/** Per-session court share collected from athletes (discount reduces court only). */
+export function packageCourtPortionPerSession(pkg: PackagePricingFields): number {
+  const courtFee = Math.max(0, Math.round(Number(pkg.courtFee) || 0))
+  if (courtFee > 0) {
+    return Math.max(0, courtFee - packageDiscount(pkg))
+  }
+  const legacyPrice = Math.max(0, Math.round(Number(pkg.price) || 0))
+  if (!legacyPrice) return 0
+  const list = Math.max(0, legacyPrice - packageDiscount(pkg))
+  const coach = packageCoachPortionPerSession(pkg)
+  if (coach > 0 && list >= coach) return list - coach
+  return list
+}
+
+export function packageCoachPortionPerSession(pkg: PackagePricingFields): number {
+  return Math.max(0, Math.round(Number(pkg.coachFee) || 0))
+}
+
+/** One seat, one session — athlete list price before multiplying by session count. */
+export function packageListSeatPricePerSession(pkg: PackagePricingFields): number {
+  return packageCourtPortionPerSession(pkg) + packageCoachPortionPerSession(pkg)
+}
+
+/**
+ * Full-class list seat price (not per-seat overrides).
+ * Legacy packages: price − discount for the whole class.
+ * Per-session fee packages: per-session list × sessionCount.
+ */
+export function packageListSeatPrice(pkg: PackagePricingFields, sessionCount = 1): number {
+  if (packageUsesPerSessionFees(pkg)) {
+    const sessions = Math.max(1, Math.round(Number(sessionCount) || 0) || 1)
+    return packageListSeatPricePerSession(pkg) * sessions
+  }
+  return Math.max(0, Math.round(Number(pkg.price) || 0) - packageDiscount(pkg))
+}
+
+/** Club operating cost for the class (court + coach per session, discount is club-funded). */
+export function packageClassOperatingCost(pkg: PackagePricingFields, sessionCount: number): number {
+  if (!packageUsesPerSessionFees(pkg)) return 0
+  const sessions = Math.max(0, Math.round(Number(sessionCount) || 0))
+  const court = Math.max(0, Math.round(Number(pkg.courtFee) || 0))
+  const coach = packageCoachPortionPerSession(pkg)
+  return sessions * (court + coach)
+}
+
+export function packageClassProfit(
+  playerRevenue: number,
+  pkg: PackagePricingFields,
+  sessionCount: number,
+): number {
+  return Math.round(Number(playerRevenue) || 0) - packageClassOperatingCost(pkg, sessionCount)
+}
+
+/**
+ * Club membership / student-card percent — applies to the court portion only (never coach).
+ */
+export function packageListSeatPriceWithMembershipDiscount(
+  pkg: PackagePricingFields,
+  sessionCount: number,
+  membershipPercent: number,
+): number {
+  const percent = clampDiscountPercent(membershipPercent)
+  if (percent < 1) return packageListSeatPrice(pkg, sessionCount)
+
+  if (packageUsesPerSessionFees(pkg)) {
+    const sessions = Math.max(1, Math.round(Number(sessionCount) || 0) || 1)
+    const courtPer = packageCourtPortionPerSession(pkg)
+    const coachPer = packageCoachPortionPerSession(pkg)
+    const courtAfter = applyDiscountPercent(courtPer, percent).total
+    return (courtAfter + coachPer) * sessions
+  }
+
+  const baseList = packageListSeatPrice(pkg, sessionCount)
+  const courtPart = packageCourtPortionPerSession(pkg)
+  const coachPart = Math.max(0, baseList - courtPart)
+  const courtAfter = applyDiscountPercent(courtPart, percent).total
+  return courtAfter + coachPart
+}
+
+function defaultListSeatPrice(
+  pkg: PackagePricingFields,
+  sessionCount: number,
+  membershipPercent = 0,
+): number {
+  if (membershipPercent > 0) {
+    return packageListSeatPriceWithMembershipDiscount(pkg, sessionCount, membershipPercent)
+  }
+  return packageListSeatPrice(pkg, sessionCount)
 }
 
 export function resolveOwnerPackageSeatPrice(
-  pkg: { price: number; discount?: number | null },
+  pkg: PackagePricingFields,
   player: { price?: number | null },
+  sessionCount = 1,
+  membershipPercent = 0,
 ): number {
   if (player.price === null || player.price === undefined) {
-    return packageListSeatPrice(pkg)
+    return defaultListSeatPrice(pkg, sessionCount, membershipPercent)
   }
-  // Cleared number inputs become '' — treat as omit (list price), not free.
   if (player.price === ('' as unknown as number)) {
-    return packageListSeatPrice(pkg)
+    return defaultListSeatPrice(pkg, sessionCount, membershipPercent)
   }
   const n = Math.round(Number(player.price))
   if (!Number.isFinite(n)) {
-    return packageListSeatPrice(pkg)
+    return defaultListSeatPrice(pkg, sessionCount, membershipPercent)
   }
   if (n < 0) {
     throw new Error('INVALID_SEAT_PRICE')
