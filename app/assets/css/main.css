@@ -5453,8 +5453,11 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
 .fin-v4 .fin-ath{background:#c41e1e}
 .fin-v4 .fin-lab{color:#bdbcb7;font-size:12px;letter-spacing:0}
 .fin-v4 .fin-ath .fin-lab,.fin-v4 .fin-ath .fin-note{color:#fbe3e3}
-.fin-v4 .fin-big{margin:6px 0 2px;font-size:32px;font-weight:700;line-height:1.25}
-.fin-v4 .fin-big small{margin-inline-start:6px;font-size:14px;font-weight:500;opacity:.8}
+.fin-v4 .fin-big{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:32px;font-weight:700;line-height:1.25;list-style:none}
+.fin-v4 .fin-big small{margin-inline-start:0;font-size:14px;font-weight:500;opacity:.8}
+/* Vazirmatn U+06F0 ink is 590/2048 of the em, so a lone hero zero reads as a bullet.
+   U+06F1 is 1337/2048. Enlarge only a zero balance so the ring matches a full digit. */
+.fin-v4 .fin-big .fin-big-zero{font-size:calc(1em * 1337 / 590);line-height:0.55;font-synthesis:none}
 .fin-v4 .fin-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
 .fin-v4 .fin-pair>div{border:1px solid rgba(255,255,255,.18);padding:12px}
 .fin-v4 .fin-ath .fin-pair>div{border-color:rgba(255,255,255,.3)}

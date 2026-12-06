@@ -674,7 +674,7 @@ function showUnpaidList() {
         <AppVenusSpinner v-if="financeAuthPending || settlementPending" size="sm" :label="t('common.loading')" />
         <template v-else>
         <div class="fin-big tabular-nums">
-          {{ formatNumber(heroWithdrawable) }}
+          <span :class="{ 'fin-big-zero': heroWithdrawable === 0 }">{{ formatNumber(heroWithdrawable) }}</span>
           <small>{{ t('common.currency') }}</small>
         </div>
         <div>{{ t('owner.financePage.walletWithdrawableNow') }}</div>
