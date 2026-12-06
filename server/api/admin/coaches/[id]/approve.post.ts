@@ -1,6 +1,9 @@
+/**
+ * Approve PENDING / re-approve REJECTED coaches.
+ * Admin-only — not gated by PILOT_NO_COACH (desk may need coaches while product stays frozen).
+ */
 export default defineEventHandler(async (event) => {
   requireAdminSecret(event)
-  assertCoachProductEnabled(event)
   const id = getRouterParam(event, 'id')
   if (!id) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid input' })
@@ -18,13 +21,14 @@ export default defineEventHandler(async (event) => {
     where: { id },
     data: {
       approvalStatus: 'APPROVED',
+      isBookable: true,
       approvalNote: null,
       reviewedAt: new Date(),
     },
   })
 
   await notifyCoachApplicationReviewed({
-    approved: true,
+    outcome: 'approved',
     coachName: coach.nameFa,
     email: coach.user?.email,
     phone: coach.user?.phone,

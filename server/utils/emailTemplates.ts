@@ -148,6 +148,15 @@ export function renderEmailTemplate(template: NotifyTemplate, data: TemplateData
         html: `<p>Your coach application for <strong>${esc(coachName)}</strong> was not approved.</p>${note ? `<p>Reason: ${esc(note)}</p>` : ''}`,
       }
     }
+    case 'COACH_REVOKED': {
+      const coachName = String(data.coachName || 'your coach profile')
+      const note = String(data.note || '').trim()
+      return {
+        subject: `Your coach profile "${coachName}" was removed from the public list`,
+        text: `Your coach profile ${coachName} was removed from the Inboxs public list. Existing sessions and settlements are unchanged; new bookings are blocked.${note ? `\n\nNote: ${note}` : ''}`,
+        html: `<p>Your coach profile <strong>${esc(coachName)}</strong> was removed from the Inboxs public list.</p><p>Existing sessions and settlements are unchanged; new bookings are blocked.</p>${note ? `<p>Note: ${esc(note)}</p>` : ''}`,
+      }
+    }
     default:
       return {
         subject: 'inbox notification',

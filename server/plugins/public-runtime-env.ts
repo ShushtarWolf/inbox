@@ -25,12 +25,14 @@ export default defineNitroPlugin(() => {
     }
   }
 
-  if (process.env.NUXT_PUBLIC_PILOT_NO_COACH === 'true' || process.env.PILOT_NO_COACH === 'true') {
-    try {
-      publicConfig.pilotNoCoach = true
-    } catch {
-      // Frozen runtimeConfig — set NUXT_PUBLIC_PILOT_NO_COACH instead.
-    }
+  // Sync both directions so restart after set-pilot-no-coach can clear a baked `true`.
+  // When runtimeConfig is frozen (Nitro), a redeploy with env false is still required for client HTML.
+  try {
+    publicConfig.pilotNoCoach =
+      process.env.NUXT_PUBLIC_PILOT_NO_COACH === 'true'
+      || process.env.PILOT_NO_COACH === 'true'
+  } catch {
+    // Frozen runtimeConfig — set NUXT_PUBLIC_PILOT_NO_COACH on Liara and redeploy.
   }
 
   if (process.env.NUXT_PUBLIC_OPEN_MATCH_ENABLED === 'true' || process.env.OPEN_MATCH_ENABLED === 'true') {

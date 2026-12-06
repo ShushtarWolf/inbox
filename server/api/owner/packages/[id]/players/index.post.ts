@@ -4,6 +4,8 @@ import { createOwnerPackageSeats } from '../../../../../utils/packages'
 /**
  * Legacy path: add one unpaid CASH / OPEN seat as a PackageBooking (+ Payment).
  * Does not create free PackagePlayer rows.
+ * Prefer POST /api/owner/packages/:id/seats with a `players` array for bulk /
+ * per-person price + IPG/cash desk seats.
  */
 export default defineEventHandler(async (event) => {
   assertPackagesEnabled(event)

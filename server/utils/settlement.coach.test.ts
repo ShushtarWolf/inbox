@@ -302,6 +302,85 @@ describe('coach lesson settlement', () => {
     )
   })
 
+  it('settle then clawback still work after soft-revoke (approvalStatus not re-checked)', async () => {
+    // Connection: money path keys off coachSession / ledger coachId, not APPROVED.
+    findUniquePayment.mockImplementation(async (args: { include?: unknown }) => {
+      const base = {
+        id: 'pay-lesson-revoked',
+        amount: 400_000,
+        status: 'PAID',
+        purpose: null,
+        metadataJson: null,
+        coachSessionId: 'sess-revoked',
+        bookingId: null,
+        packageBookingId: null,
+        coachSession: {
+          id: 'sess-revoked',
+          date: '2026-09-02',
+          coach: {
+            id: 'coach-revoked',
+            userId: 'user-revoked',
+            approvalStatus: 'REJECTED',
+            isBookable: false,
+          },
+        },
+      }
+      if (args?.include) return base
+      return {
+        id: 'pay-lesson-revoked',
+        amount: 400_000,
+        status: 'PAID',
+        purpose: null,
+        metadataJson: null,
+        coachSessionId: 'sess-revoked',
+      }
+    })
+
+    const credited = await creditOwnerForPaidPayment('pay-lesson-revoked')
+    expect(credited.credited).toBe(true)
+    expect(creditWallet).toHaveBeenCalledWith(
+      'user-revoked',
+      expect.any(Number),
+      expect.objectContaining({ type: 'SETTLEMENT_CREDIT' }),
+      expect.anything(),
+    )
+
+    findUniqueLedger.mockResolvedValue({
+      id: 'led-revoked',
+      paymentId: 'pay-lesson-revoked',
+      coachId: 'coach-revoked',
+      clubId: null,
+      gross: 400_000,
+      ownerNet: 360_000,
+      commission: 40_000,
+      commissionBps: 1000,
+      bookingId: 'sess-revoked',
+      clawedBackAt: null,
+    })
+    findUniqueCoach.mockResolvedValue({
+      userId: 'user-revoked',
+      approvalStatus: 'REJECTED',
+    })
+    updateLedger.mockResolvedValue({})
+
+    const clawed = await clawbackOwnerForPayment('pay-lesson-revoked')
+    expect(clawed.clawed).toBe(true)
+    expect(debitWallet).toHaveBeenCalledWith(
+      'user-revoked',
+      360_000,
+      expect.objectContaining({
+        type: 'SETTLEMENT_CLAWBACK',
+        allowNegative: true,
+        paymentId: 'pay-lesson-revoked',
+      }),
+      expect.anything(),
+    )
+    // findUniqueCoach is id-only — must not require APPROVED in the where clause.
+    expect(findUniqueCoach).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'coach-revoked' } }),
+    )
+  })
+
   it('club full cancel at bps=500 claws back only ownerNet (platform refunds its commission)', async () => {
     findUniqueLedger.mockResolvedValue({
       id: 'led-club',

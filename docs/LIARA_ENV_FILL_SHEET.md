@@ -154,7 +154,7 @@ PACKAGES_ENABLED=true
 NUXT_PUBLIC_PACKAGES_ENABLED=true
 ```
 
-Requires DB migration `20260829173000_class_packages_safety`. Cron: `POST /api/admin/packages/expire-pending` with admin secret (also best-effort in `.github/workflows/competition-cron.yml`) clears unpaid online PENDING seats (~10 min).
+Requires DB migrations (additive): `20260829173000_class_packages_safety`, `20261204120000_package_coach_fee` (`PackageDraft.coachFee`), `20261204133000_package_seat_kind` (`PackageBooking.seatKind` STUDENT/OPEN). See `docs/GROUP_CLASS_PACKAGES.md`. Cron: `POST /api/admin/packages/expire-pending` with admin secret (also best-effort in `.github/workflows/competition-cron.yml`) clears unpaid online PENDING seats (~10 min).
 
 ---
 
