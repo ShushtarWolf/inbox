@@ -32,6 +32,14 @@ describe('financeLedgerIncomeAmount', () => {
     }, listPrice)).toBe(0)
   })
 
+  it('open declined hold: PENDING + FAILED shows 0, not checkout intent', () => {
+    expect(financeLedgerIncomeAmount('PENDING', {
+      amount: 650_000,
+      status: 'FAILED',
+      method: 'IPG',
+    }, listPrice)).toBe(0)
+  })
+
   it('active unpaid still shows receivable via financeIncomeAmount', () => {
     expect(financeLedgerIncomeAmount('CONFIRMED', {
       amount: 870_000,

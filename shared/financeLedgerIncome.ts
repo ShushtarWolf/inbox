@@ -34,5 +34,8 @@ export function financeLedgerIncomeAmount(
     }
     return payment.amount
   }
+  // A declined gateway row still stores the checkout intent. That is not income,
+  // including while the 15-minute seat hold is still open.
+  if (payment?.status === 'FAILED') return 0
   return financeIncomeAmount(payment, listPrice, opts)
 }
