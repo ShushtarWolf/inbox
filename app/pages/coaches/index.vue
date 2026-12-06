@@ -34,9 +34,19 @@ const cityOptions = [
 ] as const
 const specialtyOptions = ['Padel basics', 'Match tactics', 'Match prep', 'Serve', 'Women coaching', 'Backhand'] as const
 
+const knownCities = new Set<string>(cityOptions.map((city) => city.value))
+const extraCities = ref<string[]>([])
+
+watch(coaches, (rows) => {
+  if (filters.city) return
+  const list = (rows || []) as Array<{ city?: string | null }>
+  extraCities.value = [...new Set(list.map((row) => row.city).filter((city): city is string => Boolean(city && !knownCities.has(city))))]
+}, { immediate: true })
+
 const cityChips = computed(() => [
   { value: '', label: t('clubs.allCities') },
   ...cityOptions.map((city) => ({ value: city.value, label: t(`clubs.cityOptions.${city.key}`) })),
+  ...extraCities.value.map((city) => ({ value: city, label: city })),
 ])
 
 function specialtyLabel(value: string) {

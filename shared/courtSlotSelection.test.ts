@@ -11,6 +11,7 @@ import {
   isMultiSelectBookedSlot,
   joinWithAnd,
   removeSlotsForCourt,
+  siblingBlockedSlots,
   siblingBookedSlots,
   slotCourtId,
   sortSlotsByTimeThenCourt,
@@ -311,6 +312,32 @@ describe('siblingBookedSlots', () => {
     const reserved = booked('s-09', '09:00')
     const pending = booked('s-10', '10:00', { displayStatus: 'PENDING' })
     expect(siblingBookedSlots([reserved, pending], reserved).map((s) => s.id)).toEqual(['s-09', 's-10'])
+  })
+})
+
+describe('siblingBlockedSlots', () => {
+  const guestA = { status: 'CONFIRMED', source: 'CLUB', guestMobile: '09120000001', guestName: 'علی', guestFamily: 'محمدی' }
+
+  function blocked(
+    id: string,
+    startTime: string,
+    opts: { courtId?: string; date?: string; booking?: typeof guestA | null } = {},
+  ) {
+    return {
+      id,
+      courtId: opts.courtId || c2,
+      startTime,
+      date: opts.date ?? '2026-08-18',
+      displayStatus: 'BLOCKED',
+      booking: opts.booking === undefined ? guestA : opts.booking,
+    }
+  }
+
+  it('groups same-date blocked hours for the same guest', () => {
+    const nine = blocked('s-09', '09:00')
+    const ten = blocked('s-10', '10:00')
+    const slots = [nine, ten, blocked('other-day', '12:00', { date: '2026-08-19' })]
+    expect(siblingBlockedSlots(slots, nine, [c2]).map((s) => s.id)).toEqual(['s-09', 's-10'])
   })
 })
 
