@@ -341,6 +341,7 @@ function downloadReport() {
 
         <section>
           <h2 class="mb-2 text-start text-sm font-bold text-brand-navy">{{ t('owner.financePage.funnelTitle') }}</h2>
+          <p class="mb-2 text-start text-[11px] leading-5 text-brand-gray-500">{{ t('owner.financePage.funnelRangeNote') }}</p>
           <div class="grid grid-cols-3 gap-2">
             <div class="canva-finance-signal-card text-start">
               <p class="canva-finance-chip-label">{{ t('owner.financePage.funnelConfirmed') }}</p>

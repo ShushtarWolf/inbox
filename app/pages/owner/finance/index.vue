@@ -771,6 +771,7 @@ function showUnpaidList() {
             </div>
           </template>
         </div>
+        <p class="text-start text-[11px] leading-5 text-brand-gray-500">{{ t('owner.financePage.todayRangeNote') }}</p>
         <p v-if="hasUnpaidReceivables" class="text-start text-[11px] leading-5 text-brand-gray-500">
           {{ t('owner.financePage.unpaidChipHint') }}
           <button type="button" class="canva-finance-unpaid-cta ms-1" @click="showUnpaidList">
