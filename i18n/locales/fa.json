@@ -690,6 +690,7 @@
     "paymentFilterAll": "همه",
     "paymentFilterPaid": "پرداخت شده",
     "paymentFilterUnpaid": "پرداخت نشده",
+    "paymentCoachSession": "جلسه مربی",
     "paymentFilterFailed": "پرداخت ناموفق",
     "paymentFilterCancelled": "لغو شده",
     "paymentFilterCash": "نقدی",

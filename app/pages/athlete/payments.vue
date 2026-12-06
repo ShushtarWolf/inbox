@@ -172,9 +172,14 @@ function methodBadgeClass(method: string) {
 
 function rowTitle(row: PaymentRow) {
   if (row.kind === 'topup') return t('athlete.walletTypeTopUp')
+  const club = row.club ? localizedField(row.club, 'nameFa', 'nameEn') : ''
+  if (row.kind === 'coach') {
+    const label = t('athlete.paymentCoachSession')
+    return club ? `${label} · ${club}` : label
+  }
   const base = row.title || t('home.bookCourt')
-  if (!row.club) return base
-  return `${base} · ${localizedField(row.club, 'nameFa', 'nameEn')}`
+  if (!club) return base
+  return `${base} · ${club}`
 }
 
 async function retryPay(row: { bookingId?: string | null; status: string }) {
