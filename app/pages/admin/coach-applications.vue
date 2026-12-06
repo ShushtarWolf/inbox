@@ -30,9 +30,10 @@ const loadError = ref('')
 const statusFilter = ref<'ALL' | CoachStatus>('PENDING')
 
 const actingId = ref<string | null>(null)
-const rejectTarget = ref<CoachApplication | null>(null)
-const rejectNote = ref('')
-const rejectPending = ref(false)
+const reviewTarget = ref<CoachApplication | null>(null)
+const reviewKind = ref<'reject' | 'revoke'>('reject')
+const reviewNote = ref('')
+const reviewPending = ref(false)
 
 const chipBase = 'border px-3 py-1.5 text-xs font-bold transition'
 const chipActive = 'border-brand-primary bg-brand-primary text-white'
@@ -90,32 +91,40 @@ async function approve(app: CoachApplication) {
 }
 
 function requestReject(app: CoachApplication) {
-  rejectTarget.value = app
-  rejectNote.value = ''
+  reviewTarget.value = app
+  reviewKind.value = 'reject'
+  reviewNote.value = ''
 }
 
-function closeReject() {
-  if (rejectPending.value) return
-  rejectTarget.value = null
-  rejectNote.value = ''
+function requestRevoke(app: CoachApplication) {
+  reviewTarget.value = app
+  reviewKind.value = 'revoke'
+  reviewNote.value = ''
 }
 
-async function confirmReject() {
-  if (!rejectTarget.value) return
-  rejectPending.value = true
+function closeReview() {
+  if (reviewPending.value) return
+  reviewTarget.value = null
+  reviewNote.value = ''
+}
+
+async function confirmReview() {
+  if (!reviewTarget.value) return
+  reviewPending.value = true
+  const path = reviewKind.value === 'revoke' ? 'revoke' : 'reject'
   try {
-    await adminFetch(`/api/admin/coaches/${rejectTarget.value.id}/reject`, {
+    await adminFetch(`/api/admin/coaches/${reviewTarget.value.id}/${path}`, {
       method: 'POST',
-      body: { note: rejectNote.value.trim() || undefined },
+      body: { note: reviewNote.value.trim() || undefined },
     })
-    rejectTarget.value = null
-    rejectNote.value = ''
+    reviewTarget.value = null
+    reviewNote.value = ''
     await loadApplications()
   } catch {
     loadError.value = t('common.error')
-    rejectTarget.value = null
+    reviewTarget.value = null
   } finally {
-    rejectPending.value = false
+    reviewPending.value = false
   }
 }
 
@@ -221,7 +230,7 @@ watch(statusFilter, () => {
                     {{ t('admin.approve') }}
                   </button>
                   <button
-                    v-if="app.status !== 'REJECTED'"
+                    v-if="app.status === 'PENDING'"
                     type="button"
                     class="border border-brand-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:border-red-300 disabled:opacity-60"
                     style="border-radius: 2px;"
@@ -229,6 +238,16 @@ watch(statusFilter, () => {
                     @click="requestReject(app)"
                   >
                     {{ t('admin.reject') }}
+                  </button>
+                  <button
+                    v-if="app.status === 'APPROVED'"
+                    type="button"
+                    class="border border-brand-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:border-red-300 disabled:opacity-60"
+                    style="border-radius: 2px;"
+                    :disabled="actingId === app.id"
+                    @click="requestRevoke(app)"
+                  >
+                    {{ t('admin.revoke') }}
                   </button>
                 </div>
               </td>
@@ -239,36 +258,42 @@ watch(statusFilter, () => {
     </AppAsyncState>
 
     <AppModal
-      :open="!!rejectTarget"
-      :title="t('admin.reject')"
+      :open="!!reviewTarget"
+      :title="reviewKind === 'revoke' ? t('admin.revokeConfirm') : t('admin.reject')"
       sheet
       patterned
       max-width-class="canva-phone-shell max-w-sm"
-      @close="closeReject"
+      @close="closeReview"
     >
       <div class="canva-auth-body space-y-4 px-5 pb-6 pt-2">
-        <p class="text-start text-sm font-bold text-brand-navy">{{ rejectTarget?.nameFa }}</p>
-        <AppFormField :label="t('admin.rejectNote')">
+        <p class="text-start text-sm font-bold text-brand-navy">{{ reviewTarget?.nameFa }}</p>
+        <p
+          v-if="reviewKind === 'revoke'"
+          class="text-start text-xs text-brand-gray-600"
+        >
+          {{ t('admin.revokeHint') }}
+        </p>
+        <AppFormField :label="reviewKind === 'revoke' ? t('admin.revokeNote') : t('admin.rejectNote')">
           <input
-            v-model="rejectNote"
+            v-model="reviewNote"
             class="neo-input bg-white/95"
             style="border-radius: 2px;"
-            :disabled="rejectPending"
+            :disabled="reviewPending"
           >
         </AppFormField>
         <button
           type="button"
           class="canva-gate-btn-primary"
-          :disabled="rejectPending"
-          @click="confirmReject"
+          :disabled="reviewPending"
+          @click="confirmReview"
         >
-          {{ rejectPending ? t('common.loading') : t('admin.reject') }}
+          {{ reviewPending ? t('common.loading') : (reviewKind === 'revoke' ? t('admin.revoke') : t('admin.reject')) }}
         </button>
         <button
           type="button"
           class="canva-gate-btn-secondary"
-          :disabled="rejectPending"
-          @click="closeReject"
+          :disabled="reviewPending"
+          @click="closeReview"
         >
           {{ t('common.close') }}
         </button>

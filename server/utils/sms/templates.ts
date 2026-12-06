@@ -449,6 +449,17 @@ const TEMPLATE_BODIES: Record<NotifyTemplate | 'CAMPAIGN', (data: Record<string,
     lines.push('', 'Inboxs')
     return lines.join('\n')
   },
+  COACH_REVOKED: (data) => {
+    const note = String(data.note || '').trim()
+    const lines = [
+      `پروفایل مربی «${data.coachName || ''}»`,
+      'از فهرست عمومی Inboxs برداشته شد.',
+      'جلسات و تسویه‌های قبلی پابرجاست.',
+    ]
+    if (note) lines.push('', note)
+    lines.push('', 'Inboxs')
+    return lines.join('\n')
+  },
   WAITLIST_SLOT_AVAILABLE: (data) => {
     const club = String(data.clubName || '').trim()
     const when = whenBit(data)

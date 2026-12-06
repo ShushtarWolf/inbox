@@ -1,6 +1,9 @@
+/**
+ * List coach applications for admin review.
+ * Not gated by PILOT_NO_COACH — admins must manage approve/revoke while the athlete product is frozen.
+ */
 export default defineEventHandler(async (event) => {
   requireAdminSecret(event)
-  assertCoachProductEnabled(event)
   const query = getQuery(event)
   const status = typeof query.status === 'string' ? query.status : undefined
   const allowed = ['PENDING', 'APPROVED', 'REJECTED'] as const

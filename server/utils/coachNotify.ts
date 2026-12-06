@@ -1,15 +1,23 @@
 import { siteUrl } from './email'
-import { sendNotification } from './notify'
+import { sendNotification, type NotifyTemplate } from './notify'
+
+export type CoachReviewOutcome = 'approved' | 'rejected' | 'revoked'
 
 /** Coach-facing result of a platform admin review — always fail-soft, never undoes the review. */
 export async function notifyCoachApplicationReviewed(opts: {
-  approved: boolean
+  outcome: CoachReviewOutcome
   coachName: string
   note?: string | null
   email?: string | null
   phone?: string | null
 }) {
-  const template = opts.approved ? 'COACH_APPROVED' : 'COACH_REJECTED'
+  const template: NotifyTemplate =
+    opts.outcome === 'approved'
+      ? 'COACH_APPROVED'
+      : opts.outcome === 'revoked'
+        ? 'COACH_REVOKED'
+        : 'COACH_REJECTED'
+
   const data = {
     coachName: opts.coachName,
     note: opts.note || '',
