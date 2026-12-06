@@ -129,7 +129,10 @@ beforeAll(() => {
 })
 
 vi.mock('../utils/packagesGate', () => ({ packagesEnabledForEvent: () => true, assertPackagesEnabled: () => {} }))
-vi.mock('../utils/packages', () => ({ countActivePackageSeats: async () => 1 }))
+vi.mock('../utils/packages', () => ({
+  countActivePackageSeats: async () => 1,
+  countPackageSessionsForDraft: () => 1,
+}))
 
 describe('public club endpoints never leak private club fields', () => {
   it('GET /api/clubs/[slug]: no sheba / ownerId / commission / admin notes / private phones', async () => {
