@@ -165,6 +165,29 @@ const KEYBOARD_OPEN_MIN_INSET = 120
 
 const keyboardOpenOnDoc = ref(false)
 
+/**
+ * When the software keyboard opens, sheet CSS moves scrolling from inner bodies
+ * (.venus-modal-panel-body) to the panel / checkout root. Copy scrollTop so
+ * focusing a field mid-form does not flash unrelated regions (IB-81).
+ */
+function migrateSheetScrollForKeyboardOpen() {
+  if (!import.meta.client) return
+  const roots = document.querySelectorAll<HTMLElement>(
+    '[data-app-modal-overlay] .venus-modal-panel, [data-app-modal-overlay] .canva-confirm-book',
+  )
+  roots.forEach((panel) => {
+    const body = panel.querySelector<HTMLElement>('.venus-modal-panel-body, .canva-auth-body')
+    if (!body || body.scrollTop <= 0) return
+    const preserved = body.scrollTop
+    body.scrollTop = 0
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        panel.scrollTop = preserved
+      })
+    })
+  })
+}
+
 function setKeyboardOpenFlag(open: boolean) {
   if (!import.meta.client) return
   // Compact owner-sheet layout is for iOS software keyboard — not desktop/laptop viewports
@@ -184,6 +207,7 @@ function setKeyboardOpenFlag(open: boolean) {
     }
   } else {
     document.documentElement.setAttribute('data-app-keyboard', 'open')
+    if (!wasOpen) migrateSheetScrollForKeyboardOpen()
   }
 }
 
@@ -264,13 +288,17 @@ function scrollFocusedFieldIntoView(target: EventTarget | null) {
   // Wait for keyboard + visualViewport to settle (longer on touch — iOS animates both).
   window.setTimeout(() => {
     syncVisualViewport()
-    const scrollParent = findSheetScrollParent(target)
-    if (scrollParent) {
-      scrollFieldWithinSheet(target, scrollParent)
-      return
+    const scrollField = () => {
+      const scrollParent = findSheetScrollParent(target)
+      if (scrollParent) {
+        scrollFieldWithinSheet(target, scrollParent)
+        return
+      }
+      // Desktop centered modal — safe to use nearest (not center) on the dialog subtree only.
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
     }
-    // Desktop centered modal — safe to use nearest (not center) on the dialog subtree only.
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
+    // Let keyboard-open sheet CSS apply before measuring scroll parents (IB-81).
+    requestAnimationFrame(() => requestAnimationFrame(scrollField))
   }, touchPrimary ? 120 : 80)
 }
 
