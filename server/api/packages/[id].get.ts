@@ -1,5 +1,6 @@
 import { assertPackagesEnabled, packagesEnabledForEvent } from '../../utils/packagesGate'
-import { countActivePackageSeats } from '../../utils/packages'
+import { countActivePackageSeats, countPackageSessionsForDraft } from '../../utils/packages'
+import { packageListSeatPrice } from '#shared/packageSeatPayment.ts'
 import { omitPrivateCoachFields, PUBLIC_CLUB_SUMMARY_SELECT } from '#shared/publicClub.ts'
 
 export default defineEventHandler(async (event) => {
@@ -13,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const pkg = await prisma.packageDraft.findUnique({
     where: { id },
     include: {
-      club: { select: PUBLIC_CLUB_SUMMARY_SELECT },
+      club: { select: { ...PUBLIC_CLUB_SUMMARY_SELECT, defaultSessionDurationMinutes: true } },
       coach: true,
       court: true,
     },
@@ -23,11 +24,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const seats = await countActivePackageSeats(pkg.id)
+  const sessionDuration = pkg.club.defaultSessionDurationMinutes || 60
+  const sessionCount = countPackageSessionsForDraft(pkg, sessionDuration)
+  const listSeatPrice = packageListSeatPrice(pkg, sessionCount)
   // Public: no player list (names / mobiles / athlete ids), no creator id, no private coach fields.
   const { createdByUserId: _createdBy, coach, ...publicPkg } = pkg
   return {
     ...publicPkg,
     coach: coach ? omitPrivateCoachFields(coach) : null,
+    sessionCount,
+    listSeatPrice,
     seatsUsed: seats,
     seatsLeft: Math.max(0, pkg.capacity - seats),
   }

@@ -24,8 +24,7 @@ const { data: pkg, pending, error, refresh } = await useAsyncData(
   () => packagesEnabled.value
     ? $fetch<{
       title: string
-      price: number
-      discount: number
+      listSeatPrice: number
       seatsLeft: number
     }>(`/api/packages/${id.value}`)
     : Promise.resolve(null),
@@ -105,7 +104,7 @@ async function pay(useWallet = false) {
       <CanvaSubpageHeader to="/clubs" :title="pkg?.title || t('owner.packages')" />
       <div v-if="pkg" class="space-y-3 text-start">
         <p class="text-sm text-brand-gray-600">
-          {{ formatCurrency(Math.max(0, pkg.price - (pkg.discount || 0))) }}
+          {{ formatCurrency(pkg.listSeatPrice) }}
           · {{ t('owner.packagesPage.spotsRemaining', { count: pkg.seatsLeft }) }}
         </p>
         <p v-if="actionError" class="text-sm text-brand-error">{{ actionError }}</p>

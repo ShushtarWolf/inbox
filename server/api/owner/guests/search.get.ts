@@ -1,15 +1,15 @@
 import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { buildGuestSearchHit, type GuestSearchHit } from '#shared/guestSearch.ts'
+import {
+  normalizeOwnerGuestSearchQuery,
+  ownerGuestSearchPhoneHint,
+  parseOwnerGuestSearchField,
+  type OwnerGuestSearchField,
+} from '#shared/ownerGuestSearchQuery.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { splitStoredFullName, userToGuestNamePair } from '#shared/userName.ts'
 
 type GuestHit = GuestSearchHit
-
-function toAsciiDigits(value: string) {
-  return value
-    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-}
 
 function includesInsensitive(haystack: string, needle: string) {
   return haystack.toLowerCase().includes(needle.toLowerCase())
@@ -68,14 +68,12 @@ function bookingGuestParts(booking: {
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'calendar')
   const query = getQuery(event)
-  const raw = String(query.q || '').trim()
-  const q = toAsciiDigits(raw).trim()
+  const q = normalizeOwnerGuestSearchQuery(String(query.q || ''))
   if (q.length < 2) return { guests: [] as GuestHit[] }
 
-  const fieldRaw = String(query.field || 'name').trim().toLowerCase()
-  const field: 'name' | 'family' | 'mobile' = fieldRaw === 'family' || fieldRaw === 'mobile' ? fieldRaw : 'name'
+  const field: OwnerGuestSearchField = parseOwnerGuestSearchField(String(query.field || ''))
 
-  const phoneHint = normalizeIranPhone(q) || (/\d{3,}/.test(q) ? q.replace(/\D/g, '') : '')
+  const phoneHint = ownerGuestSearchPhoneHint(q)
   const limit = 12
 
   const bookingWhere = (() => {

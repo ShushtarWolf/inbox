@@ -40,6 +40,47 @@ test.describe('owner desk pay confirm', () => {
     expect(reserveRes.ok()).toBeTruthy()
   })
 
+  test('walk-in phone focus does not scroll the modal overlay (iOS keyboard guard)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 520 })
+    const freeCell = page.locator(
+      'button.canva-cal-grid-cell.slot-free, button.canva-cal-grid-cell.slot-past',
+    ).first()
+    await freeCell.click()
+    await expect(page.locator('.canva-selection-bar')).toBeVisible({ timeout: 10_000 })
+    await page.locator('.canva-selection-bar-btn-primary').click()
+    await expect(page.locator('#owner-reserve-guest-mobile')).toBeVisible({ timeout: 10_000 })
+
+    await page.locator('#owner-reserve-guest-name').fill('تست')
+    await page.locator('#owner-reserve-guest-family').fill('مهمان')
+    await page.evaluate(() => {
+      const panel = document.querySelector('.canva-owner-slot-modal .venus-modal-panel') as HTMLElement | null
+      if (panel && panel.scrollHeight > panel.clientHeight + 4) {
+        panel.scrollTop = panel.scrollHeight - panel.clientHeight
+      }
+    })
+
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-app-keyboard', 'open')
+      document.documentElement.style.setProperty('--app-keyboard-inset', '280px')
+      document.documentElement.style.setProperty('--app-vv-height', '420px')
+    })
+    const mobile = page.locator('#owner-reserve-guest-mobile')
+    await mobile.click()
+    await page.waitForTimeout(200)
+    const metrics = await page.evaluate(() => {
+      const overlayEl = document.querySelector('[data-app-modal-overlay]') as HTMLElement | null
+      const mobileEl = document.getElementById('owner-reserve-guest-mobile')
+      return {
+        overlayScrollTop: overlayEl?.scrollTop ?? 0,
+        mobileTop: mobileEl?.getBoundingClientRect().top ?? 0,
+      }
+    })
+    expect(metrics.overlayScrollTop).toBeLessThan(8)
+    await expect(mobile).toBeVisible()
+    expect(metrics.mobileTop).toBeGreaterThan(8)
+    expect(metrics.mobileTop).toBeLessThan(420)
+  })
+
   test('desk percent focus does not scroll the modal overlay (iOS keyboard guard)', async ({ page }) => {
     const freeCell = page.locator(
       'button.canva-cal-grid-cell.slot-free, button.canva-cal-grid-cell.slot-past',

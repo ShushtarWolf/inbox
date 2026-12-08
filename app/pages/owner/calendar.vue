@@ -17,6 +17,7 @@ import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
 import { bookingTimeRange } from '#shared/bookingTimeRange.ts'
 import { whatsappHrefForIranMobile } from '#shared/payPin.ts'
 import {
+  checkedBlockedSlots,
   checkedBookedSlots,
   checkedDeskReversiblePaidSlots,
   checkedUnpaidBookedSlots,
@@ -25,6 +26,7 @@ import {
   isMultiSelectBlockedSlot,
   isMultiSelectBookedSlot,
   joinWithAnd,
+  siblingBlockedSlots,
   siblingBookedSlots,
   sortSlotsByTimeThenCourt,
   toggleBookedSlotSelection,
@@ -45,6 +47,7 @@ import {
   mergeGuestMobileFromDom,
   applyGuestMobileInput,
 } from '#shared/ownerDeskGuestForm.ts'
+import { exactMobileGuestSearchPick } from '#shared/ownerGuestSearchQuery.ts'
 import { resolveSeasonGuestFields } from '#shared/seasonFormHydrate.ts'
 import { shouldExitBookedSelectForFreeSlot } from '#shared/ownerCalendarSelection.ts'
 import { deskPaymentAnchorSlot } from '#shared/deskPaymentAnchor.ts'
@@ -144,7 +147,7 @@ interface OwnerStaffCoach {
   sessionPrice?: number
 }
 
-type ActivePanel = 'cancel' | 'reserve' | 'payConfirm' | 'payLinkSent' | 'season' | 'package' | 'comments' | 'equipment' | 'block' | 'detail' | 'external' | null
+type ActivePanel = 'cancel' | 'unblock' | 'reserve' | 'payConfirm' | 'payLinkSent' | 'season' | 'package' | 'comments' | 'equipment' | 'block' | 'detail' | 'external' | null
 
 type RecurringPreview = {
   willCreateCount: number
@@ -191,6 +194,8 @@ const selectedSlot = ref<OwnerCalendarSlot | null>(null)
 const selectedSlotIds = ref<string[]>([])
 /** Stable sibling set for booked cancel checkboxes (survives unchecking). */
 const bookedSiblingIds = ref<string[]>([])
+/** Stable sibling set for blocked unblock checkboxes (same calendar day). */
+const blockedSiblingIds = ref<string[]>([])
 const selectionCourtId = ref<string | null>(null)
 const multiSelectMode = ref(false)
 /** Teleported selection bar — measured so grid cells below it stay scrollable/tappable on phone. */
@@ -209,6 +214,18 @@ const activePanel = ref<ActivePanel>(null)
 const cancelReason = ref('')
 /** Whole season / class package, not the checked hours of this day. */
 const cancelSeries = ref(false)
+/** Whole recurring block series (not the checked hours of this day). */
+const unblockSeries = ref(false)
+/** From tapped session through end of the block series. */
+const unblockFuture = ref(false)
+type BlockSeriesSummary = {
+  count: number
+  startDate: string | null
+  finishDate: string | null
+  guestName: string
+}
+const blockSeriesSummary = ref<BlockSeriesSummary | null>(null)
+const blockSeriesSummaryPending = ref(false)
 /** Whole-package pay/unpay: first tap previews the session count, second tap applies. */
 const seriesPayPreview = ref<{ status: 'PAID' | 'PAY_AT_CLUB'; count: number; amount: number } | null>(null)
 type SeriesSummary = {
@@ -709,8 +726,21 @@ const bookedSiblingSlots = computed(() => {
     .filter((slot): slot is OwnerCalendarSlot => slot != null && isCancellableBookedSlot(slot))
   return sortSlotsByTimeThenCourt(live, courtOrder)
 })
+const blockedSiblingSlots = computed(() => {
+  const courtOrder = courts.value.map((court) => court.id)
+  const live = blockedSiblingIds.value
+    .map((id) => data.value?.slots?.find((slot) => slot.id === id))
+    .filter((slot): slot is OwnerCalendarSlot => slot != null && isMultiSelectBlockedSlot(slot))
+  return sortSlotsByTimeThenCourt(live, courtOrder)
+})
 const showBookedCancelChecks = computed(() => bookedSiblingSlots.value.length > 1)
+const showBlockedUnblockChecks = computed(() => blockedSiblingSlots.value.length > 1)
+const showBlockedDetailPanel = computed(() => selectedSlotFull.value?.displayStatus === 'BLOCKED'
+  && isMultiSelectBlockedSlot(selectedSlotFull.value))
 const canCancelSeries = computed(() => isRecurringReservedSlot(selectedSlotFull.value))
+const canUnblockBlockSeries = computed(() =>
+  Boolean(showBlockedDetailPanel.value && (blockSeriesSummary.value?.count || 0) > 1),
+)
 const canSeriesMarkPaid = computed(() => canCancelSeries.value && canMarkPaidSlot(selectedSlotFull.value))
 const canSeriesMarkUnpaid = computed(() => canCancelSeries.value && canMarkUnpaidSlot(selectedSlotFull.value))
 const canEditSeasonRange = computed(() =>
@@ -735,6 +765,12 @@ watch(
   () => [activePanel.value, selectedSlotFull.value?.id, canCancelSeries.value] as const,
   ([panel, slotId, recurring]) => {
     if (panel === 'detail' && slotId && recurring) void loadSeriesSummary()
+  },
+)
+watch(
+  () => [activePanel.value, selectedSlotFull.value?.id, showBlockedDetailPanel.value] as const,
+  ([panel, slotId, blocked]) => {
+    if (panel === 'detail' && slotId && blocked) void loadBlockSeriesSummary()
   },
 )
 const canBatchReserve = computed(() =>
@@ -1096,6 +1132,7 @@ function resetPanels() {
 
 function defaultPanelForSlot(slot: OwnerCalendarSlot): ActivePanel {
   if (isManuallyBlocked(slot) || isExternalOnlyOccupied(slot) || isExternalUncertain(slot)) return 'external'
+  if (slot.displayStatus === 'BLOCKED' && isMultiSelectBlockedSlot(slot)) return 'detail'
   if (slot.displayStatus === 'BLOCKED') return 'block'
   if (slot.displayStatus === 'CLOSED') return 'comments'
   if (activeBooking(slot) || (slot.displayStatus !== 'FREE' && slot.displayStatus !== 'BLOCKED')) return 'detail'
@@ -1162,7 +1199,7 @@ function clearGuestSearch() {
   guestSearchPending.value = false
 }
 
-async function runGuestSearch(raw: string) {
+async function runGuestSearch(raw: string, field: 'name' | 'mobile') {
   const q = raw.trim()
   if (q.length < 2) {
     guestSuggestions.value = []
@@ -1175,10 +1212,17 @@ async function runGuestSearch(raw: string) {
   guestSearchOpen.value = true
   try {
     const res = await $fetch<{ guests: GuestSearchHit[] }>('/api/owner/guests/search', {
-      query: { q },
+      query: { q, field },
     })
     if (requestId !== guestSearchRequest) return
     guestSuggestions.value = res.guests || []
+    const autoPick = field === 'mobile'
+      ? exactMobileGuestSearchPick(q, guestSuggestions.value)
+      : null
+    if (autoPick) {
+      selectGuestSuggestion(autoPick)
+      return
+    }
   } catch {
     if (requestId !== guestSearchRequest) return
     guestSuggestions.value = []
@@ -1190,7 +1234,7 @@ async function runGuestSearch(raw: string) {
   }
 }
 
-function scheduleGuestSearch(raw: string) {
+function scheduleGuestSearch(raw: string, field: 'name' | 'mobile') {
   const q = raw.trim()
   if (guestSearchTimer) clearTimeout(guestSearchTimer)
   guestSearchTimer = null
@@ -1206,11 +1250,11 @@ function scheduleGuestSearch(raw: string) {
   const lastAt = guestSearchScheduledAt.value
   if (!lastAt || now - lastAt >= maxWaitMs) {
     guestSearchScheduledAt.value = now
-    void runGuestSearch(raw)
+    void runGuestSearch(raw, field)
   }
   guestSearchTimer = setTimeout(() => {
     guestSearchScheduledAt.value = Date.now()
-    void runGuestSearch(raw)
+    void runGuestSearch(raw, field)
     guestSearchTimer = null
   }, 120)
 }
@@ -1220,7 +1264,7 @@ const guestSearchSource = ref<'name' | 'mobile'>('name')
 function onGuestNameFieldInput() {
   if (Date.now() < guestInputSuppressUntil) return
   guestSearchSource.value = 'name'
-  scheduleGuestSearch(formatGuestDisplayName(form.guestName, form.guestFamily))
+  scheduleGuestSearch(formatGuestDisplayName(form.guestName, form.guestFamily), 'name')
 }
 
 function syncGuestFieldsFromDom() {
@@ -1240,7 +1284,7 @@ function onGuestMobileInput(event: Event) {
   const raw = (event.target as HTMLInputElement).value
   form.guestMobile = applyGuestMobileInput(raw)
   guestSearchSource.value = 'mobile'
-  scheduleGuestSearch(form.guestMobile)
+  scheduleGuestSearch(form.guestMobile, 'mobile')
 }
 
 function syncGuestInputsFromModel() {
@@ -1574,6 +1618,7 @@ onBeforeUnmount(() => {
 function clearSelection() {
   selectedSlotIds.value = []
   bookedSiblingIds.value = []
+  blockedSiblingIds.value = []
   selectionCourtId.value = null
   selectedSlot.value = null
   actionError.value = ''
@@ -1606,6 +1651,7 @@ function toggleBookedSelectMode() {
   showMenu.value = false
   multiSelectMode.value = false
   clearSelection()
+  blockedSiblingIds.value = []
   bookedSelectMode.value = true
   actionError.value = ''
 }
@@ -1613,12 +1659,14 @@ function toggleBookedSelectMode() {
 function toggleBookedGridSlot(slot: OwnerCalendarSlot) {
   if (!isMultiSelectBookedSlot(slot)) return
   bookedSiblingIds.value = []
+  blockedSiblingIds.value = []
   selectedSlotIds.value = toggleId(selectedSlotIds.value, slot.id)
 }
 
 function toggleBlockedGridSlot(slot: OwnerCalendarSlot) {
   if (!isMultiSelectBlockedSlot(slot)) return
   bookedSiblingIds.value = []
+  blockedSiblingIds.value = []
   selectedSlotIds.value = toggleId(selectedSlotIds.value, slot.id)
 }
 
@@ -1655,6 +1703,15 @@ function toggleBookedSlot(slot: OwnerCalendarSlot) {
   )
 }
 
+function toggleBlockedSlot(slot: OwnerCalendarSlot) {
+  if (!isMultiSelectBlockedSlot(slot)) return
+  selectedSlotIds.value = toggleBookedSlotSelection(
+    selectedSlotIds.value,
+    slot.id,
+    blockedSiblingSlots.value.map((item) => item.id),
+  )
+}
+
 function openBookedSlot(fullSlot: OwnerCalendarSlot) {
   const courtOrder = courts.value.map((court) => court.id)
   const siblings = siblingBookedSlots(data.value?.slots || [], fullSlot, courtOrder)
@@ -1664,6 +1721,17 @@ function openBookedSlot(fullSlot: OwnerCalendarSlot) {
     return
   }
   bookedSiblingIds.value = siblings.map((item) => item.id)
+  blockedSiblingIds.value = []
+  selectedSlotIds.value = [fullSlot.id]
+  selectionCourtId.value = null
+  openSlot(fullSlot, { keepSelection: true })
+}
+
+function openBlockedSlot(fullSlot: OwnerCalendarSlot) {
+  const courtOrder = courts.value.map((court) => court.id)
+  const siblings = siblingBlockedSlots(data.value?.slots || [], fullSlot, courtOrder)
+  blockedSiblingIds.value = siblings.map((item) => item.id)
+  bookedSiblingIds.value = []
   selectedSlotIds.value = [fullSlot.id]
   selectionCourtId.value = null
   openSlot(fullSlot, { keepSelection: true })
@@ -1700,6 +1768,14 @@ function handleSlotClick(slot: OwnerCalendarSlot | null | undefined) {
       return
     }
     openSlot(fullSlot)
+    return
+  }
+  if (fullSlot.displayStatus === 'BLOCKED' && isMultiSelectBlockedSlot(fullSlot)) {
+    if (bookedSelectMode.value) {
+      toggleBlockedGridSlot(fullSlot)
+      return
+    }
+    openBlockedSlot(fullSlot)
     return
   }
   if (fullSlot.displayStatus !== 'FREE') {
@@ -1755,12 +1831,14 @@ function openSelectionBlock() {
 
 function openSelectionUnblock() {
   if (!selectionBarBlockedUnblock.value || !selectedSlotsFull.value.length) return
-  openSlot(selectedSlotsFull.value[0], { keepSelection: true })
-  resetBlockWeeklyState()
-  blockWeeks.value = 1
-  blockRepeatMode.value = 'weekly'
-  activePanel.value = 'block'
-  actionError.value = ''
+  blockedSiblingIds.value = selectedSlotsFull.value.map((slot) => slot.id)
+  bookedSiblingIds.value = []
+  selectedSlot.value = selectedSlotsFull.value[0]!
+  showMenu.value = true
+  resetPanels()
+  activePanel.value = 'detail'
+  void loadBlockSeriesSummary()
+  openUnblockForm()
 }
 
 function openSlot(slot: OwnerCalendarSlot | null | undefined, opts?: { keepSelection?: boolean }) {
@@ -1870,6 +1948,50 @@ function openSeriesCancelForm() {
   applyBookingGuestToForm(activeBooking(selectedSlotFull.value))
   cancelReason.value = cancelReason.value || 'CUSTOMER_REQUEST'
   activePanel.value = 'cancel'
+}
+
+function slotsForUnblock() {
+  if (showBlockedUnblockChecks.value || blockedSiblingSlots.value.length) {
+    return checkedBlockedSlots(blockedSiblingSlots.value, selectedSlotIds.value)
+  }
+  const slot = selectedSlotFull.value
+  if (slot && isMultiSelectBlockedSlot(slot)) return [slot]
+  return []
+}
+
+function openUnblockForm() {
+  unblockSeries.value = false
+  unblockFuture.value = false
+  if (!slotsForUnblock().length) return
+  applyBookingGuestToForm(activeBooking(slotsForUnblock()[0]))
+  activePanel.value = 'unblock'
+}
+
+function openSeriesUnblockForm() {
+  if (!canUnblockBlockSeries.value || !selectedSlotFull.value) return
+  unblockSeries.value = true
+  unblockFuture.value = false
+  applyBookingGuestToForm(activeBooking(selectedSlotFull.value))
+  activePanel.value = 'unblock'
+}
+
+function openFutureUnblockForm() {
+  if (!canUnblockBlockSeries.value || !selectedSlotFull.value) return
+  unblockSeries.value = false
+  unblockFuture.value = true
+  applyBookingGuestToForm(activeBooking(selectedSlotFull.value))
+  activePanel.value = 'unblock'
+}
+
+function openAdvancedBlockUnblock() {
+  const slot = selectedSlotFull.value
+  if (!slot || !isMultiSelectBlockedSlot(slot)) return
+  resetBlockWeeklyState()
+  blockWeeks.value = 1
+  blockRepeatMode.value = 'weekly'
+  seedBlockSeasonForm()
+  activePanel.value = 'block'
+  actionError.value = ''
 }
 
 /** Selection bar — open cancel for booked chips left after closing the detail sheet. */
@@ -2186,9 +2308,10 @@ const blockSheetMode = computed((): 'block' | 'unblock' => {
 
 const blockWeeklyEnabled = computed(() => blockAnchorSlotIds.value.length > 0)
 
-/** Week stepper: weekly mode only (season uses date-range form for block and unblock). */
+/** Week stepper on block sheet: always for unblock; weekly mode only when blocking. */
 const blockWeeklyStepperVisible = computed(() =>
-  blockWeeklyEnabled.value && blockRepeatMode.value === 'weekly',
+  blockWeeklyEnabled.value
+  && (blockSheetMode.value === 'unblock' || blockRepeatMode.value === 'weekly'),
 )
 
 const blockWeeklyBlockMultiActive = computed(() =>
@@ -2198,10 +2321,10 @@ const blockWeeklyBlockMultiActive = computed(() =>
   && clampWeeklyWeeks(blockWeeks.value) > 1,
 )
 
+/** Unblock N weeks must not depend on فصلی/هفتگی toggle (hidden in unblock mode since b8b12cbc). */
 const blockWeeklyUnblockMultiActive = computed(() =>
   blockSheetMode.value === 'unblock'
   && blockWeeklyEnabled.value
-  && blockRepeatMode.value === 'weekly'
   && clampWeeklyWeeks(blockWeeks.value) > 1,
 )
 
@@ -2512,8 +2635,11 @@ function closeMenu() {
   packageAcceptGap.value = false
   cancelReason.value = ''
   cancelSeries.value = false
+  unblockSeries.value = false
+  unblockFuture.value = false
   seriesPayPreview.value = null
   seriesSummary.value = null
+  blockSeriesSummary.value = null
   seasonRangeEditing.value = false
   seasonRangeFinish.value = ''
   seasonRangePreview.value = null
@@ -2552,6 +2678,7 @@ async function recoverAfterBatchError() {
 function hasBookedDetailContext() {
   const slot = selectedSlot.value
   if (!slot) return false
+  if (showBlockedDetailPanel.value) return true
   if (activeBooking(slot) || canCancelSlot()) return true
   return slot.displayStatus !== 'FREE' && slot.displayStatus !== 'BLOCKED'
 }
@@ -2572,6 +2699,10 @@ function backToMenu() {
     return
   }
   if (activePanel.value === 'cancel') cancelSeries.value = false
+  if (activePanel.value === 'unblock') {
+    unblockSeries.value = false
+    unblockFuture.value = false
+  }
   reserveFlowReturn.value = false
   if (hasBookedDetailContext()) {
     activePanel.value = 'detail'
@@ -2589,13 +2720,15 @@ const slotModalTitle = computed(() => {
     case 'block':
       return t('owner.blockFormTitle')
     case 'detail':
-      return t('owner.currentBooking')
+      return showBlockedDetailPanel.value ? t('owner.slotBlockedLabel') : t('owner.currentBooking')
     case 'external': {
       const badge = externalSiteBadge(selectedSlotFull.value)
       return badge || t('owner.externalBookingTitle')
     }
     case 'cancel':
       return t('owner.cancel')
+    case 'unblock':
+      return t('owner.unblock')
     case 'comments':
       return t('owner.comments')
     case 'payConfirm':
@@ -2905,6 +3038,50 @@ function pruneBookedCancelSelection() {
   if (next) selectedSlot.value = next
 }
 
+async function doUnblockSeriesScope() {
+  const slot = selectedSlotFull.value
+  if (!slot || saving.value || !canUnblockBlockSeries.value) return
+  saving.value = true
+  actionError.value = ''
+  try {
+    const scope = unblockFuture.value ? 'future' : 'series'
+    await $fetch('/api/owner/unblock', {
+      method: 'POST',
+      body: { slotId: slot.id, scope },
+    })
+    await finishSlotAction()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+    await refreshCalendar()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function doUnblockScoped() {
+  if (unblockSeries.value || unblockFuture.value) {
+    await doUnblockSeriesScope()
+    return
+  }
+  const targets = slotsForUnblock()
+  if (!targets.length || saving.value) return
+  saving.value = true
+  actionError.value = ''
+  try {
+    const slotIds = targets.map((row) => row.id)
+    await $fetch('/api/owner/unblock', {
+      method: 'POST',
+      body: slotIds.length > 1 ? { slotIds } : { slotId: slotIds[0] },
+    })
+    await finishSlotAction()
+  } catch (err) {
+    actionError.value = fetchErrorMessage(err, t('common.error'))
+    await refreshCalendar()
+  } finally {
+    saving.value = false
+  }
+}
+
 async function doCancelSeries() {
   const slot = selectedSlotFull.value
   if (!slot || !cancelReason.value || saving.value || !isRecurringReservedSlot(slot)) return
@@ -3060,6 +3237,43 @@ async function doMarkPaid() {
   } finally {
     saving.value = false
   }
+}
+
+async function loadBlockSeriesSummary() {
+  const slot = selectedSlotFull.value
+  if (!slot || !showBlockedDetailPanel.value) {
+    blockSeriesSummary.value = null
+    return
+  }
+  const slotId = slot.id
+  blockSeriesSummaryPending.value = true
+  try {
+    const res = await $fetch<BlockSeriesSummary & { ok?: boolean }>('/api/owner/block-series', {
+      query: { slotId },
+    })
+    if (selectedSlotFull.value?.id !== slotId) return
+    blockSeriesSummary.value = {
+      count: res.count || 0,
+      startDate: res.startDate,
+      finishDate: res.finishDate,
+      guestName: res.guestName || '',
+    }
+  }
+  catch {
+    if (selectedSlotFull.value?.id === slotId) blockSeriesSummary.value = null
+  }
+  finally {
+    blockSeriesSummaryPending.value = false
+  }
+}
+
+function blockSeriesRangeLabel() {
+  const summary = blockSeriesSummary.value
+  if (!summary?.startDate || !summary.finishDate) return ''
+  return t('owner.seasonRangeDates', {
+    start: formatDate(summary.startDate),
+    end: formatDate(summary.finishDate),
+  })
 }
 
 async function loadSeriesSummary() {
@@ -4914,6 +5128,85 @@ onMounted(() => {
       <div class="venus-modal-shell min-h-0 flex-1">
         <div v-if="activePanel === 'detail'" class="venus-modal-panel !border-0">
           <div class="venus-modal-panel-body !pt-1">
+            <template v-if="showBlockedDetailPanel">
+              <div
+                v-if="canUnblockBlockSeries"
+                class="mb-3 border border-[rgba(44,44,42,.08)] bg-[#f3e9d3] px-3 py-3 text-start"
+              >
+                <p class="text-sm font-bold text-brand-navy">
+                  <template v-if="blockSeriesSummaryPending && !blockSeriesSummary">
+                    {{ t('common.loading') }}
+                  </template>
+                  <template v-else>
+                    {{ t('owner.blockSeriesLabel', { count: formatNumber(blockSeriesSummary?.count || 0) }) }}
+                  </template>
+                </p>
+                <p v-if="blockSeriesRangeLabel()" class="mt-1 text-xs font-bold text-brand-navy/80">
+                  {{ blockSeriesRangeLabel() }}
+                </p>
+              </div>
+
+              <div class="canva-detail-row">
+                <span class="text-brand-gray-500">{{ t('owner.guestLabel') }}</span>
+                <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ slotGuestName() || t('owner.slotBlockedLabel') }}</span>
+              </div>
+              <div class="canva-detail-row">
+                <span class="text-brand-gray-500">{{ t('owner.guestMobile') }}</span>
+                <bdi dir="ltr" class="font-bold tabular-nums text-brand-navy">{{ activeBooking(selectedSlotFull)?.guestMobile ? formatPhone(activeBooking(selectedSlotFull)?.guestMobile) : '—' }}</bdi>
+              </div>
+              <div v-if="slotNoteLine(selectedSlotFull)" class="canva-detail-row border-b-0">
+                <span class="text-brand-gray-500">{{ t('owner.noteLabel') }}</span>
+                <span class="max-w-[60%] whitespace-pre-line text-start font-bold text-brand-navy">{{ slotNoteLine(selectedSlotFull) }}</span>
+              </div>
+
+              <div v-if="showBlockedUnblockChecks" class="mt-3 space-y-2">
+                <label
+                  v-for="slot in blockedSiblingSlots"
+                  :key="slot.id"
+                  class="flex flex-wrap items-center justify-start gap-x-2 gap-y-1 bg-[#eceae6] px-3 py-2.5 text-start text-xs font-bold text-brand-navy"
+                  style="border-radius: var(--sz-canva-radius);"
+                >
+                  <input
+                    type="checkbox"
+                    class="canva-settings-checkbox"
+                    :checked="isSlotSelected(slot)"
+                    @change="toggleBlockedSlot(slot)"
+                  >
+                  <span class="min-w-0 truncate">{{ slotRowGuestName(slot) || t('owner.slotBlockedLabel') }}</span>
+                  <bdi dir="ltr" class="shrink-0 tabular-nums">{{ formatTimeRange(slot.startTime, slot.endTime) }}</bdi>
+                  <span class="shrink-0">{{ formatDayNumber(slot.date || date) }} {{ formatMonth(slot.date || date) }}</span>
+                  <span class="min-w-0 truncate">{{ slotCourtName(slot) }}</span>
+                </label>
+              </div>
+
+              <p v-if="actionError" class="venus-alert-error mt-3">{{ actionError }}</p>
+              <button
+                v-if="canUnblockBlockSeries"
+                type="button"
+                class="canva-detail-cancel mt-3 w-full"
+                @click="openFutureUnblockForm"
+              >
+                {{ t('owner.unblockFromHere') }}
+              </button>
+              <button
+                v-if="canUnblockBlockSeries"
+                type="button"
+                class="canva-detail-cancel mt-2 w-full"
+                @click="openSeriesUnblockForm"
+              >
+                {{ t('owner.unblockSeries') }}
+              </button>
+              <div class="canva-detail-actions">
+                <button type="button" class="canva-detail-cancel" :disabled="!slotsForUnblock().length" @click="openUnblockForm">
+                  {{ t('owner.unblock') }}
+                </button>
+                <button type="button" class="canva-detail-note" @click="openAdvancedBlockUnblock">
+                  {{ t('owner.unblockAdvanced') }}
+                </button>
+              </div>
+            </template>
+
+            <template v-else>
             <div
               v-if="canCancelSeries"
               class="mb-3 border border-[rgba(44,44,42,.08)] bg-[#f3e9d3] px-3 py-3 text-start"
@@ -5090,6 +5383,62 @@ onMounted(() => {
                 {{ slotNoteLine(selectedSlotFull) ? t('owner.editNote') : t('owner.addNote') }}
               </button>
             </div>
+            </template>
+          </div>
+        </div>
+
+        <div v-if="activePanel === 'unblock'" class="venus-modal-panel">
+          <div class="venus-modal-panel-header">
+            <AppBackButton class="canva-sheet-back-pos" @click="backToMenu" />
+            <h3 class="mt-1 text-start font-bold text-brand-navy">{{ t('owner.unblock') }}</h3>
+          </div>
+          <div class="venus-modal-panel-body venus-form-stack">
+            <AppFormField :label="t('owner.guestName')">
+              <input v-model="form.guestName" class="neo-input" readonly aria-readonly="true">
+            </AppFormField>
+            <AppFormField :label="t('owner.guestFamily')">
+              <input v-model="form.guestFamily" class="neo-input" readonly>
+            </AppFormField>
+            <AppFormField :label="t('owner.guestMobile')">
+              <input v-model="form.guestMobile" dir="ltr" class="neo-input tabular-nums" readonly>
+            </AppFormField>
+            <p v-if="unblockSeries" class="text-start text-sm font-bold text-brand-navy">{{ t('owner.unblockSeriesHint') }}</p>
+            <p v-else-if="unblockFuture" class="text-start text-sm font-bold text-brand-navy">{{ t('owner.unblockFutureHint') }}</p>
+            <template v-else>
+              <p class="text-start text-xs font-bold text-brand-gray-600">{{ t('owner.unblockedSessions') }}</p>
+              <ul class="space-y-1 text-start text-sm font-bold text-brand-gray-600">
+                <li v-for="slot in (blockedSiblingSlots.length > 1 ? blockedSiblingSlots : slotsForUnblock())" :key="slot.id">
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      class="h-4 w-4 accent-brand-primary"
+                      :checked="isSlotSelected(slot)"
+                      @change="toggleBlockedSlot(slot)"
+                    >
+                    <span>
+                      {{ formatWeekday(slot.date || date, 'long') }} {{ formatDayNumber(slot.date || date) }} {{ formatMonth(slot.date || date) }}
+                      · <bdi dir="ltr">{{ formatTimeLabel(slot.startTime) }}</bdi>
+                      <template v-if="blockedSiblingSlots.length > 1"> · {{ slotCourtName(slot) }}</template>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+            </template>
+          </div>
+          <div class="venus-modal-footer space-y-2">
+            <p v-if="actionError" class="venus-alert-error">{{ actionError }}</p>
+            <button
+              type="button"
+              class="canva-sheet-submit"
+              :disabled="saving || (!unblockSeries && !unblockFuture && !slotsForUnblock().length)"
+              @click="doUnblockScoped"
+            >
+              {{
+                unblockSeries
+                  ? t('owner.unblockSeries')
+                  : (unblockFuture ? t('owner.unblockFromHere') : t('owner.unblock'))
+              }}
+            </button>
           </div>
         </div>
 
@@ -6165,9 +6514,9 @@ onMounted(() => {
               <span>{{ t('owner.seasonPage.acceptGap') }}</span>
             </label>
             <div class="venus-form-stack">
-              <AppFormField v-if="!pilotNoCoach" :label="t('owner.packagePage.coachPlaceholder')">
+              <AppFormField v-if="!pilotNoCoach" :label="t('owner.coachLabel')">
                 <select v-model="packageForm.coachId" class="neo-select">
-                  <option value="">{{ t('owner.packagePage.coachPlaceholder') }}</option>
+                  <option value="">{{ t('owner.coachPlaceholder') }}</option>
                   <option v-for="coach in clubCoaches" :key="coach.id" :value="coach.id">
                     {{ localizedField(coach, 'nameFa', 'nameEn') }} — {{ formatCurrency(coach.sessionPrice) }}
                   </option>
