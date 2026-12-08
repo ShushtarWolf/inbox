@@ -393,7 +393,7 @@ async function send() {
         </template>
       </CanvaSuccessSheet>
 
-      <div v-else class="max-h-[min(75dvh,var(--app-vv-height,75dvh))] overflow-y-auto overscroll-contain p-4">
+      <div v-else class="p-4">
         <div v-if="wizardStep === 1" class="venus-form-stack">
           <p class="text-xs text-brand-gray-500">{{ liveSms ? t('owner.crmPage.liveNote') : t('owner.crmPage.logOnlyNote') }}</p>
 
@@ -415,19 +415,19 @@ async function send() {
           <div class="space-y-1 text-start">
             <span class="text-xs font-bold text-brand-gray-600">{{ t('owner.smsWizard.reviewSchedule') }}</span>
             <div class="grid grid-cols-4 gap-1.5">
-              <select v-model="scheduleParts.hour" class="neo-select w-full px-1 py-2 text-xs tabular-nums" :aria-label="t('owner.smsWizard.scheduleHour')">
+              <select v-model="scheduleParts.hour" class="neo-select w-full px-1 py-2 text-base tabular-nums sm:text-xs" :aria-label="t('owner.smsWizard.scheduleHour')">
                 <option value="">{{ t('owner.smsWizard.scheduleHour') }}</option>
                 <option v-for="hour in hourOptions" :key="hour" :value="String(hour)">
                   {{ toFaDigits(pad2(hour)) }}:{{ toFaDigits('00') }}
                 </option>
               </select>
-              <select v-model.number="scheduleParts.day" class="neo-select w-full px-1 py-2 text-xs tabular-nums" :aria-label="t('owner.smsWizard.scheduleDay')">
+              <select v-model.number="scheduleParts.day" class="neo-select w-full px-1 py-2 text-base tabular-nums sm:text-xs" :aria-label="t('owner.smsWizard.scheduleDay')">
                 <option v-for="day in scheduleDays" :key="day" :value="day">{{ toFaDigits(day) }}</option>
               </select>
-              <select v-model.number="scheduleParts.month" class="neo-select w-full px-1 py-2 text-xs" :aria-label="t('owner.smsWizard.scheduleMonth')">
+              <select v-model.number="scheduleParts.month" class="neo-select w-full px-1 py-2 text-base sm:text-xs" :aria-label="t('owner.smsWizard.scheduleMonth')">
                 <option v-for="(month, index) in PERSIAN_MONTHS" :key="month" :value="index + 1">{{ month }}</option>
               </select>
-              <select v-model.number="scheduleParts.year" class="neo-select w-full px-1 py-2 text-xs tabular-nums" dir="ltr" :aria-label="t('owner.smsWizard.scheduleYear')">
+              <select v-model.number="scheduleParts.year" class="neo-select w-full px-1 py-2 text-base tabular-nums sm:text-xs" dir="ltr" :aria-label="t('owner.smsWizard.scheduleYear')">
                 <option v-for="year in scheduleYears" :key="year" :value="year">{{ toFaDigits(year) }}</option>
               </select>
             </div>

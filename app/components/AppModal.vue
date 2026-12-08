@@ -170,19 +170,29 @@ const keyboardOpenOnDoc = ref(false)
  * (.venus-modal-panel-body) to the panel / checkout root. Copy scrollTop so
  * focusing a field mid-form does not flash unrelated regions (IB-81).
  */
+function mobileSheetScrollRoot(dialog: HTMLElement): HTMLElement {
+  if (window.matchMedia('(max-width: 639px)').matches) {
+    return dialog
+  }
+  const panel = dialog.querySelector<HTMLElement>('.venus-modal-panel, .canva-confirm-book')
+  return panel ?? dialog
+}
+
 function migrateSheetScrollForKeyboardOpen() {
   if (!import.meta.client) return
-  const roots = document.querySelectorAll<HTMLElement>(
-    '[data-app-modal-overlay] .venus-modal-panel, [data-app-modal-overlay] .canva-confirm-book',
-  )
-  roots.forEach((panel) => {
-    const body = panel.querySelector<HTMLElement>('.venus-modal-panel-body, .canva-auth-body')
+  document.querySelectorAll<HTMLElement>('[data-app-modal-overlay] .canva-sheet-dialog').forEach((dialog) => {
+    const root = mobileSheetScrollRoot(dialog)
+    const innerScrollers = [
+      dialog.querySelector<HTMLElement>('.app-modal-body-sheet'),
+      ...dialog.querySelectorAll<HTMLElement>('.venus-modal-panel-body, .canva-auth-body'),
+    ].filter(Boolean) as HTMLElement[]
+    const body = innerScrollers.find((el) => el.scrollTop > 0)
     if (!body || body.scrollTop <= 0) return
     const preserved = body.scrollTop
     body.scrollTop = 0
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        panel.scrollTop = preserved
+        root.scrollTop = preserved
       })
     })
   })
@@ -212,22 +222,35 @@ function setKeyboardOpenFlag(open: boolean) {
 }
 
 function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
+  const sheetDialog = field.closest('.canva-sheet-dialog') as HTMLElement | null
   const panelBody = field.closest('.venus-modal-panel-body') as HTMLElement | null
   const authBody = field.closest('.canva-auth-body') as HTMLElement | null
   const panel = field.closest('.venus-modal-panel') as HTMLElement | null
   const confirmBook = field.closest('.canva-confirm-book') as HTMLElement | null
+  const appBody = field.closest('.app-modal-body-sheet') as HTMLElement | null
 
-  const candidates = [panelBody, authBody, panel, confirmBook].filter(Boolean) as HTMLElement[]
+  const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
+  const phoneSheet = Boolean(sheetDialog && window.matchMedia('(max-width: 639px)').matches)
+
+  if (phoneSheet && sheetDialog) {
+    const root = mobileSheetScrollRoot(sheetDialog)
+    const { overflowY } = getComputedStyle(root)
+    if (overflowY === 'auto' || overflowY === 'scroll' || keyboardOpen) {
+      return root
+    }
+  }
+
+  const candidates = [panelBody, authBody, panel, confirmBook, appBody].filter(Boolean) as HTMLElement[]
   for (const el of candidates) {
     const { overflowY } = getComputedStyle(el)
     if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
       return el
     }
   }
-  if (document.documentElement.getAttribute('data-app-keyboard') === 'open') {
-    return panel ?? confirmBook ?? panelBody ?? authBody
+  if (keyboardOpen) {
+    return panel ?? confirmBook ?? sheetDialog ?? panelBody ?? authBody ?? appBody
   }
-  return panelBody ?? authBody ?? null
+  return panelBody ?? authBody ?? appBody ?? null
 }
 
 /** Scroll only inside the sheet body — never scroll the fixed overlay (iOS layout jump). */

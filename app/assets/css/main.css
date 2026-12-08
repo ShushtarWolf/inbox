@@ -170,6 +170,7 @@
   .neo-input,
   .neo-select,
   .neo-textarea,
+  .canva-input,
   .tail-input,
   .tail-select,
   .tail-textarea {
@@ -177,9 +178,14 @@
     /* No gray box border — white fields stay flush (auth, owner, athlete forms) */
     @apply w-full rounded-lg border-0 bg-white px-4 py-2.5 text-base font-normal text-brand-navy outline-none transition-all duration-200;
   }
+  select.canva-input,
+  select.neo-select {
+    @apply appearance-none;
+  }
   .neo-input:focus,
   .neo-select:focus,
   .neo-textarea:focus,
+  .canva-input:focus,
   .tail-input:focus,
   .tail-select:focus,
   .tail-textarea:focus {
@@ -188,6 +194,7 @@
   .neo-input:focus-visible,
   .neo-select:focus-visible,
   .neo-textarea:focus-visible,
+  .canva-input:focus-visible,
   .tail-input:focus-visible,
   .tail-select:focus-visible,
   .tail-textarea:focus-visible {
@@ -2629,20 +2636,21 @@
    * Header, body and footer scroll together so the pinned header + footer no
    * longer squeeze the inputs to ~0px and the footer cannot cover fields.
    */
-  html[data-app-keyboard='open'] .canva-owner-slot-modal .venus-modal-panel {
+  /* Any sheet with venus-modal-panel — same compact single-scroll when keyboard is up */
+  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel {
     @apply block overflow-y-auto overscroll-contain;
   }
-  html[data-app-keyboard='open'] .canva-owner-slot-modal .venus-modal-panel-body {
+  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel-body {
     @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-owner-slot-modal .venus-modal-footer {
+  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-footer {
     position: static;
   }
 
-  /* Athlete checkout sheet — same single-scroll pattern as owner slot sheets. */
+  /* Athlete checkout — scroll on .canva-sheet-dialog (phone), not nested .canva-auth-body. */
   @media (max-width: 639px) {
     .canva-sheet-dialog .canva-confirm-book {
-      @apply block overflow-y-auto overscroll-contain;
+      @apply block overflow-visible;
       max-height: none;
       flex: none;
     }
@@ -2654,7 +2662,7 @@
     }
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book {
-    @apply block overflow-y-auto overscroll-contain;
+    @apply block overflow-visible;
     max-height: none;
     flex: none;
   }
@@ -2666,29 +2674,51 @@
   }
 
   /*
-   * Owner slot sheets on phones: one scroll surface always (not only when the keyboard
-   * is up). Switching from body-scroll → panel-scroll on focus caused IB-81 jumps on
-   * taller iPhones where max-height: 640px never applied.
+   * Phone bottom sheets: one scroll surface always (not only when the keyboard is up).
+   * Nested overlay + body + inner body scroll caused IB-81 / IB-82 jumps on focus.
    */
   @media (max-width: 639px) {
-    .canva-owner-slot-modal .venus-modal-panel {
-      @apply block overflow-y-auto overscroll-contain;
+    [data-app-modal-overlay]:has(.canva-sheet-dialog) {
+      overflow: hidden;
     }
-    .canva-owner-slot-modal .venus-modal-panel-body {
+    .canva-sheet-dialog {
+      @apply block overflow-y-auto overscroll-contain;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .canva-sheet-dialog > div {
       @apply flex-none overflow-visible;
     }
-    .canva-owner-slot-modal .venus-modal-footer {
+    .canva-sheet-dialog .app-modal-body-sheet {
+      @apply flex-none overflow-visible;
+    }
+    .canva-sheet-dialog .venus-modal-panel {
+      @apply block overflow-y-auto overscroll-contain;
+    }
+    .canva-sheet-dialog .venus-modal-panel-body {
+      @apply flex-none overflow-visible;
+    }
+    .canva-sheet-dialog .venus-modal-footer {
       position: static;
+    }
+    /* Centered worker modal on phone — drop nested body max-height scroller */
+    [data-app-modal-overlay] .venus-modal-shell-simple .venus-modal-panel {
+      @apply block overflow-y-auto overscroll-contain;
+      max-height: min(85dvh, var(--app-vv-height, 100dvh));
+    }
+    [data-app-modal-overlay] .venus-modal-shell-simple .venus-modal-panel-body {
+      @apply flex-none overflow-visible;
+      max-height: none;
     }
   }
   @media (max-height: 640px) and (min-width: 640px) and (max-width: 1023px) {
-    .canva-owner-slot-modal .venus-modal-panel {
+    .canva-sheet-dialog .venus-modal-panel {
       @apply block overflow-y-auto overscroll-contain;
     }
-    .canva-owner-slot-modal .venus-modal-panel-body {
+    .canva-sheet-dialog .venus-modal-panel-body {
       @apply flex-none overflow-visible;
     }
-    .canva-owner-slot-modal .venus-modal-footer {
+    .canva-sheet-dialog .venus-modal-footer {
       position: static;
     }
   }
