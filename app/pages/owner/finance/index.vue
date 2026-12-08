@@ -484,6 +484,7 @@ function methodBadgeClass(tx: OwnerFinanceTransaction) {
 function methodBadgeLabel(tx: OwnerFinanceTransaction) {
   if (isBlockedFinanceTx(tx)) return '—'
   if (tx.bookingStatus === 'CANCELLED') return bookingStatusLabel('CANCELLED')
+  if (tx.paymentStatus === 'FAILED') return paymentStatusLabel('FAILED')
   const bucket = financePaymentBucket(tx)
   if (bucket === 'ipg') return t('owner.financePage.methodCashless')
   if (bucket === 'cash') return t('owner.financePage.methodCash')
@@ -673,7 +674,7 @@ function showUnpaidList() {
         <AppVenusSpinner v-if="financeAuthPending || settlementPending" size="sm" :label="t('common.loading')" />
         <template v-else>
         <div class="fin-big tabular-nums">
-          {{ formatNumber(heroWithdrawable) }}
+          <span :class="{ 'fin-big-zero': heroWithdrawable === 0 }">{{ formatNumber(heroWithdrawable) }}</span>
           <small>{{ t('common.currency') }}</small>
         </div>
         <div>{{ t('owner.financePage.walletWithdrawableNow') }}</div>
@@ -707,7 +708,7 @@ function showUnpaidList() {
               {{ t('owner.financePage.walletReleaseRow', { amount: formatCurrency(row.amount), date: formatDate(row.releaseDate) }) }}
             </li>
           </ul>
-          <p v-else class="fin-note">{{ t('owner.financePage.emptyTx') }}</p>
+          <p v-else class="fin-note">{{ t('owner.financePage.emptyReleases') }}</p>
           <div class="fin-row fin-row-on-dark">
             <span>{{ t('owner.financePage.walletTotalBalance') }}</span>
             <b class="tabular-nums" :class="(walletParts.balance || 0) < 0 ? 'fin-debt-num' : ''">{{ formatCurrency(walletParts.balance || 0) }}</b>
@@ -770,6 +771,7 @@ function showUnpaidList() {
             </div>
           </template>
         </div>
+        <p class="text-start text-[11px] leading-5 text-brand-gray-500">{{ t('owner.financePage.todayRangeNote') }}</p>
         <p v-if="hasUnpaidReceivables" class="text-start text-[11px] leading-5 text-brand-gray-500">
           {{ t('owner.financePage.unpaidChipHint') }}
           <button type="button" class="canva-finance-unpaid-cta ms-1" @click="showUnpaidList">
