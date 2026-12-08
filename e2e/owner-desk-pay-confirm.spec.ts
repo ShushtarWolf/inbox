@@ -69,13 +69,18 @@ test.describe('owner desk pay confirm', () => {
     await page.waitForTimeout(200)
     const metrics = await page.evaluate(() => {
       const overlayEl = document.querySelector('[data-app-modal-overlay]') as HTMLElement | null
+      const bodyEl = document.querySelector(
+        '.canva-owner-slot-modal .app-modal-body-sheet',
+      ) as HTMLElement | null
       const mobileEl = document.getElementById('owner-reserve-guest-mobile')
       return {
         overlayScrollTop: overlayEl?.scrollTop ?? 0,
+        bodyScrollTop: bodyEl?.scrollTop ?? 0,
         mobileTop: mobileEl?.getBoundingClientRect().top ?? 0,
       }
     })
     expect(metrics.overlayScrollTop).toBeLessThan(8)
+    expect(metrics.bodyScrollTop).toBeLessThan(8)
     await expect(mobile).toBeVisible()
     expect(metrics.mobileTop).toBeGreaterThan(8)
     expect(metrics.mobileTop).toBeLessThan(420)

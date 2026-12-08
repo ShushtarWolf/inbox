@@ -106,8 +106,12 @@ for (const file of filePickerComponents) {
   }
 }
 
-if (!readFileSync('app/utils/modalBodyLock.ts', 'utf8').includes('acquireModalBodyLock')) {
+const modalBodyLockSrc = readFileSync('app/utils/modalBodyLock.ts', 'utf8')
+if (!modalBodyLockSrc.includes('acquireModalBodyLock')) {
   errors.push('missing shared modal body lock helper (nested AppModal overflow)')
+}
+if (!modalBodyLockSrc.includes("position = 'fixed'") && !modalBodyLockSrc.includes('position: fixed')) {
+  errors.push('modalBodyLock must pin document scroll with position:fixed (iOS sheet keyboard)')
 }
 const appModal = readFileSync('app/components/AppModal.vue', 'utf8')
 if (!appModal.includes('acquireModalBodyLock') || !appModal.includes('releaseModalBodyLock')) {

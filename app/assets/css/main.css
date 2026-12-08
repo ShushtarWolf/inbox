@@ -2601,6 +2601,23 @@
   }
 
   /*
+   * Phone action sheets: never scroll the fixed overlay or AppModal body wrapper.
+   * iOS Safari focuses inputs by scrolling the nearest overflow:auto ancestor — with
+   * overlay + app-modal-body both scrollable, the sheet jumps and fields sit under the
+   * keyboard (IB-81). Only .venus-modal-panel / .canva-confirm-book may scroll.
+   */
+  @media (max-width: 639px) {
+    [data-app-modal-overlay]:has(.canva-sheet-dialog) {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .canva-sheet-dialog .app-modal-body-sheet {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+  }
+
+  /*
    * Sheet + software keyboard (iOS): one scroll surface, no overlay scroll chaining.
    * Overlay padding lifts the sheet above the keyboard; do not also shrink the dialog
    * with --app-vv-height (double accounting caused IB-45 layout jumps).

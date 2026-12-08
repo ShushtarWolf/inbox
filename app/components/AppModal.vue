@@ -164,6 +164,22 @@ function syncVisualViewport() {
 const KEYBOARD_OPEN_MIN_INSET = 120
 
 const keyboardOpenOnDoc = ref(false)
+let focusViewportScrollCleanup: (() => void) | null = null
+
+function clearFocusViewportScrollCleanup() {
+  focusViewportScrollCleanup?.()
+  focusViewportScrollCleanup = null
+}
+
+/** iOS must not scroll these ancestors when focusing inputs inside the sheet (IB-81). */
+function resetSheetAncestorScroll() {
+  if (!import.meta.client) return
+  document.querySelectorAll<HTMLElement>('[data-app-modal-overlay]').forEach((overlay) => {
+    if (overlay.scrollTop !== 0) overlay.scrollTop = 0
+  })
+  const body = dialogRef.value?.querySelector<HTMLElement>('.app-modal-body')
+  if (body && body.scrollTop !== 0) body.scrollTop = 0
+}
 
 /**
  * When the software keyboard opens, sheet CSS moves scrolling from inner bodies
@@ -186,6 +202,18 @@ function migrateSheetScrollForKeyboardOpen() {
       })
     })
   })
+}
+
+function onVisualViewportChange() {
+  syncVisualViewport()
+  if (!props.open || !props.sheet) return
+  if (!window.matchMedia('(pointer: coarse)').matches) return
+  resetSheetAncestorScroll()
+  const active = document.activeElement
+  if (active instanceof HTMLElement && dialogRef.value?.contains(active)) {
+    const scrollParent = findSheetScrollParent(active)
+    if (scrollParent) scrollFieldWithinSheet(active, scrollParent)
+  }
 }
 
 function setKeyboardOpenFlag(open: boolean) {
@@ -285,24 +313,49 @@ function scrollFocusedFieldIntoView(target: EventTarget | null) {
   if ((target as HTMLInputElement).type === 'hidden') return
   if (!dialogRef.value?.contains(target)) return
   const touchPrimary = window.matchMedia('(pointer: coarse)').matches
+  if (touchPrimary && props.sheet) resetSheetAncestorScroll()
+
+  clearFocusViewportScrollCleanup()
+
+  const scrollField = () => {
+    const scrollParent = findSheetScrollParent(target)
+    if (scrollParent) {
+      scrollFieldWithinSheet(target, scrollParent)
+      return
+    }
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
+  }
+
+  const runAfterViewportSettles = () => {
+    syncVisualViewport()
+    requestAnimationFrame(() => requestAnimationFrame(scrollField))
+  }
+
   // Wait for keyboard + visualViewport to settle (longer on touch — iOS animates both).
   window.setTimeout(() => {
-    syncVisualViewport()
-    const scrollField = () => {
-      const scrollParent = findSheetScrollParent(target)
-      if (scrollParent) {
-        scrollFieldWithinSheet(target, scrollParent)
-        return
-      }
-      // Desktop centered modal — safe to use nearest (not center) on the dialog subtree only.
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
+    runAfterViewportSettles()
+    if (!touchPrimary) return
+    const vv = window.visualViewport
+    if (!vv) return
+    const onVvChange = () => runAfterViewportSettles()
+    vv.addEventListener('resize', onVvChange)
+    vv.addEventListener('scroll', onVvChange)
+    const cleanup = () => {
+      vv.removeEventListener('resize', onVvChange)
+      vv.removeEventListener('scroll', onVvChange)
     }
-    // Let keyboard-open sheet CSS apply before measuring scroll parents (IB-81).
-    requestAnimationFrame(() => requestAnimationFrame(scrollField))
+    focusViewportScrollCleanup = cleanup
+    window.setTimeout(() => {
+      cleanup()
+      if (focusViewportScrollCleanup === cleanup) focusViewportScrollCleanup = null
+    }, 900)
   }, touchPrimary ? 120 : 80)
 }
 
 function onDialogFocusIn(event: FocusEvent) {
+  if (props.sheet && window.matchMedia('(pointer: coarse)').matches) {
+    resetSheetAncestorScroll()
+  }
   scrollFocusedFieldIntoView(event.target)
 }
 
@@ -328,9 +381,9 @@ watch(() => props.open, (isOpen) => {
     acquireLock()
     previousFocus.value = document.activeElement as HTMLElement | null
     syncVisualViewport()
-    window.visualViewport?.addEventListener('resize', syncVisualViewport)
-    window.visualViewport?.addEventListener('scroll', syncVisualViewport)
-    window.addEventListener('resize', syncVisualViewport)
+    window.visualViewport?.addEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.addEventListener('scroll', onVisualViewportChange)
+    window.addEventListener('resize', onVisualViewportChange)
     // post: dialogRef exists; schedule arm after mount so open-click cannot pair.
     scheduleDismissArm()
     nextTick(() => {
@@ -338,10 +391,11 @@ watch(() => props.open, (isOpen) => {
       document.addEventListener('keydown', onDialogKeydown)
     })
   } else {
-    window.visualViewport?.removeEventListener('resize', syncVisualViewport)
-    window.visualViewport?.removeEventListener('scroll', syncVisualViewport)
-    window.removeEventListener('resize', syncVisualViewport)
+    window.visualViewport?.removeEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.removeEventListener('scroll', onVisualViewportChange)
+    window.removeEventListener('resize', onVisualViewportChange)
     document.removeEventListener('keydown', onDialogKeydown)
+    clearFocusViewportScrollCleanup()
     setKeyboardOpenFlag(false)
     releaseLock()
     // Avoid focusing a hidden file input (Safari tap dead-zone after photo pick).
@@ -365,9 +419,10 @@ onUnmounted(() => {
     clearOpenGestureListeners()
     document.removeEventListener('keydown', onKeydown)
     document.removeEventListener('keydown', onDialogKeydown)
-    window.visualViewport?.removeEventListener('resize', syncVisualViewport)
-    window.visualViewport?.removeEventListener('scroll', syncVisualViewport)
-    window.removeEventListener('resize', syncVisualViewport)
+    window.visualViewport?.removeEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.removeEventListener('scroll', onVisualViewportChange)
+    window.removeEventListener('resize', onVisualViewportChange)
+    clearFocusViewportScrollCleanup()
     if (props.open) setKeyboardOpenFlag(false)
     releaseLock()
   }
