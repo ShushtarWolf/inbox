@@ -106,8 +106,18 @@ for (const file of filePickerComponents) {
   }
 }
 
-if (!readFileSync('app/utils/modalBodyLock.ts', 'utf8').includes('acquireModalBodyLock')) {
+const modalBodyLockSrc = readFileSync('app/utils/modalBodyLock.ts', 'utf8')
+if (!modalBodyLockSrc.includes('acquireModalBodyLock')) {
   errors.push('missing shared modal body lock helper (nested AppModal overflow)')
+}
+if (!modalBodyLockSrc.includes("position = 'fixed'") && !modalBodyLockSrc.includes('position: fixed')) {
+  errors.push('modalBodyLock must pin body with position:fixed (iOS Safari scroll chaining / IB-85)')
+}
+if (!modalBodyLockSrc.includes('scrollTo')) {
+  errors.push('modalBodyLock must restore scroll position on release')
+}
+if (!modalBodyLockSrc.includes('data-app-modal-scroll-lock')) {
+  errors.push('modalBodyLock must set data-app-modal-scroll-lock on html while open')
 }
 const appModal = readFileSync('app/components/AppModal.vue', 'utf8')
 if (!appModal.includes('acquireModalBodyLock') || !appModal.includes('releaseModalBodyLock')) {

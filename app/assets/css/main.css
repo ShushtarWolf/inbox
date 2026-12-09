@@ -57,6 +57,9 @@
     min-height: 100dvh;
     overflow-x: hidden;
   }
+  html[data-app-modal-scroll-lock] {
+    overscroll-behavior: none;
+  }
   [dir='rtl'] body {
     font-family: 'Outfit', 'Vazirmatn', system-ui, sans-serif;
   }
@@ -2540,6 +2543,9 @@
   .canva-confirm-book-cta {
     @apply px-4 py-3.5 text-sm font-bold;
     border-radius: var(--sz-canva-radius);
+  }
+  .canva-confirm-book-footer {
+    padding-bottom: max(22px, var(--sz-safe-bottom, env(safe-area-inset-bottom, 0px)));
   }
   .canva-desk-pay-panel {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden;

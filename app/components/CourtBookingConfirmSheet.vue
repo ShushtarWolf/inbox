@@ -1126,7 +1126,7 @@ async function submit(preferWallet = false) {
         </template>
       </div>
 
-      <div class="shrink-0 space-y-2 px-[22px] pb-[22px]">
+      <div class="canva-confirm-book-footer shrink-0 space-y-2 px-[22px]">
         <template v-if="done">
           <NuxtLink
             :to="localePath('/athlete/bookings')"

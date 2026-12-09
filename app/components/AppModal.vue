@@ -407,7 +407,8 @@ onUnmounted(() => {
       -->
       <div
         v-if="open"
-        class="fixed inset-0 flex flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,var(--sz-safe-bottom))] sm:p-6"
+        class="fixed inset-0 flex flex-col p-4 pb-[max(1rem,var(--sz-safe-bottom))] sm:p-6"
+        :class="sheet ? 'overflow-hidden overscroll-none' : 'overflow-y-auto overscroll-contain'"
         :class="overlayClass || 'z-[55]'"
         role="presentation"
         data-app-modal-overlay

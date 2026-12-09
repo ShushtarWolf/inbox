@@ -1,10 +1,53 @@
 import { test, expect, type Page } from '@playwright/test'
+import { loginAthleteViaApi } from './helpers/phone-otp.ts'
 
 async function loginOwnerPassword(page: Page) {
   const res = await page.request.post('/api/auth/login', {
     data: { email: 'owner@inbox.local', password: 'demo1234' },
   })
   expect(res.ok()).toBeTruthy()
+}
+
+async function pickFreeClubSlot(page: Page) {
+  await page.getByRole('heading', { name: 'انتخاب تاریخ و زمان' }).scrollIntoViewIfNeeded()
+  const bookingCal = page.locator('.canva-club-book-cal')
+  await expect(bookingCal.locator('.canva-club-cal-grid')).toBeVisible({ timeout: 15_000 })
+  const nextMonth = bookingCal.getByRole('button', { name: 'ماه بعد' })
+  const selectableDay = bookingCal.locator(
+    'button.canva-club-cal-day:not(.canva-club-cal-day-disabled):not([disabled])',
+  )
+  const freeSlot = page.locator('.canva-club-book-slots').locator(
+    'button.canva-club-slot:not(.canva-club-slot-booked):not([disabled])',
+  )
+
+  for (let month = 0; month < 14; month += 1) {
+    const dayCount = await selectableDay.count()
+    for (let dayIdx = 0; dayIdx < dayCount; dayIdx += 1) {
+      const slotsLoad = page.waitForResponse(
+        (res) => res.url().includes('/api/slots/available') && res.ok(),
+        { timeout: 15_000 },
+      )
+      await selectableDay.nth(dayIdx).click()
+      await slotsLoad.catch(() => {})
+      await expect(page.locator('.canva-club-slot-grid')).toBeVisible({ timeout: 15_000 })
+      try {
+        await expect.poll(async () => freeSlot.count(), {
+          timeout: 12_000,
+          intervals: [250, 500, 1000],
+        }).toBeGreaterThan(0)
+        await expect(freeSlot.first()).toBeVisible({ timeout: 5_000 })
+        return freeSlot.first()
+      } catch {
+        // Try next day.
+      }
+    }
+    if (month < 13) {
+      await expect(nextMonth).toBeVisible({ timeout: 5_000 })
+      await nextMonth.click()
+      await page.waitForTimeout(300)
+    }
+  }
+  throw new Error('No bookable free slot found within booking horizon')
 }
 
 async function openOwnerEquipmentSheet(page: Page) {
@@ -50,6 +93,47 @@ test.describe('mobile sheet scroll (IB-82)', () => {
     await expect(nameInput).toBeVisible()
     expect(metrics.inputTop).toBeGreaterThan(8)
     expect(metrics.inputTop).toBeLessThan(420)
+  })
+
+  test('athlete booking confirm sheet scroll does not move the page behind (IB-85)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await loginAthleteViaApi(page)
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto('/clubs/padel-zone-tehran')
+    await expect(page.getByRole('heading', { name: 'انتخاب تاریخ و زمان' })).toBeVisible({ timeout: 25_000 })
+
+    const freeSlot = await pickFreeClubSlot(page)
+    await freeSlot.click()
+    const cta = page.locator('.canva-club-book-cta')
+    await expect(cta).toBeEnabled({ timeout: 10_000 })
+    await cta.click()
+    await expect(page.locator('.canva-confirm-book')).toBeVisible({ timeout: 15_000 })
+
+    const bgTop = await page.evaluate(() => {
+      const marker = document.querySelector('.canva-club-book-cal') as HTMLElement | null
+      return marker?.getBoundingClientRect().top ?? 0
+    })
+
+    const lock = await page.evaluate(() => ({
+      fixed: getComputedStyle(document.body).position === 'fixed',
+      locked: document.documentElement.hasAttribute('data-app-modal-scroll-lock'),
+    }))
+    expect(lock.fixed).toBe(true)
+    expect(lock.locked).toBe(true)
+
+    await page.evaluate(() => {
+      const sheet = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      if (sheet) sheet.scrollTop = sheet.scrollHeight
+    })
+    await page.waitForTimeout(150)
+
+    const bgTopAfter = await page.evaluate(() => {
+      const marker = document.querySelector('.canva-club-book-cal') as HTMLElement | null
+      return marker?.getBoundingClientRect().top ?? 0
+    })
+    expect(Math.abs(bgTopAfter - bgTop)).toBeLessThan(4)
+
+    await expect(page.locator('.canva-confirm-book-cta').first()).toBeVisible()
   })
 
   test('canva-input class is at least 16px on phone (iOS zoom guard)', async ({ page }) => {
