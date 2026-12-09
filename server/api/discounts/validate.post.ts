@@ -1,4 +1,5 @@
-import { applyDiscountPercent, normalizeDiscountCode } from '#shared/discountCode.ts'
+import { normalizeDiscountCode } from '#shared/discountCode.ts'
+import { applyPercentDiscountCourtOnly } from '#shared/courtOnlyDiscount.ts'
 import { assertDiscountUsable, findDiscountCodeByInput } from '../../utils/discountCodes'
 
 export default defineEventHandler(async (event) => {
@@ -6,8 +7,11 @@ export default defineEventHandler(async (event) => {
     code?: string
     clubId?: string
     clubSlug?: string
+  } & ({
+    courtSubtotal?: number
+    nonCourtSubtotal?: number
     subtotal?: number
-  }>(event)
+  })>(event)
 
   const code = normalizeDiscountCode(body?.code)
   if (!code) {
@@ -32,16 +36,24 @@ export default defineEventHandler(async (event) => {
   }
   assertDiscountUsable(row, clubId)
 
-  const subtotal = Math.max(0, Math.round(Number(body?.subtotal) || 0))
-  const { discountAmount, total } = applyDiscountPercent(subtotal, row.percent)
+  const nonCourtSubtotal = Math.max(0, Math.round(Number(body?.nonCourtSubtotal) || 0))
+  const courtSubtotal = body?.courtSubtotal != null
+    ? Math.max(0, Math.round(Number(body.courtSubtotal) || 0))
+    : Math.max(0, Math.round(Number(body?.subtotal) || 0))
+  const applied = applyPercentDiscountCourtOnly(
+    { courtSubtotal, nonCourtSubtotal },
+    row.percent,
+  )
 
   return {
     code: row.code,
     percent: row.percent,
     labelFa: row.labelFa,
     labelEn: row.labelEn,
-    subtotal,
-    discountAmount,
-    total,
+    subtotal: applied.subtotalBeforeDiscount,
+    courtSubtotal,
+    nonCourtSubtotal,
+    discountAmount: applied.discountAmount,
+    total: applied.total,
   }
 })

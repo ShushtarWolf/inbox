@@ -261,7 +261,8 @@ export async function createSeasonSessions(opts: CreateSeasonSessionsOpts): Prom
   const equipmentPrice = opts.equipmentPrice || 0
   const seriesCharge = await resolveSeasonSeriesCharge({
     clubId: opts.clubId,
-    subtotal: preview.totalAmount + equipmentPrice,
+    courtSubtotal: preview.totalAmount,
+    nonCourtSubtotal: equipmentPrice,
     athleteMode,
     discountCode: opts.discountCode,
     deskDiscountPercent: opts.deskDiscountPercent,
@@ -327,11 +328,15 @@ export async function createSeasonSessions(opts: CreateSeasonSessionsOpts): Prom
         continue
       }
 
-      const sessionPrice = isPrimary ? row.price + equipmentPrice : row.price
+      const courtSessionPrice = row.price
+      const nonCourtSessionPrice = isPrimary ? equipmentPrice : 0
+      const sessionPrice = courtSessionPrice + nonCourtSessionPrice
       const paymentSplit = seasonSessionPaymentAmount({
         groupedOnPrimary,
         isPrimary,
         sessionPrice,
+        courtSessionPrice,
+        nonCourtSessionPrice,
         chargedSeriesTotal,
         remainingDiscount: remainingSeriesDiscount,
       })

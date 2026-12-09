@@ -26,7 +26,10 @@ import { activeSlotBooking } from '../../utils/reservations'
 import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { clawbackOwnerForPayment, creditOwnerForPaidPayment } from '../../utils/settlement'
-import { resolveDeskCharge } from '#shared/deskCharge.ts'
+import {
+  resolveCourtOnlyDeskCharge,
+  splitCourtAndNonCourtSubtotals,
+} from '#shared/courtOnlyDiscount.ts'
 import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { assertDiscountUsable, findDiscountCodeByInput } from '../../utils/discountCodes'
@@ -166,6 +169,12 @@ export default defineEventHandler(async (event) => {
   if (equipmentSelections.length && equipmentItems.length !== equipmentSelections.length) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid equipment' })
   }
+  const equipmentTotal = equipmentItems.reduce((sum, item) => sum + equipmentLineTotal(item), 0)
+  const chargeParts = splitCourtAndNonCourtSubtotals({
+    courtPrice: slot.price,
+    equipmentTotal,
+    coachPrice: coachSessionPrice,
+  })
   let totalAmount = calculateSessionTotal({
     courtPrice: slot.price,
     equipmentPrices: equipmentItems.map((item) => equipmentLineTotal(item)),
@@ -173,17 +182,24 @@ export default defineEventHandler(async (event) => {
   })
   const subtotalAmount = totalAmount
   let discountMeta: Record<string, unknown> | null = null
+  const deskChargeFromParts = (percent: number, complimentary = false) =>
+    resolveCourtOnlyDeskCharge({
+      courtSubtotal: chargeParts.courtSubtotal,
+      nonCourtSubtotal: chargeParts.nonCourtSubtotal,
+      percent,
+      complimentary,
+    })
   // Re-save of an existing booking (mark paid/unpaid, equipment, edit) sends no discount:
   // keep the one already on the payment instead of resetting to the full list price.
   const carried = existing && requestHasNoDiscount(body)
     ? carriedDeskDiscount(existing.payment?.metadataJson)
     : null
   if (carried?.kind === 'complimentary') {
-    const charge = resolveDeskCharge({ subtotal: totalAmount, complimentary: true })
+    const charge = deskChargeFromParts(0, true)
     totalAmount = charge.amount
     discountMeta = { complimentary: true, discountAmount: charge.discountAmount }
   } else if (carried?.kind === 'code') {
-    const charge = resolveDeskCharge({ subtotal: totalAmount, percent: carried.percent })
+    const charge = deskChargeFromParts(carried.percent)
     totalAmount = charge.amount
     discountMeta = {
       discountCode: carried.code,
@@ -192,7 +208,7 @@ export default defineEventHandler(async (event) => {
       subtotalBeforeDiscount: subtotalAmount,
     }
   } else if (carried?.kind === 'percent') {
-    const charge = resolveDeskCharge({ subtotal: totalAmount, percent: carried.percent })
+    const charge = deskChargeFromParts(carried.percent)
     totalAmount = charge.amount
     discountMeta = {
       deskDiscountPercent: carried.percent,
@@ -200,14 +216,14 @@ export default defineEventHandler(async (event) => {
       subtotalBeforeDiscount: subtotalAmount,
     }
   } else if (complimentary) {
-    const charge = resolveDeskCharge({ subtotal: totalAmount, complimentary: true })
+    const charge = deskChargeFromParts(0, true)
     totalAmount = charge.amount
     discountMeta = { complimentary: true, discountAmount: charge.discountAmount }
   } else if (body.discountCode) {
     const discountRow = await findDiscountCodeByInput(body.discountCode)
     if (!discountRow) throw createError({ statusCode: 400, statusMessage: 'Invalid discount code' })
     assertDiscountUsable(discountRow, club.id)
-    const charge = resolveDeskCharge({ subtotal: totalAmount, percent: discountRow.percent })
+    const charge = deskChargeFromParts(discountRow.percent)
     totalAmount = charge.amount
     discountMeta = {
       discountCode: discountRow.code,
@@ -216,10 +232,7 @@ export default defineEventHandler(async (event) => {
       subtotalBeforeDiscount: subtotalAmount,
     }
   } else {
-    const charge = resolveDeskCharge({
-      subtotal: totalAmount,
-      percent: Number(body.deskDiscountPercent) || 0,
-    })
+    const charge = deskChargeFromParts(Number(body.deskDiscountPercent) || 0)
     totalAmount = charge.amount
     if (charge.percent > 0) {
       discountMeta = {

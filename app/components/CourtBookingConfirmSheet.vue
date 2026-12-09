@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PERSIAN_MONTHS, isoToJalaali } from '#shared/jalali.ts'
-import { applyDiscountPercent, normalizeDiscountCode } from '#shared/discountCode.ts'
+import { normalizeDiscountCode } from '#shared/discountCode.ts'
+import { applyPercentDiscountCourtOnly } from '#shared/courtOnlyDiscount.ts'
 import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { uniqueOrdered } from '#shared/courtSlotSelection.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
@@ -379,12 +380,46 @@ const costLines = computed(() => {
 
 const subtotalAmount = computed(() => costLines.value.reduce((sum, line) => sum + line.amount, 0))
 
-const discountAmount = computed(() => {
-  if (!appliedDiscount.value) return 0
-  return applyDiscountPercent(subtotalAmount.value, appliedDiscount.value.percent).discountAmount
+const courtSubtotalAmount = computed(() => {
+  if (seasonActive.value && seasonPreview.value) {
+    return seasonPreview.value.totalAmount
+  }
+  let sum = 0
+  for (const slot of props.slots) {
+    const date = slotDate(slot)
+    const listed = slot.courtPrice != null && slot.startTime
+      ? computeListedSlotPrice(Number(slot.courtPrice), slot.startTime, slot.pricingJson)
+      : Number(slot.price || 0)
+    sum += date && slot.startTime
+      ? computeBookingPrice(listed, slot.pricingJson, date, slot.startTime)
+      : listed
+  }
+  return sum
 })
 
-const totalAmount = computed(() => Math.max(0, subtotalAmount.value - discountAmount.value))
+const nonCourtSubtotalAmount = computed(() =>
+  Math.max(0, subtotalAmount.value - courtSubtotalAmount.value),
+)
+
+function courtOnlyDiscountPreview(percent: number) {
+  return applyPercentDiscountCourtOnly(
+    {
+      courtSubtotal: courtSubtotalAmount.value,
+      nonCourtSubtotal: nonCourtSubtotalAmount.value,
+    },
+    percent,
+  )
+}
+
+const discountAmount = computed(() => {
+  if (!appliedDiscount.value) return 0
+  return courtOnlyDiscountPreview(appliedDiscount.value.percent).discountAmount
+})
+
+const totalAmount = computed(() => {
+  if (!appliedDiscount.value) return subtotalAmount.value
+  return courtOnlyDiscountPreview(appliedDiscount.value.percent).total
+})
 
 const seasonSubmitBlocked = computed(() =>
   seasonActive.value
@@ -445,7 +480,7 @@ async function loadMembershipDiscount() {
       query: { clubId: props.clubId },
     })
     if (!result.membership) return
-    const next = applyDiscountPercent(subtotalAmount.value, result.membership.percent)
+    const next = courtOnlyDiscountPreview(result.membership.percent)
     appliedDiscount.value = {
       code: result.membership.code,
       percent: result.membership.percent,
@@ -541,7 +576,7 @@ watch(equipmentAvailability, (available) => {
 watch([equipmentQuantities, () => props.slots], () => {
   // Recompute applied discount amount when line items change; keep code if still applied.
   if (!appliedDiscount.value) return
-  const next = applyDiscountPercent(subtotalAmount.value, appliedDiscount.value.percent)
+  const next = courtOnlyDiscountPreview(appliedDiscount.value.percent)
   appliedDiscount.value = {
     ...appliedDiscount.value,
     discountAmount: next.discountAmount,
@@ -617,7 +652,8 @@ async function applyDiscount() {
       body: {
         code,
         clubId: props.clubId,
-        subtotal: subtotalAmount.value,
+        courtSubtotal: courtSubtotalAmount.value,
+        nonCourtSubtotal: nonCourtSubtotalAmount.value,
       },
     })
     appliedDiscount.value = {

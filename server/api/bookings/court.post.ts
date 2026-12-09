@@ -128,17 +128,20 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid equipment' })
   }
   const equipmentTotal = sumEquipmentPrices(equipmentItems)
+  const nonCourtSubtotal = equipmentTotal
 
   const slotAmounts = orderedSlots.map((slot) => {
     // Charge live court listing (base + bands), not a stale Slot.price snapshot.
     const listed = computeListedSlotPrice(slot.court.price, slot.startTime, slot.court.pricingJson)
     return computeBookingPrice(listed, slot.court.pricingJson, slot.date, slot.startTime)
   })
-  const subtotal = slotAmounts.reduce((sum, n) => sum + n, 0) + equipmentTotal
+  const courtSubtotal = slotAmounts.reduce((sum, n) => sum + n, 0)
+  const subtotal = courtSubtotal + nonCourtSubtotal
   const discount = await resolveDiscountForBooking({
     code: body.discountCode,
     clubId,
-    subtotal,
+    courtSubtotal,
+    nonCourtSubtotal,
     userId: user.id,
   })
   const totalAmount = discount ? discount.total : subtotal
@@ -196,10 +199,11 @@ export default defineEventHandler(async (event) => {
           amount = isPrimary ? totalAmount : 0
         }
         else {
-          const base = isPrimary ? slotAmounts[i]! + equipmentTotal : slotAmounts[i]!
-          const cut = Math.min(base, remainingDiscount)
+          const courtPart = slotAmounts[i]!
+          const nonCourtPart = isPrimary ? equipmentTotal : 0
+          const cut = Math.min(courtPart, remainingDiscount)
           remainingDiscount -= cut
-          amount = base - cut
+          amount = (courtPart - cut) + nonCourtPart
         }
         const paymentFields = athletePayAtClub
           ? initialAthletePayAtClubPaymentFields(amount)
