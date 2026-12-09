@@ -429,18 +429,23 @@ onUnmounted(() => {
             aria-modal="true"
             :aria-label="ariaLabel || title"
             tabindex="-1"
-            class="flex min-h-0 w-full flex-col overflow-hidden border border-brand-gray-200 shadow-tail-md outline-none animate-venus-fade-up"
+            class="flex min-h-0 w-full flex-col border border-brand-gray-200 shadow-tail-md outline-none animate-venus-fade-up"
             :class="[
               maxWidthClass || 'max-w-md',
               patterned ? 'canva-auth-sheet' : 'bg-brand-cream',
               /* LOCKED: Canva phone frames ≤2px — never rounded-xl soft card */
-              sheet ? 'canva-sheet-dialog' : (patterned ? 'canva-modal-frame' : 'rounded-xl'),
+              sheet
+                ? 'canva-sheet-dialog max-sm:block max-sm:min-h-0 max-sm:overflow-y-auto max-sm:overscroll-contain overflow-x-hidden sm:overflow-hidden'
+                : (patterned ? 'canva-modal-frame overflow-hidden rounded-xl' : 'overflow-hidden rounded-xl'),
             ]"
             @pointerdown.stop
             @click.stop
             @focusin="onDialogFocusIn"
           >
-            <div class="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div
+              class="relative z-[1] flex min-h-0 flex-col"
+              :class="sheet ? 'max-sm:flex-none max-sm:overflow-visible flex-1 overflow-hidden' : 'flex-1 overflow-hidden'"
+            >
               <div v-if="sheet" class="flex shrink-0 justify-center pt-3" aria-hidden="true">
                 <span class="canva-sheet-handle" />
               </div>
@@ -465,8 +470,8 @@ onUnmounted(() => {
                 </button>
               </div>
               <div
-                class="app-modal-body flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
-                :class="sheet ? 'app-modal-body-sheet' : ''"
+                class="app-modal-body flex min-h-0 flex-1 flex-col overscroll-contain"
+                :class="sheet ? 'app-modal-body-sheet overflow-visible' : 'overflow-y-auto'"
               >
                 <slot />
               </div>

@@ -2620,6 +2620,8 @@
   html[data-app-keyboard='open'] .canva-sheet-dialog {
     max-height: 100%;
     margin-top: 0;
+    @apply block overflow-y-auto overscroll-contain;
+    touch-action: pan-y;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog .app-modal-body-sheet {
     @apply flex-none overflow-visible;
@@ -2638,7 +2640,7 @@
    */
   /* Any sheet with venus-modal-panel — same compact single-scroll when keyboard is up */
   html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel {
-    @apply block overflow-y-auto overscroll-contain;
+    @apply block overflow-visible;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel-body {
     @apply flex-none overflow-visible;
@@ -2680,11 +2682,14 @@
   @media (max-width: 639px) {
     [data-app-modal-overlay]:has(.canva-sheet-dialog) {
       overflow: hidden;
+      overscroll-behavior: none;
     }
     .canva-sheet-dialog {
       @apply block overflow-y-auto overscroll-contain;
       flex: 1 1 auto;
       min-height: 0;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
     }
     .canva-sheet-dialog > div {
       @apply flex-none overflow-visible;
@@ -2693,7 +2698,7 @@
       @apply flex-none overflow-visible;
     }
     .canva-sheet-dialog .venus-modal-panel {
-      @apply block overflow-y-auto overscroll-contain;
+      @apply block overflow-visible;
     }
     .canva-sheet-dialog .venus-modal-panel-body {
       @apply flex-none overflow-visible;
@@ -2712,8 +2717,12 @@
     }
   }
   @media (max-height: 640px) and (min-width: 640px) and (max-width: 1023px) {
-    .canva-sheet-dialog .venus-modal-panel {
+    .canva-sheet-dialog {
       @apply block overflow-y-auto overscroll-contain;
+      touch-action: pan-y;
+    }
+    .canva-sheet-dialog .venus-modal-panel {
+      @apply block overflow-visible;
     }
     .canva-sheet-dialog .venus-modal-panel-body {
       @apply flex-none overflow-visible;

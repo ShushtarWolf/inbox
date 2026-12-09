@@ -783,7 +783,7 @@ async function submit(preferWallet = false) {
         </button>
       </div>
 
-      <div class="canva-auth-body min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-[22px] pb-4 pt-1">
+      <div class="canva-auth-body min-h-0 flex-1 space-y-3 px-[22px] pb-4 pt-1">
         <template v-if="done">
           <div class="canva-confirm-success">
             <AppIcon name="check_circle" size="xl" class="mx-auto text-emerald-600" />
