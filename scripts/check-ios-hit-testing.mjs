@@ -106,12 +106,30 @@ for (const file of filePickerComponents) {
   }
 }
 
-if (!readFileSync('app/utils/modalBodyLock.ts', 'utf8').includes('acquireModalBodyLock')) {
+const modalBodyLockSrc = readFileSync('app/utils/modalBodyLock.ts', 'utf8')
+if (!modalBodyLockSrc.includes('acquireModalBodyLock')) {
   errors.push('missing shared modal body lock helper (nested AppModal overflow)')
+}
+if (!modalBodyLockSrc.includes("position = 'fixed'") && !modalBodyLockSrc.includes('position: fixed')) {
+  errors.push('modalBodyLock must pin body with position:fixed (iOS Safari scroll chaining / IB-85)')
+}
+if (!modalBodyLockSrc.includes('scrollTo')) {
+  errors.push('modalBodyLock must restore scroll position on release')
+}
+if (!modalBodyLockSrc.includes('data-app-modal-scroll-lock')) {
+  errors.push('modalBodyLock must set data-app-modal-scroll-lock on html while open')
 }
 const appModal = readFileSync('app/components/AppModal.vue', 'utf8')
 if (!appModal.includes('acquireModalBodyLock') || !appModal.includes('releaseModalBodyLock')) {
   errors.push('AppModal must use shared modalBodyLock for nested sheets')
+}
+if (!appModal.includes('app-modal-body-sheet overflow-visible')) {
+  errors.push('AppModal sheet body must use overflow-visible (no dead nested .app-modal-body scroller)')
+}
+if (appModal.includes('canva-sheet-dialog') && /\boverflow-hidden\b/.test(
+  appModal.split('canva-sheet-dialog')[1]?.split("'")[0] ?? '',
+)) {
+  errors.push('AppModal canva-sheet-dialog must not use overflow-hidden utility (beats IB-82/IB-85 CSS; use main.css)')
 }
 // Overlay root must dismiss on click — the flex-1 centering shell sits above the
 // backdrop and used to swallow taps (club slots dead after تایید و ادامه).
