@@ -7,6 +7,6 @@ describe('PUBLIC_CLUB_DIRECTORY_WHERE', () => {
       status: 'ACTIVE',
       isUnlisted: false,
     })
-    expect(PUBLIC_CLUB_DIRECTORY_WHERE.NOT).toBeDefined()
+    expect(PUBLIC_CLUB_DIRECTORY_WHERE.AND).toBeDefined()
   })
 })

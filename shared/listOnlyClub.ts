@@ -89,12 +89,16 @@ export function isListOnlyClubHiddenFromPublic(club: { credentialsJson?: string 
   return !isListOnlyClubPublished(club.credentialsJson)
 }
 
-/** Prisma: unpublished list-only imports (still in DB, omitted from public directory). */
-export function unpublishedListOnlyClubPrismaWhere(): Prisma.ClubWhereInput {
+/**
+ * Prisma: include list-only rows only when published; always include non-list-only markers.
+ * (Avoid `NOT: { AND: [...] }` on `credentialsJson` — Prisma/Postgres treats that as matching zero public rows.)
+ */
+export function publicListOnlyDirectoryVisibilityOr(): Prisma.ClubWhereInput {
   return {
-    AND: [
-      { credentialsJson: { contains: '"listOnly":true' } },
-      { NOT: { credentialsJson: { contains: '"published":true' } } },
+    OR: [
+      { credentialsJson: null },
+      { NOT: { credentialsJson: { contains: '"listOnly":true' } } },
+      { credentialsJson: { contains: '"published":true' } },
     ],
   }
 }
