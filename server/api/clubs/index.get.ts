@@ -1,6 +1,7 @@
 import { clubRankingScore, getQueryNumber, haversineKm, parseJsonArray } from '../../utils/catalog'
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
+import { compareClubsBookableFirst } from '#shared/clubCatalogUi.ts'
 import {
   listOnlyClubSportPrismaWhere,
   listOnlySportSlug,
@@ -103,6 +104,8 @@ export default defineEventHandler(async (event) => {
   })
 
   priceFiltered.sort((left, right) => {
+    const bookableOrder = compareClubsBookableFirst(left, right)
+    if (bookableOrder !== 0) return bookableOrder
     if (sort === 'price') {
       const leftPrice = left.listOnly ? Number.MAX_SAFE_INTEGER : (left.priceFrom ?? Number.MAX_SAFE_INTEGER)
       const rightPrice = right.listOnly ? Number.MAX_SAFE_INTEGER : (right.priceFrom ?? Number.MAX_SAFE_INTEGER)

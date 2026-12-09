@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { serializeBrandJsonLd } from '#shared/brandJsonLd.ts'
+import { pickBookableHomeRailClubs } from '#shared/clubCatalogUi.ts'
 import { buildHomeClubDetailQuery } from '#shared/homeClubDetailQuery.ts'
 import { normalizeTod, type TimeOfDayPref } from '#shared/timeOfDay.ts'
 
@@ -39,18 +40,16 @@ const dateFieldLabel = computed(() => {
   return `${formatWeekday(date.value)} ${formatDayNumber(date.value)} ${formatMonth(date.value)}`
 })
 
-/** HTML home rails: up to four portrait cards per row. */
-const suggestedClubs = computed(() => clubs.value?.slice(0, 4) || [])
+/** Quick-reserve rails: bookable clubs only (no imported list-only directory rows). */
+const suggestedClubs = computed(() => pickBookableHomeRailClubs(clubs.value, { limit: 4 }))
 /** Sport rails skip clubs already shown above so the same venue never repeats on home. */
 const tennisClubs = computed(() => {
   const seen = new Set(suggestedClubs.value.map((c) => c.id))
-  const list = clubs.value || []
-  return list.filter((club) => club.sports?.includes('tennis') && !seen.has(club.id)).slice(0, 4)
+  return pickBookableHomeRailClubs(clubs.value, { sportSlug: 'tennis', excludeIds: seen, limit: 4 })
 })
 const padelClubs = computed(() => {
   const seen = new Set([...suggestedClubs.value, ...tennisClubs.value].map((c) => c.id))
-  const list = clubs.value || []
-  return list.filter((club) => club.sports?.includes('padel') && !seen.has(club.id)).slice(0, 4)
+  return pickBookableHomeRailClubs(clubs.value, { sportSlug: 'padel', excludeIds: seen, limit: 4 })
 })
 const listedSports = computed(() => {
   const set = new Set<string>()
@@ -336,7 +335,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
     </AppModal>
 
     <AppAsyncState :pending="railsPending" skeleton-variant="stat-grid">
-      <section class="canva-rail-section space-y-3">
+      <section v-if="suggestedClubs.length" class="canva-rail-section space-y-3">
         <div class="flex items-end justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-brand-primary">{{ t('home.suggestionsTitle') }}</h2>
@@ -347,7 +346,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
             <AppIcon name="chevron_left" size="sm" />
           </NuxtLink>
         </div>
-        <div v-if="suggestedClubs.length" class="canva-venue-grid">
+        <div class="canva-venue-grid">
           <NuxtLink
             v-for="club in suggestedClubs"
             :key="club.id"
@@ -364,7 +363,6 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
             </div>
           </NuxtLink>
         </div>
-        <p v-else class="text-sm text-brand-gray-600">{{ t('common.empty') }}</p>
       </section>
 
       <section v-if="tennisClubs.length" class="canva-rail-section space-y-3">
