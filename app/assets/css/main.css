@@ -2627,7 +2627,7 @@
     max-height: 100%;
     margin-top: 0;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .app-modal-body-sheet {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
     @apply flex-none overflow-visible;
     min-height: 0;
   }
@@ -2656,7 +2656,7 @@
   /* Athlete checkout — one scroller: .canva-auth-body; header + pay footer stay pinned (IB-85 / IB-82). */
   @media (max-width: 639px) {
     .canva-sheet-dialog:has(.canva-confirm-book) {
-      @apply flex flex-col overflow-hidden;
+      @apply flex min-h-0 max-h-full w-full flex-1 flex-col overflow-hidden;
     }
     .canva-sheet-dialog:has(.canva-confirm-book) > div {
       @apply flex min-h-0 flex-1 flex-col overflow-hidden;
@@ -2678,19 +2678,28 @@
       @apply shrink-0;
     }
   }
+  /* Discount / keyboard (IB-45): compact single-scroll on the dialog while keyboard is up. */
   html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) {
-    @apply flex flex-col overflow-hidden;
+    @apply block min-h-0 max-h-full w-full flex-1 overflow-y-auto overscroll-contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) > div {
+    @apply flex-none overflow-visible;
+  }
+  html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) .app-modal-body-sheet {
+    @apply flex-none overflow-visible;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book {
-    @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+    @apply block overflow-visible;
     max-height: none;
+    flex: none;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-auth-body {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-auth-header,
-  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-confirm-book-footer {
-    @apply shrink-0;
+  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-auth-header {
+    position: static;
   }
 
   /*

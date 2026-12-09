@@ -172,6 +172,9 @@ const keyboardOpenOnDoc = ref(false)
  */
 function mobileSheetScrollRoot(dialog: HTMLElement): HTMLElement {
   if (window.matchMedia('(max-width: 639px)').matches) {
+    const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
+    const hasCheckout = Boolean(dialog.querySelector('.canva-confirm-book'))
+    if (hasCheckout && keyboardOpen) return dialog
     const checkoutBody = dialog.querySelector<HTMLElement>('.canva-confirm-book .canva-auth-body')
     if (checkoutBody) return checkoutBody
     return dialog
@@ -235,6 +238,7 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const phoneSheet = Boolean(sheetDialog && window.matchMedia('(max-width: 639px)').matches)
 
   if (phoneSheet && sheetDialog && authBody?.closest('.canva-confirm-book')) {
+    if (keyboardOpen) return sheetDialog
     const { overflowY } = getComputedStyle(authBody)
     if (overflowY === 'auto' || overflowY === 'scroll' || authBody.scrollHeight > authBody.clientHeight + 2) {
       return authBody
@@ -433,7 +437,7 @@ onUnmounted(() => {
         />
         <div
           class="relative z-[1] flex min-h-0 w-full flex-1 justify-center"
-          :class="sheet ? 'items-end sm:items-center' : 'items-center'"
+          :class="sheet ? 'min-h-0 items-end sm:items-center' : 'items-center'"
         >
           <div
             ref="dialogRef"
