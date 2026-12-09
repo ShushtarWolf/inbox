@@ -6,7 +6,8 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { fetch: fetchAuth } = useAuth()
+const { fetch: fetchAuth, pending: authPending } = useAuth()
+const refreshingForSheet = ref(false)
 const { competitionsVisibleForClub, ownerStaffEnabled, packagesEnabled } = usePilotFlags()
 const { activeMembership } = useActiveOwnerMembership()
 
@@ -32,8 +33,21 @@ const tiles = computed(() => {
   })
 })
 
-watch(() => props.open, (open) => {
-  if (open) void fetchAuth()
+const loadingTiles = computed(() =>
+  props.open && (authPending.value || refreshingForSheet.value) && tiles.value.length === 0,
+)
+
+watch(() => props.open, async (open) => {
+  if (!open) {
+    refreshingForSheet.value = false
+    return
+  }
+  refreshingForSheet.value = true
+  try {
+    await fetchAuth()
+  } finally {
+    refreshingForSheet.value = false
+  }
 })
 
 function onNavigate() {
@@ -43,19 +57,24 @@ function onNavigate() {
 
 <template>
   <AppModal :open="props.open" :title="t('owner.more')" sheet patterned max-width-class="canva-phone-shell" @close="emit('close')">
-    <div class="canva-more-grid">
-      <NuxtLink
-        v-for="tile in tiles"
-        :key="tile.to"
-        :to="tile.to"
-        class="canva-more-tile"
-        @click="onNavigate"
-      >
-        <span class="canva-more-tile-icon">
-          <AppIcon :name="tile.icon" size="sm" />
-        </span>
-        <span>{{ tile.label }}</span>
-      </NuxtLink>
+    <div class="canva-more-sheet-body">
+      <div v-if="loadingTiles" class="flex min-h-[10rem] items-center justify-center p-6">
+        <AppVenusSpinner size="sm" :label="t('common.loading')" />
+      </div>
+      <div v-else class="canva-more-grid">
+        <NuxtLink
+          v-for="tile in tiles"
+          :key="tile.to"
+          :to="tile.to"
+          class="canva-more-tile"
+          @click="onNavigate"
+        >
+          <span class="canva-more-tile-icon">
+            <AppIcon :name="tile.icon" size="sm" />
+          </span>
+          <span>{{ tile.label }}</span>
+        </NuxtLink>
+      </div>
     </div>
   </AppModal>
 </template>
