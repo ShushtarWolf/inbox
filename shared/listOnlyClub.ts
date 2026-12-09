@@ -72,6 +72,46 @@ export function isListOnlyClub(club: { credentialsJson?: string | null }): boole
   return parseClubListOnlyCredentials(club.credentialsJson) != null
 }
 
+/** List-only clubs are hidden from public discovery unless `published` is explicitly true in credentialsJson. */
+export function isListOnlyClubPublished(credentialsJson: string | null | undefined): boolean {
+  if (!parseClubListOnlyCredentials(credentialsJson)) return false
+  if (!credentialsJson?.trim()) return false
+  try {
+    const raw = JSON.parse(credentialsJson) as Record<string, unknown>
+    return raw.published === true
+  } catch {
+    return false
+  }
+}
+
+export function isListOnlyClubHiddenFromPublic(club: { credentialsJson?: string | null }): boolean {
+  if (!isListOnlyClub(club)) return false
+  return !isListOnlyClubPublished(club.credentialsJson)
+}
+
+/** Prisma: unpublished list-only imports (still in DB, omitted from public directory). */
+export function unpublishedListOnlyClubPrismaWhere(): Prisma.ClubWhereInput {
+  return {
+    AND: [
+      { credentialsJson: { contains: '"listOnly":true' } },
+      { NOT: { credentialsJson: { contains: '"published":true' } } },
+    ],
+  }
+}
+
+export function withListOnlyPublishedFlag(credentialsJson: string, published: boolean): string {
+  const raw = JSON.parse(credentialsJson) as Record<string, unknown>
+  if (raw.listOnly !== true) {
+    throw new Error('Club is not a list-only listing')
+  }
+  if (published) {
+    raw.published = true
+  } else {
+    delete raw.published
+  }
+  return JSON.stringify(raw)
+}
+
 export function listOnlySportSlug(credentialsJson: string | null | undefined): string | null {
   return parseClubListOnlyCredentials(credentialsJson)?.sportSlug ?? null
 }

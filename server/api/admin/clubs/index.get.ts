@@ -1,4 +1,4 @@
-import { isListOnlyClub } from '#shared/listOnlyClub.ts'
+import { isListOnlyClub, isListOnlyClubPublished } from '#shared/listOnlyClub.ts'
 
 export default defineEventHandler(async (event) => {
   requireAdminSecret(event)
@@ -49,6 +49,7 @@ export default defineEventHandler(async (event) => {
       status: club.status,
       isUnlisted: club.isUnlisted,
       listOnly: isListOnlyClub(club),
+      listOnlyPublished: isListOnlyClub(club) ? isListOnlyClubPublished(club.credentialsJson) : null,
       owner: club.owner,
       courtCount: club._count.courts,
       bookingCount: bookingCounts[index] || 0,

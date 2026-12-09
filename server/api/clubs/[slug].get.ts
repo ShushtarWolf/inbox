@@ -6,7 +6,11 @@ import { PILOT_CLUB_LAT, PILOT_CLUB_LNG, PILOT_CLUB_SLUG } from '#shared/pilotCl
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { sortCourtsByOrdinal } from '#shared/courtDisplay.ts'
 import { PUBLIC_CLUB_SELECT, PUBLIC_REVIEW_SELECT } from '#shared/publicClub.ts'
-import { listOnlySportSlug, publicListOnlyFields } from '#shared/listOnlyClub.ts'
+import {
+  isListOnlyClubHiddenFromPublic,
+  listOnlySportSlug,
+  publicListOnlyFields,
+} from '#shared/listOnlyClub.ts'
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -46,6 +50,9 @@ export default defineEventHandler(async (event) => {
     },
   })
   if (!club || club.status !== 'ACTIVE') throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  if (isListOnlyClubHiddenFromPublic(club)) {
+    throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  }
 
   const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
 

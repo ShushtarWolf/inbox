@@ -1,7 +1,7 @@
 import { clubRankingScore, getQueryNumber, haversineKm, parseJsonArray } from '../../utils/catalog'
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
-import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { compareClubsBookableFirst } from '#shared/clubCatalogUi.ts'
+import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import {
   listOnlyClubSportPrismaWhere,
   listOnlySportSlug,

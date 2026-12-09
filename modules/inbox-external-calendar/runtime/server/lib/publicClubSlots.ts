@@ -1,6 +1,7 @@
 import { isDateBeyondBookingHorizon } from '#shared/bookingHorizon.ts'
 import { isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
+import { isListOnlyClubHiddenFromPublic } from '#shared/listOnlyClub.ts'
 
 export async function loadPublicClubSlots(
   clubId: string,
@@ -46,5 +47,6 @@ export async function resolveActiveClubBySlug(slugInput: string) {
   if (!clubSlug) return null
   const club = await prisma.club.findUnique({ where: { slug: clubSlug } })
   if (!club || club.status !== 'ACTIVE') return null
+  if (isListOnlyClubHiddenFromPublic(club)) return null
   return club
 }
