@@ -33,6 +33,7 @@ import { ensureAthleteUserForOwnerDesk } from './phoneAuth'
 import { receiptUrlForPackageBooking } from './receipt'
 import { requireOnlinePaymentsForAthlete } from './requireOnlinePayments'
 import { cancelPackageBooking } from './cancellations'
+import { assertClubAcceptsTransactions } from './listOnlyClubGate'
 
 type DbClient = PrismaClient | Prisma.TransactionClient
 
@@ -572,6 +573,7 @@ export async function bookPackageSeat(opts: {
     if (!pkg || pkg.club.status !== 'ACTIVE' || pkg.status !== 'OPEN') {
       throw createError({ statusCode: 404, statusMessage: 'Package not found' })
     }
+    assertClubAcceptsTransactions(pkg.club)
 
     const existing = await tx.packageBooking.findFirst({
       where: {

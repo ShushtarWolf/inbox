@@ -134,8 +134,11 @@ function sportCourtLabel(club: { sports?: string[] }) {
   return sportName ? localizedField(sportName, 'nameFa', 'nameEn') : t('clubs.sportCourtGeneric')
 }
 
-function clubMeta(club: { city?: string; sports?: string[] }) {
-  return `${club.city || 'تهران'} | ${sportCourtLabel(club)}`
+function clubMeta(club: { city?: string; listProvince?: string | null; sports?: string[]; listOnly?: boolean }) {
+  const place = club.listProvince
+    ? `${club.listProvince}، ${club.city || ''}`.replace(/،\s*$/, '')
+    : (club.city || 'تهران')
+  return `${place} | ${sportCourtLabel(club)}`
 }
 
 function clubRating(club: { rating?: number | null; reviewCount?: number }) {
@@ -350,9 +353,10 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
                 >
                   {{ localizedField(club, 'descriptionFa', 'descriptionEn') }}
                 </p>
-                <p v-if="priceLine(club)" class="canva-court-card-price">{{ priceLine(club) }}</p>
+                <p v-if="club.listOnly" class="canva-court-card-price">{{ t('clubs.listOnlyBadge') }}</p>
+                <p v-else-if="priceLine(club)" class="canva-court-card-price">{{ priceLine(club) }}</p>
               </div>
-              <span class="canva-court-card-cta">{{ t('home.bookNow') }}</span>
+              <span class="canva-court-card-cta">{{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookNow') }}</span>
             </div>
           </NuxtLink>
         </div>

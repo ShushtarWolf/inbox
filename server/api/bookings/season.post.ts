@@ -6,6 +6,7 @@ import { createSeasonSessions } from '../../utils/seasonReserve'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { bookingTrackingCode } from '../../utils/receipt'
+import { assertClubAcceptsTransactions } from '../../utils/listOnlyClubGate'
 
 export default defineEventHandler(async (event) => {
   assertAthleteSeasonEnabled(event)
@@ -28,9 +29,10 @@ export default defineEventHandler(async (event) => {
 
   const club = await prisma.club.findFirst({
     where: { id: clubId, status: 'ACTIVE' },
-    select: { id: true },
+    select: { id: true, credentialsJson: true },
   })
   if (!club) throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  assertClubAcceptsTransactions(club)
 
   await releaseExpiredOnlinePaymentHolds({ clubId })
 

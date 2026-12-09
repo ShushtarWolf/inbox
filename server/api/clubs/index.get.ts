@@ -1,6 +1,11 @@
 import { clubRankingScore, getQueryNumber, haversineKm, parseJsonArray } from '../../utils/catalog'
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
+import {
+  listOnlyClubSportPrismaWhere,
+  listOnlySportSlug,
+  publicListOnlyFields,
+} from '#shared/listOnlyClub.ts'
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -19,7 +24,14 @@ export default defineEventHandler(async (event) => {
 
   const where = {
     ...PUBLIC_CLUB_DIRECTORY_WHERE,
-    ...(sport ? { courts: { some: { sport: { slug: sport } } } } : {}),
+    ...(sport
+      ? {
+          OR: [
+            { courts: { some: { sport: { slug: sport } } } },
+            listOnlyClubSportPrismaWhere(sport),
+          ],
+        }
+      : {}),
     ...(city ? { city } : {}),
     ...(district ? { district } : {}),
     ...(verified === 'true' ? { verifiedAt: { not: null } } : {}),
@@ -34,6 +46,7 @@ export default defineEventHandler(async (event) => {
   })
 
   const hydrated = clubs.map((club) => {
+    const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
     const amenities = parseJsonArray(club.amenitiesJson)
     const reviewCount = club._count.reviews
     const distanceKm =
@@ -43,8 +56,9 @@ export default defineEventHandler(async (event) => {
     // Hide schema-default demo ratings (4.5) until real reviews exist.
     const rating = reviewCount > 0 ? club.rating : 0
     const liveRange = clubCatalogPriceRange(club.courts)
-    const priceFrom = liveRange.priceFrom ?? club.priceFrom
-    const priceTo = liveRange.priceTo ?? club.priceTo
+    const priceFrom = listOnlyMeta.listOnly ? null : (liveRange.priceFrom ?? club.priceFrom)
+    const priceTo = listOnlyMeta.listOnly ? null : (liveRange.priceTo ?? club.priceTo)
+    const listSport = listOnlyMeta.listSportSlug || listOnlySportSlug(club.credentialsJson)
     return {
       id: club.id,
       slug: club.slug,
@@ -66,7 +80,10 @@ export default defineEventHandler(async (event) => {
       amenityPreview: amenities.slice(0, 3),
       verified: Boolean(club.verifiedAt),
       distanceKm,
-      sports: [...new Set(club.courts.map((court) => court.sport.slug))],
+      ...listOnlyMeta,
+      sports: listSport
+        ? [listSport]
+        : [...new Set(club.courts.map((court) => court.sport.slug))],
       rankingScore: clubRankingScore({
         featured: club.featured,
         rating,
@@ -79,13 +96,18 @@ export default defineEventHandler(async (event) => {
 
   // Apply min/max against live court prices (Club.priceFrom can lag after owner edits).
   const priceFiltered = hydrated.filter((club) => {
-    if (typeof minPrice === 'number' && club.priceFrom < minPrice) return false
-    if (typeof maxPrice === 'number' && club.priceFrom > maxPrice) return false
+    if (club.listOnly) return true
+    if (typeof minPrice === 'number' && (club.priceFrom ?? 0) < minPrice) return false
+    if (typeof maxPrice === 'number' && (club.priceFrom ?? 0) > maxPrice) return false
     return true
   })
 
   priceFiltered.sort((left, right) => {
-    if (sort === 'price') return left.priceFrom - right.priceFrom
+    if (sort === 'price') {
+      const leftPrice = left.listOnly ? Number.MAX_SAFE_INTEGER : (left.priceFrom ?? Number.MAX_SAFE_INTEGER)
+      const rightPrice = right.listOnly ? Number.MAX_SAFE_INTEGER : (right.priceFrom ?? Number.MAX_SAFE_INTEGER)
+      return leftPrice - rightPrice
+    }
     if (sort === 'rating') return right.rating - left.rating
     if (sort === 'nearby') return (left.distanceKm ?? Number.MAX_SAFE_INTEGER) - (right.distanceKm ?? Number.MAX_SAFE_INTEGER)
     return right.rankingScore - left.rankingScore

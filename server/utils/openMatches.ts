@@ -31,6 +31,7 @@ import { refundPaymentForCancellation } from './refunds'
 import { clawbackOwnerForPayment, settleOpenMatchOnConfirm } from './settlement'
 import { readUserSkillForSport } from './skillRating'
 import { applyPostMatchSkillUpdates } from './skillRating'
+import { assertClubAcceptsTransactions } from './listOnlyClubGate'
 import {
   assertOpenMatchClubAllowed,
   openMatchClubAllowlist,
@@ -136,6 +137,7 @@ export async function createOpenMatch(opts: {
 
   const club = slot.court.club
   if (club.status !== 'ACTIVE') throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  assertClubAcceptsTransactions(club)
   assertOpenMatchClubAllowed({ id: club.id, slug: club.slug })
 
   const audience = parseCourtAudience(slot.court.audience)
