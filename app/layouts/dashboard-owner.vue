@@ -3,6 +3,8 @@ import type { NavItem } from '#shared/nav.ts'
 import { canAccessOwnerNav, parsePermissions } from '#shared/ownerPermissions.ts'
 import { pickDefaultOwnerClubId } from '#shared/ownerClubSelection.ts'
 
+const { activeMembership } = useActiveOwnerMembership()
+
 const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
@@ -32,11 +34,6 @@ const desktopExtraNavItems = [
   { path: '/owner/support', labelKey: 'owner.support', icon: 'support_agent' },
   { path: '/owner/workers', labelKey: 'owner.workers', icon: 'badge' },
 ] as const
-
-const activeMembership = computed(() => {
-  const memberships = user.value?.memberships || []
-  return memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]
-})
 
 function filterNav<T extends { path: string }>(items: readonly T[]) {
   const membership = activeMembership.value
@@ -110,6 +107,10 @@ watch(selectedClubId, () => {
 watch(() => route.query.more, (value) => {
   if (value === '1' || value === 'true') moreOpen.value = true
 }, { immediate: true })
+
+watch(moreOpen, (open) => {
+  if (open) void fetchAuth()
+})
 
 function closeMore() {
   moreOpen.value = false

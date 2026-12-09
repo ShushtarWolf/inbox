@@ -285,6 +285,7 @@ test.describe('iOS Safari tap guard', () => {
     await expect(moreTab).toBeVisible({ timeout: 15_000 })
     await moreTab.click()
     await expect(page.locator('[data-app-modal-overlay]')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('.canva-more-tile').first()).toBeVisible({ timeout: 10_000 })
 
     await page.getByRole('button', { name: 'بستن' }).click()
     await expect(page.locator('[data-app-modal-overlay]')).toHaveCount(0, { timeout: 10_000 })

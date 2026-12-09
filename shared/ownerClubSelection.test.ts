@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'vitest'
+import { hasOwnerPermission, parsePermissions } from './ownerPermissions.ts'
 import {
   ownerHasActiveClub,
   pickDefaultOwnerClubId,
   pickOwnerMembership,
+  pickOwnerMembershipForDeskUi,
 } from './ownerClubSelection.ts'
 
 const memberships = [
   { isPrimary: true, club: { id: 'c-pending', status: 'PENDING' } },
   { isPrimary: false, club: { id: 'c-active', status: 'ACTIVE' } },
+]
+
+const dualRoleSameClub = [
+  {
+    role: 'COACH',
+    permissionsJson: '[]',
+    isPrimary: false,
+    clubId: 'c1',
+    club: { id: 'c1', status: 'ACTIVE' as const },
+  },
+  {
+    role: 'OWNER',
+    permissionsJson: '["calendar","settings","crm"]',
+    isPrimary: true,
+    clubId: 'c1',
+    club: { id: 'c1', status: 'ACTIVE' as const },
+  },
 ]
 
 describe('ownerClubSelection', () => {
@@ -24,5 +43,17 @@ describe('ownerClubSelection', () => {
   it('detects any active club', () => {
     expect(ownerHasActiveClub(memberships)).toBe(true)
     expect(ownerHasActiveClub([memberships[0]!])).toBe(false)
+  })
+
+  it('pickOwnerMembership keeps first row for selected club (requireOwnerClub parity)', () => {
+    const picked = pickOwnerMembership(dualRoleSameClub, 'c1')
+    expect(picked.role).toBe('COACH')
+    const permissions = parsePermissions(picked.permissionsJson)
+    expect(picked.role !== 'OWNER' && !hasOwnerPermission(permissions, 'crm')).toBe(true)
+  })
+
+  it('pickOwnerMembershipForDeskUi prefers OWNER for same club (client More nav)', () => {
+    expect(pickOwnerMembershipForDeskUi(dualRoleSameClub, 'c1').role).toBe('OWNER')
+    expect(pickOwnerMembershipForDeskUi(dualRoleSameClub, null).role).toBe('OWNER')
   })
 })
