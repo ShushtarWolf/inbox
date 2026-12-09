@@ -25,4 +25,23 @@ describe('ownerClubSelection', () => {
     expect(ownerHasActiveClub(memberships)).toBe(true)
     expect(ownerHasActiveClub([memberships[0]!])).toBe(false)
   })
+
+  it('prefers OWNER staff row when the same club has COACH and OWNER memberships', () => {
+    const dual = [
+      {
+        role: 'COACH',
+        permissionsJson: '[]',
+        isPrimary: false,
+        club: { id: 'c1', status: 'ACTIVE' as const },
+      },
+      {
+        role: 'OWNER',
+        permissionsJson: '["calendar","settings","crm"]',
+        isPrimary: true,
+        club: { id: 'c1', status: 'ACTIVE' as const },
+      },
+    ]
+    expect(pickOwnerMembership(dual, 'c1').role).toBe('OWNER')
+    expect(pickOwnerMembership(dual, null).role).toBe('OWNER')
+  })
 })

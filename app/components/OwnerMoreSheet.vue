@@ -6,14 +6,8 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { user } = useAuth()
 const { competitionsVisibleForClub, ownerStaffEnabled, packagesEnabled } = usePilotFlags()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
-
-const activeMembership = computed(() => {
-  const memberships = user.value?.memberships || []
-  return memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]
-})
+const { activeMembership } = useActiveOwnerMembership()
 
 /** Canva More grid — Packages behind PACKAGES_ENABLED. Coaches are independent (no owner tile). */
 const tiles = computed(() => {
