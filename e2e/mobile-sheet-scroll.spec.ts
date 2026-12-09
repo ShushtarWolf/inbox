@@ -121,10 +121,19 @@ test.describe('mobile sheet scroll (IB-82)', () => {
     expect(lock.fixed).toBe(true)
     expect(lock.locked).toBe(true)
 
-    await page.evaluate(() => {
-      const sheet = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet) sheet.scrollTop = sheet.scrollHeight
+    const scrollMetrics = await page.evaluate(() => {
+      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      const inner = document.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+      if (inner) inner.scrollTop = inner.scrollHeight
+      return {
+        dialogOverflow: dialog ? getComputedStyle(dialog).overflowY : '',
+        innerOverflow: inner ? getComputedStyle(inner).overflowY : '',
+        innerScrollTop: inner?.scrollTop ?? 0,
+      }
     })
+    expect(scrollMetrics.innerOverflow).toMatch(/auto|scroll/)
+    expect(scrollMetrics.dialogOverflow).toBe('hidden')
+    expect(scrollMetrics.innerScrollTop).toBeGreaterThan(8)
     await page.waitForTimeout(150)
 
     const bgTopAfter = await page.evaluate(() => {

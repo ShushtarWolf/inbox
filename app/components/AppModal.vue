@@ -172,6 +172,8 @@ const keyboardOpenOnDoc = ref(false)
  */
 function mobileSheetScrollRoot(dialog: HTMLElement): HTMLElement {
   if (window.matchMedia('(max-width: 639px)').matches) {
+    const checkoutBody = dialog.querySelector<HTMLElement>('.canva-confirm-book .canva-auth-body')
+    if (checkoutBody) return checkoutBody
     return dialog
   }
   const panel = dialog.querySelector<HTMLElement>('.venus-modal-panel, .canva-confirm-book')
@@ -232,6 +234,13 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
   const phoneSheet = Boolean(sheetDialog && window.matchMedia('(max-width: 639px)').matches)
 
+  if (phoneSheet && sheetDialog && authBody?.closest('.canva-confirm-book')) {
+    const { overflowY } = getComputedStyle(authBody)
+    if (overflowY === 'auto' || overflowY === 'scroll' || authBody.scrollHeight > authBody.clientHeight + 2) {
+      return authBody
+    }
+  }
+
   if (phoneSheet && sheetDialog) {
     const root = mobileSheetScrollRoot(sheetDialog)
     const { overflowY } = getComputedStyle(root)
@@ -240,7 +249,7 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
     }
   }
 
-  const candidates = [panelBody, authBody, panel, confirmBook, appBody].filter(Boolean) as HTMLElement[]
+  const candidates = [authBody, panelBody, panel, confirmBook, appBody].filter(Boolean) as HTMLElement[]
   for (const el of candidates) {
     const { overflowY } = getComputedStyle(el)
     if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
@@ -432,12 +441,14 @@ onUnmounted(() => {
             aria-modal="true"
             :aria-label="ariaLabel || title"
             tabindex="-1"
-            class="flex min-h-0 w-full flex-col overflow-hidden border border-brand-gray-200 shadow-tail-md outline-none animate-venus-fade-up"
+            class="flex min-h-0 w-full flex-col border border-brand-gray-200 shadow-tail-md outline-none animate-venus-fade-up"
             :class="[
               maxWidthClass || 'max-w-md',
               patterned ? 'canva-auth-sheet' : 'bg-brand-cream',
               /* LOCKED: Canva phone frames ≤2px — never rounded-xl soft card */
-              sheet ? 'canva-sheet-dialog' : (patterned ? 'canva-modal-frame' : 'rounded-xl'),
+              sheet
+                ? 'canva-sheet-dialog overflow-x-hidden'
+                : (patterned ? 'canva-modal-frame overflow-hidden rounded-xl' : 'overflow-hidden rounded-xl'),
             ]"
             @pointerdown.stop
             @click.stop
@@ -468,8 +479,8 @@ onUnmounted(() => {
                 </button>
               </div>
               <div
-                class="app-modal-body flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
-                :class="sheet ? 'app-modal-body-sheet' : ''"
+                class="app-modal-body flex min-h-0 flex-1 flex-col overscroll-contain"
+                :class="sheet ? 'app-modal-body-sheet overflow-visible' : 'overflow-y-auto'"
               >
                 <slot />
               </div>
