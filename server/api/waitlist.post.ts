@@ -1,4 +1,5 @@
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
+import { isListOnlyClubHiddenFromPublic } from '#shared/listOnlyClub.ts'
 import { assertSlotBookable } from '../utils/reservations'
 
 export default defineEventHandler(async (event) => {
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
   const slug = resolveClubSlugAlias(body.clubSlug)
   const club = await prisma.club.findUnique({ where: { slug } })
-  if (!club || !club.waitlistEnabled) {
+  if (!club || !club.waitlistEnabled || isListOnlyClubHiddenFromPublic(club)) {
     throw createError({ statusCode: 404, statusMessage: 'Waitlist is not available' })
   }
 

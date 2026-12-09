@@ -72,6 +72,50 @@ export function isListOnlyClub(club: { credentialsJson?: string | null }): boole
   return parseClubListOnlyCredentials(club.credentialsJson) != null
 }
 
+/** List-only clubs are hidden from public discovery unless `published` is explicitly true in credentialsJson. */
+export function isListOnlyClubPublished(credentialsJson: string | null | undefined): boolean {
+  if (!parseClubListOnlyCredentials(credentialsJson)) return false
+  if (!credentialsJson?.trim()) return false
+  try {
+    const raw = JSON.parse(credentialsJson) as Record<string, unknown>
+    return raw.published === true
+  } catch {
+    return false
+  }
+}
+
+export function isListOnlyClubHiddenFromPublic(club: { credentialsJson?: string | null }): boolean {
+  if (!isListOnlyClub(club)) return false
+  return !isListOnlyClubPublished(club.credentialsJson)
+}
+
+/**
+ * Prisma: include list-only rows only when published; always include non-list-only markers.
+ * (Avoid `NOT: { AND: [...] }` on `credentialsJson` — Prisma/Postgres treats that as matching zero public rows.)
+ */
+export function publicListOnlyDirectoryVisibilityOr(): Prisma.ClubWhereInput {
+  return {
+    OR: [
+      { credentialsJson: null },
+      { NOT: { credentialsJson: { contains: '"listOnly":true' } } },
+      { credentialsJson: { contains: '"published":true' } },
+    ],
+  }
+}
+
+export function withListOnlyPublishedFlag(credentialsJson: string, published: boolean): string {
+  const raw = JSON.parse(credentialsJson) as Record<string, unknown>
+  if (raw.listOnly !== true) {
+    throw new Error('Club is not a list-only listing')
+  }
+  if (published) {
+    raw.published = true
+  } else {
+    delete raw.published
+  }
+  return JSON.stringify(raw)
+}
+
 export function listOnlySportSlug(credentialsJson: string | null | undefined): string | null {
   return parseClubListOnlyCredentials(credentialsJson)?.sportSlug ?? null
 }
