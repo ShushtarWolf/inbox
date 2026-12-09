@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
       avatarUrl: true,
       coachProfile: { select: { photo: true, approvalStatus: true } },
       memberships: {
-        where: { active: true, club: { isUnlisted: false } },
+        // Staff must see every club they belong to (including unlisted) for owner desk nav.
+        where: { active: true },
         select: {
           role: true,
           isPrimary: true,

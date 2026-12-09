@@ -108,6 +108,10 @@ watch(() => route.query.more, (value) => {
   if (value === '1' || value === 'true') moreOpen.value = true
 }, { immediate: true })
 
+watch(moreOpen, (open) => {
+  if (open) void fetchAuth()
+})
+
 function closeMore() {
   moreOpen.value = false
   if (route.query.more) {

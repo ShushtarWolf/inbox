@@ -1,5 +1,5 @@
 import { staffCanAccessOwnerDesk } from '#shared/ownerDeskAccess.ts'
-import { ownerHasActiveClub } from '#shared/ownerClubSelection.ts'
+import { ownerHasActiveClub, pickOwnerMembership } from '#shared/ownerClubSelection.ts'
 import {
   canAddRole,
   hasRole,
@@ -52,8 +52,8 @@ export function usePlatformRoles() {
 
   const ownerClubStatus = computed(() => {
     const memberships = user.value?.memberships || []
-    const membership = memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]
-    return membership?.club?.status || null
+    if (!memberships.length) return null
+    return pickOwnerMembership(memberships, selectedClubId.value).club?.status || null
   })
 
   function roleCardState(role: PlatformRole): 'live' | 'pending' | 'missing' {
@@ -129,6 +129,7 @@ export function usePlatformRoles() {
     const canOwner = role === 'CLUB_ADMIN' && staffCanAccessOwnerDesk(user.value?.memberships)
     if (!rolesUser.value || (!hasRole(rolesUser.value, role) && !canOwner)) return
     rememberRole(role)
+    await fetch()
     await navigateTo(localePath(pathForRole(role)))
   }
 
