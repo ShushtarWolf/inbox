@@ -67,6 +67,10 @@ type ClubCourt = {
 
 type ClubDetail = {
   id: string
+  listOnly?: boolean
+  listProvince?: string | null
+  listSportSlug?: string | null
+  listSports?: string[]
   isUnlisted?: boolean
   image?: string | null
   media?: Array<{ url: string }>
@@ -316,8 +320,14 @@ const ratingDisplay = computed(() => {
   return '—'
 })
 
+const isListOnlyListing = computed(() => Boolean(club.value?.listOnly))
+
 const locationLine = computed(() => {
   if (!club.value) return ''
+  if (club.value.listOnly && club.value.listProvince) {
+    const parts = [club.value.listProvince, club.value.city].filter(Boolean)
+    return parts.join('، ')
+  }
   const parts = [club.value.city, club.value.district].filter(Boolean)
   return parts.join('، ') || club.value.city || ''
 })
@@ -651,6 +661,9 @@ const selectedCourtIdsForReturn = computed(() => {
 })
 
 const sportLabel = computed(() => {
+  const listingSlug = club.value?.listSportSlug || club.value?.listSports?.[0]
+  if (isListOnlyListing.value && listingSlug === 'padel') return t('clubs.sportCourtPadel')
+  if (isListOnlyListing.value && listingSlug === 'tennis') return t('clubs.sportCourtTennis')
   const court = courts.value.find((c) => c.id === focusedCourtId.value) || courts.value[0]
   const sportKey = court?.sport?.slug
   if (sportKey === 'padel') return t('clubs.sportCourtPadel')
@@ -1293,7 +1306,19 @@ async function shareClub() {
           </div>
         </section>
 
-        <ClubDiscountPrograms :club-id="club.id" :club-slug="club.slug" />
+        <ClubDiscountPrograms v-if="!isListOnlyListing" :club-id="club.id" :club-slug="club.slug" />
+
+        <section v-if="isListOnlyListing" class="canva-club-detail-section space-y-3">
+          <p class="text-sm font-bold text-brand-primary">{{ t('clubs.listOnlyBadge') }}</p>
+          <h2 class="canva-club-detail-section-title">{{ t('clubs.listOnlyTitle') }}</h2>
+          <p class="canva-club-detail-desc">{{ t('clubs.listOnlyBody') }}</p>
+          <div v-if="localizedField(club, 'addressFa', 'addressEn')" class="text-start">
+            <p class="text-xs font-bold text-brand-gray-600">{{ t('clubs.addressLabel') }}</p>
+            <p class="text-sm leading-relaxed text-brand-navy">
+              <bdi>{{ localizedField(club, 'addressFa', 'addressEn') }}</bdi>
+            </p>
+          </div>
+        </section>
 
         <!-- HTML prototype: coaches on club (API coaches[]; empty = omit) -->
         <section v-if="club.coaches?.length" class="canva-club-detail-section">
@@ -1340,7 +1365,7 @@ async function shareClub() {
       </div>
 
         <!-- 4. Booking widget: legend + courts + calendar/slots + square CTA -->
-        <section class="canva-club-detail-section canva-club-detail-book">
+        <section v-if="!isListOnlyListing" class="canva-club-detail-section canva-club-detail-book">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 class="canva-club-detail-section-title mb-0">{{ t('clubs.selectDateTime') }}</h2>
             <NuxtLink

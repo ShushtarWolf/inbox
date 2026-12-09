@@ -25,6 +25,7 @@ import {
 import { runPaidBookkeepingThenNotify, syncCompetitionEntryOnPayment, syncPaymentToParent } from '../../utils/paymentSync'
 import { receiptSigningSecret } from '../../utils/receipt'
 import { assertOpenMatchClubAllowed } from '../../utils/openMatchClubGate'
+import { assertClubAcceptsTransactions } from '../../utils/listOnlyClubGate'
 import { enqueueMoneyJobsForPaidPayment } from '../../utils/moneyJobs'
 import { linkPaymentSupersededBy, supersedePayablePaymentForRetry, type SupersedeResult } from '../../utils/paymentSupersede'
 import { releaseSplitWalletDebit } from '../../utils/splitPayWallet'
@@ -94,9 +95,10 @@ export default defineEventHandler(async (event) => {
     await releaseExpiredOnlinePaymentHolds({ bookingIds: [body.bookingId] })
     const booking = await prisma.booking.findFirst({
       where: { id: body.bookingId, userId: user.id },
-      include: { slot: { include: { court: true } }, payment: true },
+      include: { slot: { include: { court: { include: { club: true } } } }, payment: true },
     })
     if (!booking) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    assertClubAcceptsTransactions(booking.slot.court.club)
     assertOnlineHoldPayable({
       source: booking.source,
       status: booking.status,
@@ -119,25 +121,28 @@ export default defineEventHandler(async (event) => {
   } else if (body.coachSessionId) {
     const session = await prisma.coachSession.findFirst({
       where: { id: body.coachSessionId, athleteId: user.id },
-      include: { payment: true },
+      include: { payment: true, coach: { include: { club: true } } },
     })
     if (!session) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    if (session.coach?.club) assertClubAcceptsTransactions(session.coach.club)
     if (session.payment) existingPayment = session.payment
     else amount = session.price
   } else if (body.packageBookingId) {
     const pkg = await prisma.packageBooking.findFirst({
       where: { id: body.packageBookingId, athleteId: user.id },
-      include: { payment: true },
+      include: { payment: true, package: { include: { club: true } } },
     })
     if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    if (pkg.package) assertClubAcceptsTransactions(pkg.package.club)
     if (pkg.payment) existingPayment = pkg.payment
     else amount = pkg.price
   } else if (body.competitionEntryId) {
     const entry = await prisma.competitionEntry.findFirst({
       where: { id: body.competitionEntryId, athleteId: user.id },
-      include: { payment: true, competition: true },
+      include: { payment: true, competition: { include: { club: true } } },
     })
     if (!entry) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    assertClubAcceptsTransactions(entry.competition.club)
     if (entry.status !== 'PENDING') {
       throw createError({ statusCode: 409, statusMessage: 'Entry not pending payment' })
     }
@@ -150,10 +155,11 @@ export default defineEventHandler(async (event) => {
       where: { id: body.openMatchParticipantId, userId: user.id },
       include: {
         payment: true,
-        openMatch: { include: { club: { select: { id: true, slug: true } } } },
+        openMatch: { include: { club: { select: { id: true, slug: true, credentialsJson: true } } } },
       },
     })
     if (!participant) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+    assertClubAcceptsTransactions(participant.openMatch.club)
     assertOpenMatchClubAllowed(participant.openMatch.club)
     if (participant.status !== 'JOINED') {
       throw createError({ statusCode: 409, statusMessage: 'Participant not active' })

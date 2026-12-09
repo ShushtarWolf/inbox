@@ -1,3 +1,5 @@
+import { isListOnlyClub } from '#shared/listOnlyClub.ts'
+
 export default defineEventHandler(async (event) => {
   requireAdminSecret(event)
   const query = getQuery(event)
@@ -22,6 +24,7 @@ export default defineEventHandler(async (event) => {
     },
     include: {
       owner: { select: { id: true, email: true, name: true, disabledAt: true } },
+      credentialsJson: true,
       _count: { select: { courts: true } },
     },
     orderBy: [{ status: 'asc' }, { nameFa: 'asc' }],
@@ -45,6 +48,7 @@ export default defineEventHandler(async (event) => {
       city: club.city,
       status: club.status,
       isUnlisted: club.isUnlisted,
+      listOnly: isListOnlyClub(club),
       owner: club.owner,
       courtCount: club._count.courts,
       bookingCount: bookingCounts[index] || 0,

@@ -13,6 +13,7 @@ import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashC
 import { addOneHour, canManageReservation, assertSlotBookable } from '../../utils/reservations'
 import { assertCoachTimeAvailable, findCoachAvailabilityForSession } from '../../utils/coachTimeConflict'
 import { receiptSigningSecret } from '../../utils/receipt'
+import { assertClubAcceptsTransactions } from '../../utils/listOnlyClubGate'
 
 export default defineEventHandler(async (event) => {
   assertCoachProductEnabled(event)
@@ -34,6 +35,7 @@ export default defineEventHandler(async (event) => {
   })
   if (!coach) throw createError({ statusCode: 404, statusMessage: 'Coach not found' })
   if (!coach.isBookable) throw createError({ statusCode: 409, statusMessage: 'Coach is not bookable' })
+  if (coach.club) assertClubAcceptsTransactions(coach.club)
 
   const dayOfWeek = new Date(`${body.date}T00:00:00`).getDay()
   const sessionEnd = addOneHour(body.startTime!)

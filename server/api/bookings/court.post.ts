@@ -43,6 +43,7 @@ import { assertSlotBookable } from '../../utils/reservations'
 import { assertExternalBookingAllowedIfEnabled } from '../../utils/externalBookingGuard'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { bookingTrackingCode } from '../../utils/receipt'
+import { assertClubAcceptsTransactions } from '../../utils/listOnlyClubGate'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -87,6 +88,7 @@ export default defineEventHandler(async (event) => {
   if (club.status !== 'ACTIVE') {
     throw createError({ statusCode: 404, statusMessage: 'Club not found' })
   }
+  assertClubAcceptsTransactions(club)
   for (const slot of slots) {
     if (slot.court.clubId !== clubId) {
       throw createError({ statusCode: 400, statusMessage: 'Slots must belong to the same club' })

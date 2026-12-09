@@ -6,6 +6,7 @@ import { PILOT_CLUB_LAT, PILOT_CLUB_LNG, PILOT_CLUB_SLUG } from '#shared/pilotCl
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { sortCourtsByOrdinal } from '#shared/courtDisplay.ts'
 import { PUBLIC_CLUB_SELECT, PUBLIC_REVIEW_SELECT } from '#shared/publicClub.ts'
+import { listOnlySportSlug, publicListOnlyFields } from '#shared/listOnlyClub.ts'
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -16,6 +17,7 @@ export default defineEventHandler(async (event) => {
     where: { slug },
     select: {
       ...PUBLIC_CLUB_SELECT,
+      credentialsJson: true,
       // Reuse the receipt contact on the public booking page without exposing
       // the private receiptPhone field in the response.
       receiptPhone: true,
@@ -45,35 +47,48 @@ export default defineEventHandler(async (event) => {
   })
   if (!club || club.status !== 'ACTIVE') throw createError({ statusCode: 404, statusMessage: 'Club not found' })
 
+  const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
+
   // Pilot map pin fallback until DB rows are re-synced with lat/lng.
   const lat = club.lat ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LAT : null)
   const lng = club.lng ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LNG : null)
 
   const today = todayDateStr()
 
-  const slots = await prisma.slot.findMany({
-    where: { court: { clubId: club.id }, date: today, displayStatus: 'FREE' },
-    include: { court: true },
-    orderBy: [{ startTime: 'asc' }],
-    take: 8,
-  })
+  const slots = listOnlyMeta.listOnly
+    ? []
+    : await prisma.slot.findMany({
+        where: { court: { clubId: club.id }, date: today, displayStatus: 'FREE' },
+        include: { court: true },
+        orderBy: [{ startTime: 'asc' }],
+        take: 8,
+      })
 
   const summary = reviewSummary(club.reviews)
   const liveRange = clubCatalogPriceRange(club.courts)
-  const { receiptPhone, ...publicClub } = club
+  const { receiptPhone, credentialsJson: _credentialsJson, ...publicClub } = club
+  const listSport = listOnlyMeta.listSportSlug || listOnlySportSlug(club.credentialsJson)
   return {
     ...publicClub,
+    ...listOnlyMeta,
     phone: receiptPhone?.trim() || club.phone,
-    priceFrom: liveRange.priceFrom ?? club.priceFrom,
-    priceTo: liveRange.priceTo ?? club.priceTo,
+    priceFrom: listOnlyMeta.listOnly ? null : (liveRange.priceFrom ?? club.priceFrom),
+    priceTo: listOnlyMeta.listOnly ? null : (liveRange.priceTo ?? club.priceTo),
     // Schema default is 4.5 — only expose a score when reviews exist.
     rating: summary.count > 0 ? club.rating : 0,
-    courts: sortCourtsByOrdinal(club.courts).map((court) => ({
-      ...court,
-      facilities: parseFacilitiesJson(court.facilitiesJson),
-    })),
+    courts: listOnlyMeta.listOnly
+      ? []
+      : sortCourtsByOrdinal(club.courts).map((court) => ({
+          ...court,
+          facilities: parseFacilitiesJson(court.facilitiesJson),
+        })),
+    equipment: listOnlyMeta.listOnly ? [] : club.equipment,
+    coaches: listOnlyMeta.listOnly ? [] : club.coaches,
+    listSports: listSport ? [listSport] : undefined,
     amenities: parseJsonValue<string[]>(club.amenitiesJson, []),
-    pricing: parseJsonValue<Array<Record<string, unknown>>>(club.pricingJson, []),
+    pricing: listOnlyMeta.listOnly
+      ? []
+      : parseJsonValue<Array<Record<string, unknown>>>(club.pricingJson, []),
     policies: parseJsonValue<Array<Record<string, unknown>>>(club.policiesJson, []),
     media: club.media.map((item) => ({
       id: item.id,

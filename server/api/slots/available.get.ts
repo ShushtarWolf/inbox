@@ -2,6 +2,7 @@ import { isDateBeyondBookingHorizon } from '#shared/bookingHorizon.ts'
 import { isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
+import { isListOnlyClub } from '#shared/listOnlyClub.ts'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -13,6 +14,7 @@ export default defineEventHandler(async (event) => {
   if (!club || club.status !== 'ACTIVE') {
     throw createError({ statusCode: 404, statusMessage: 'Club not found' })
   }
+  if (isListOnlyClub(club)) return []
 
   if (isPastDate(date) || isDateBeyondBookingHorizon(date, club.bookingHorizonDays)) return []
 
