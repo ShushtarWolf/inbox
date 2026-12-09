@@ -1,4 +1,4 @@
-import { resolveDeskCharge } from '#shared/deskCharge.ts'
+import { resolveCourtOnlyDeskCharge } from '#shared/courtOnlyDiscount.ts'
 import {
   assertDiscountUsable,
   discountPaymentMetadata,
@@ -18,14 +18,19 @@ export type SeasonSeriesCharge = {
 
 export async function resolveSeasonSeriesCharge(opts: {
   clubId: string
-  subtotal: number
+  /** Court rental total for the series (discount base). */
+  courtSubtotal: number
+  /** Equipment / add-ons billed with the series — never discounted. */
+  nonCourtSubtotal?: number
   athleteMode: boolean
   discountCode?: string | null
   deskDiscountPercent?: number | null
   complimentary?: boolean
   userId?: string | null
 }): Promise<SeasonSeriesCharge> {
-  const subtotalBeforeDiscount = Math.max(0, Math.round(Number(opts.subtotal) || 0))
+  const courtSubtotal = Math.max(0, Math.round(Number(opts.courtSubtotal) || 0))
+  const nonCourtSubtotal = Math.max(0, Math.round(Number(opts.nonCourtSubtotal) || 0))
+  const subtotalBeforeDiscount = courtSubtotal + nonCourtSubtotal
   const empty: SeasonSeriesCharge = {
     subtotalBeforeDiscount,
     chargedTotal: subtotalBeforeDiscount,
@@ -38,7 +43,8 @@ export async function resolveSeasonSeriesCharge(opts: {
     const discount = await resolveDiscountForBooking({
       code: opts.discountCode,
       clubId: opts.clubId,
-      subtotal: subtotalBeforeDiscount,
+      courtSubtotal,
+      nonCourtSubtotal,
       userId: opts.userId,
     })
     if (!discount) return empty
@@ -52,7 +58,11 @@ export async function resolveSeasonSeriesCharge(opts: {
   }
 
   if (opts.complimentary) {
-    const charge = resolveDeskCharge({ subtotal: subtotalBeforeDiscount, complimentary: true })
+    const charge = resolveCourtOnlyDeskCharge({
+      courtSubtotal,
+      nonCourtSubtotal,
+      complimentary: true,
+    })
     return {
       subtotalBeforeDiscount,
       chargedTotal: charge.amount,
@@ -68,7 +78,11 @@ export async function resolveSeasonSeriesCharge(opts: {
       throw createError({ statusCode: 400, statusMessage: 'Invalid discount code' })
     }
     assertDiscountUsable(discountRow, opts.clubId)
-    const charge = resolveDeskCharge({ subtotal: subtotalBeforeDiscount, percent: discountRow.percent })
+    const charge = resolveCourtOnlyDeskCharge({
+      courtSubtotal,
+      nonCourtSubtotal,
+      percent: discountRow.percent,
+    })
     return {
       subtotalBeforeDiscount,
       chargedTotal: charge.amount,
@@ -83,8 +97,9 @@ export async function resolveSeasonSeriesCharge(opts: {
     }
   }
 
-  const charge = resolveDeskCharge({
-    subtotal: subtotalBeforeDiscount,
+  const charge = resolveCourtOnlyDeskCharge({
+    courtSubtotal,
+    nonCourtSubtotal,
     percent: Number(opts.deskDiscountPercent) || 0,
   })
   if (charge.discountAmount <= 0) return empty
@@ -105,7 +120,10 @@ export async function resolveSeasonSeriesCharge(opts: {
 export function seasonSessionPaymentAmount(opts: {
   groupedOnPrimary: boolean
   isPrimary: boolean
+  /** Full session list price (court + equipment on primary). */
   sessionPrice: number
+  courtSessionPrice: number
+  nonCourtSessionPrice: number
   chargedSeriesTotal: number
   remainingDiscount: number
 }): { amount: number; remainingDiscount: number } {
@@ -115,9 +133,11 @@ export function seasonSessionPaymentAmount(opts: {
       remainingDiscount: opts.remainingDiscount,
     }
   }
-  const cut = Math.min(opts.sessionPrice, opts.remainingDiscount)
+  const courtPart = Math.max(0, Math.round(Number(opts.courtSessionPrice) || 0))
+  const nonCourtPart = Math.max(0, Math.round(Number(opts.nonCourtSessionPrice) || 0))
+  const cut = Math.min(courtPart, opts.remainingDiscount)
   const remainingDiscount = opts.remainingDiscount - cut
-  return { amount: opts.sessionPrice - cut, remainingDiscount }
+  return { amount: (courtPart - cut) + nonCourtPart, remainingDiscount }
 }
 
 export async function redeemSeasonAthleteDiscount(

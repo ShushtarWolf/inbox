@@ -7,7 +7,8 @@ import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { whatsappHrefForIranMobile } from '#shared/payPin.ts'
 import { addDaysToIsoDate } from '#shared/localDate.ts'
-import { parseDeskPercent, resolveDeskCharge } from '#shared/deskCharge.ts'
+import { parseDeskPercent } from '#shared/deskCharge.ts'
+import { resolveCourtOnlyDeskCharge } from '#shared/courtOnlyDiscount.ts'
 import { computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
 import type { GuestSearchHit } from '#shared/guestSearch.ts'
@@ -263,8 +264,11 @@ const seasonSubtotal = computed(() =>
   billableOccurrences.value.reduce((sum, row) => sum + (row.price || 0), 0),
 )
 
-const seasonDeskCharge = computed(() => resolveDeskCharge({
-  subtotal: seasonSubtotal.value,
+/** Owner season desk UI has no per-session equipment add-ons in this step. */
+const seasonNonCourtSubtotal = computed(() => 0)
+const seasonDeskCharge = computed(() => resolveCourtOnlyDeskCharge({
+  courtSubtotal: seasonSubtotal.value,
+  nonCourtSubtotal: seasonNonCourtSubtotal.value,
   percent: deskDiscount.value?.percent ?? parseDeskPercent(deskPercentInput.value),
 }))
 
@@ -288,7 +292,8 @@ async function applyDeskDiscount() {
       body: {
         code: discountInput.value,
         clubId,
-        subtotal: seasonSubtotal.value,
+        courtSubtotal: seasonSubtotal.value,
+        nonCourtSubtotal: seasonNonCourtSubtotal.value,
       },
     })
     deskDiscount.value = {

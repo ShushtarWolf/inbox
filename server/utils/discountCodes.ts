@@ -1,9 +1,12 @@
 import type { DiscountCode, Prisma } from '@prisma/client'
 import {
-  applyDiscountPercent,
   evaluateDiscountCodeWindow,
   normalizeDiscountCode,
 } from '#shared/discountCode.ts'
+import {
+  applyPercentDiscountCourtOnly,
+  type CourtOnlyChargeParts,
+} from '#shared/courtOnlyDiscount.ts'
 import { membershipDiscountCode } from '#shared/discountMembership.ts'
 import { findBestActiveMembership } from './discountMemberships'
 
@@ -57,6 +60,21 @@ export function assertDiscountUsable(
   throw createError({ statusCode: 400, statusMessage })
 }
 
+function resolveChargeParts(opts: {
+  courtSubtotal?: number
+  nonCourtSubtotal?: number
+  subtotal?: number
+}): CourtOnlyChargeParts {
+  if (opts.courtSubtotal != null || opts.nonCourtSubtotal != null) {
+    return {
+      courtSubtotal: Math.max(0, Math.round(Number(opts.courtSubtotal) || 0)),
+      nonCourtSubtotal: Math.max(0, Math.round(Number(opts.nonCourtSubtotal) || 0)),
+    }
+  }
+  const legacy = Math.max(0, Math.round(Number(opts.subtotal) || 0))
+  return { courtSubtotal: legacy, nonCourtSubtotal: 0 }
+}
+
 function toResolved(
   opts: {
     id: string
@@ -66,10 +84,9 @@ function toResolved(
     labelEn: string | null
     kind: 'code' | 'membership'
   },
-  subtotal: number,
+  parts: CourtOnlyChargeParts,
 ): ResolvedDiscount {
-  const safeSubtotal = Math.max(0, Math.round(subtotal) || 0)
-  const { discountAmount, total } = applyDiscountPercent(safeSubtotal, opts.percent)
+  const { discountAmount, total, subtotalBeforeDiscount } = applyPercentDiscountCourtOnly(parts, opts.percent)
   return {
     id: opts.id,
     code: opts.code,
@@ -78,7 +95,7 @@ function toResolved(
     labelEn: opts.labelEn,
     discountAmount,
     total,
-    subtotal: safeSubtotal,
+    subtotal: subtotalBeforeDiscount,
     kind: opts.kind,
   }
 }
@@ -86,10 +103,14 @@ function toResolved(
 export async function resolveDiscountForBooking(opts: {
   code?: string | null
   clubId: string
-  subtotal: number
+  /** @deprecated Prefer courtSubtotal + nonCourtSubtotal (court-only discount base). */
+  subtotal?: number
+  courtSubtotal?: number
+  nonCourtSubtotal?: number
   userId?: string | null
   now?: Date
 }): Promise<ResolvedDiscount | null> {
+  const parts = resolveChargeParts(opts)
   const code = normalizeDiscountCode(opts.code)
   let fromCode: ResolvedDiscount | null = null
   if (code) {
@@ -103,7 +124,7 @@ export async function resolveDiscountForBooking(opts: {
       labelFa: row.labelFa,
       labelEn: row.labelEn,
       kind: 'code',
-    }, opts.subtotal)
+    }, parts)
   }
 
   let fromMembership: ResolvedDiscount | null = null
@@ -121,7 +142,7 @@ export async function resolveDiscountForBooking(opts: {
         labelFa: membership.labelFa,
         labelEn: membership.labelEn || null,
         kind: 'membership',
-      }, opts.subtotal)
+      }, parts)
     }
   }
 

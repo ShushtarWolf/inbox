@@ -41,7 +41,8 @@ import {
 import { guestSearchHitToFormPair, type GuestSearchHit } from '#shared/guestSearch.ts'
 import { OWNER_SEASON_LIST_DEFAULT_LIMIT } from '#shared/ownerSeasonList.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
-import { parseDeskPercent, resolveDeskCharge } from '#shared/deskCharge.ts'
+import { parseDeskPercent } from '#shared/deskCharge.ts'
+import { resolveCourtOnlyDeskCharge } from '#shared/courtOnlyDiscount.ts'
 import {
   applyGuestDeskInputsFromModel,
   mergeGuestMobileFromDom,
@@ -4373,8 +4374,21 @@ const payConfirmCostLines = computed(() => {
 const payConfirmSubtotal = computed(() =>
   payConfirmCostLines.value.reduce((sum, line) => sum + line.amount, 0),
 )
-const payConfirmCharge = computed(() => resolveDeskCharge({
-  subtotal: payConfirmSubtotal.value,
+const payConfirmCourtSubtotal = computed(() => {
+  const recurring = pendingRecurringPay.value
+  if (recurring === 'season' || recurring === 'package') {
+    const sessions = recurring === 'season' ? seasonBillableSessionCount.value : packageBillableSessionCount.value
+    const court = recurring === 'season' ? seasonCourtPrice.value : packageCourtPrice.value
+    return sessions > 0 ? court * sessions : 0
+  }
+  return slotsForReserve().reduce((sum, slot) => sum + (slot.price ?? 0), 0)
+})
+const payConfirmNonCourtSubtotal = computed(() =>
+  Math.max(0, payConfirmSubtotal.value - payConfirmCourtSubtotal.value),
+)
+const payConfirmCharge = computed(() => resolveCourtOnlyDeskCharge({
+  courtSubtotal: payConfirmCourtSubtotal.value,
+  nonCourtSubtotal: payConfirmNonCourtSubtotal.value,
   percent: deskDiscount.value?.percent ?? parseDeskPercent(deskPercentInput.value),
 }))
 const payConfirmDiscountAmount = computed(() => payConfirmCharge.value.discountAmount)
@@ -4403,7 +4417,8 @@ async function applyDeskDiscount() {
       body: {
         code: deskDiscountInput.value,
         clubId,
-        subtotal: payConfirmSubtotal.value,
+        courtSubtotal: payConfirmCourtSubtotal.value,
+        nonCourtSubtotal: payConfirmNonCourtSubtotal.value,
       },
     })
     deskDiscount.value = {
