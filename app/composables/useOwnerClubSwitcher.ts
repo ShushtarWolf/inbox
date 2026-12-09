@@ -1,4 +1,4 @@
-import { pickDefaultOwnerClubId, pickOwnerMembership } from '#shared/ownerClubSelection.ts'
+import { pickDefaultOwnerClubId, pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
 
 type OwnerMembershipRow = {
   isPrimary?: boolean
@@ -33,7 +33,7 @@ export function useOwnerClubSwitcher() {
   const activeMembership = computed(() => {
     const list = memberships.value
     if (!list.length) return undefined
-    return pickOwnerMembership(list, selectedClubId.value)
+    return pickOwnerMembershipForDeskUi(list, selectedClubId.value)
   })
 
   function clubStatusLabel(status?: string | null) {

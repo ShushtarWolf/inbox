@@ -1,4 +1,4 @@
-import { pickOwnerMembership } from '#shared/ownerClubSelection.ts'
+import { pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
 
 /** Resolved staff row for the selected owner club (OWNER wins over COACH for same club). */
 export function useActiveOwnerMembership() {
@@ -8,7 +8,7 @@ export function useActiveOwnerMembership() {
   const activeMembership = computed(() => {
     const memberships = user.value?.memberships || []
     if (!memberships.length) return undefined
-    return pickOwnerMembership(memberships, selectedClubId.value)
+    return pickOwnerMembershipForDeskUi(memberships, selectedClubId.value)
   })
 
   return { activeMembership, selectedClubId }

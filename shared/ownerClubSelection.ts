@@ -6,7 +6,7 @@ export type OwnerClubPickMembership = {
   club: { id: string; status?: string | null }
 }
 
-/** Lowest rank wins — OWNER beats COACH when one user has multiple staff rows for the same club. */
+/** Lowest rank wins — OWNER beats COACH (client desk UI only; not server auth). */
 const STAFF_ROLE_RANK: Record<string, number> = {
   OWNER: 0,
   MANAGER: 1,
@@ -34,7 +34,7 @@ function clubIdOf<T extends OwnerClubPickMembership & { clubId?: string }>(m: T)
   return m.clubId ?? m.club.id
 }
 
-/** One row per club — prefer OWNER/MANAGER over desk COACH staff rows. */
+/** One row per club — prefer OWNER/MANAGER over desk COACH (client UI only). */
 export function dedupeStaffMembershipsByClub<T extends OwnerClubPickMembership & { clubId?: string; role?: string }>(
   memberships: readonly T[],
 ): T[] {
@@ -67,23 +67,45 @@ export function ownerHasActiveClub(memberships: OwnerClubPickMembership[]): bool
   return memberships.some((m) => m.club.status === 'ACTIVE')
 }
 
+/**
+ * Server + shared club defaulting — unchanged from main.
+ * First membership row matching the selected club wins (array order matters).
+ */
 export function pickOwnerMembership<T extends OwnerClubPickMembership & { clubId?: string }>(
   memberships: T[],
   selectedClubId?: string | null,
 ): T {
-  const list = dedupeStaffMembershipsByClub(memberships)
-  if (!list.length) {
-    throw new Error('pickOwnerMembership: no memberships')
-  }
   if (selectedClubId) {
-    const hit = list.find(
+    const hit = memberships.find(
       (m) => m.club.id === selectedClubId || m.clubId === selectedClubId,
     )
     if (hit) return hit
   }
-  const active = list.filter((m) => m.club.status === 'ACTIVE')
+  const active = memberships.filter((m) => m.club.status === 'ACTIVE')
   if (active.length) {
     return (active.find((m) => m.isPrimary) || active[0])!
   }
-  return (list.find((m) => m.isPrimary) || list[0])!
+  return (memberships.find((m) => m.isPrimary) || memberships[0])!
+}
+
+/**
+ * Owner desk nav / More sheet only — when multiple staff rows share a club, prefer OWNER.
+ */
+export function pickOwnerMembershipForDeskUi<T extends OwnerClubPickMembership & { clubId?: string; role?: string }>(
+  memberships: T[],
+  selectedClubId?: string | null,
+): T {
+  if (!memberships.length) {
+    throw new Error('pickOwnerMembershipForDeskUi: no memberships')
+  }
+  if (selectedClubId) {
+    const forClub = memberships.filter(
+      (m) => m.club.id === selectedClubId || m.clubId === selectedClubId,
+    )
+    if (forClub.length) {
+      return pickStrongestStaffMembership(forClub)
+    }
+  }
+  const list = dedupeStaffMembershipsByClub(memberships)
+  return pickOwnerMembership(list, selectedClubId)
 }

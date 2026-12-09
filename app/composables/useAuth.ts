@@ -1,5 +1,5 @@
 import { defaultAvatarUrl } from '#shared/gender.ts'
-import { pickOwnerMembership } from '#shared/ownerClubSelection.ts'
+import { pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
 import { formatUserDisplayName } from '#shared/userName.ts'
 import { profilePathForRole, roleDashboardPath, resolvePostLoginPath, sanitizeReturnTo, buildReturnTo } from '#shared/returnTo.ts'
 
@@ -85,7 +85,7 @@ export function useAuth() {
   const activeOwnerClub = computed(() => {
     const list = user.value?.memberships || []
     if (!list.length) return null
-    return pickOwnerMembership(list, ownerClubId.value).club ?? null
+    return pickOwnerMembershipForDeskUi(list, ownerClubId.value).club ?? null
   })
 
   const clubAvatarUrl = computed(() => {

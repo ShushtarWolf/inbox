@@ -1,4 +1,3 @@
-import { pickStrongestStaffMembership } from '#shared/ownerClubSelection.ts'
 import { requireUser } from '../../../utils/auth'
 
 export default defineEventHandler(async (event) => {
@@ -9,7 +8,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid input' })
   }
 
-  const memberships = await prisma.staffMembership.findMany({
+  const membership = await prisma.staffMembership.findFirst({
     where: {
       userId: user.id,
       clubId,
@@ -30,11 +29,9 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  if (!memberships.length) {
+  if (!membership) {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
   }
-
-  const membership = pickStrongestStaffMembership(memberships)
 
   setCookie(event, 'owner_club_id', clubId, { path: '/', sameSite: 'lax' })
 
