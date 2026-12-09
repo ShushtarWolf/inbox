@@ -1,6 +1,7 @@
 import { createError } from 'h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
+import { buildClubListOnlyCredentials } from '#shared/listOnlyClub.ts'
 
 const listedClub = {
   id: 'listed',
@@ -97,6 +98,42 @@ describe('club isUnlisted', () => {
     requireOwnerClub.mockResolvedValue({
       club: { id: 'club-1', slug: 'owner-club', nameFa: 'مالک' },
     })
+  })
+
+  it('GET /api/clubs sorts bookable clubs before list-only listings', async () => {
+    findMany.mockImplementation(async () => [
+      {
+        ...listedClub,
+        id: 'list-only',
+        slug: 'directory-only',
+        featured: true,
+        rating: 5,
+        credentialsJson: buildClubListOnlyCredentials({
+          sportSlug: 'tennis',
+          province: 'تبریز',
+          source: 'import',
+        }),
+        courts: [],
+        _count: { reviews: 0 },
+      },
+      {
+        ...listedClub,
+        id: 'bookable',
+        slug: 'bookable-club',
+        featured: false,
+        rating: 3,
+        credentialsJson: null,
+        courts: [{ sport: { slug: 'tennis' } }],
+        _count: { reviews: 0 },
+      },
+    ])
+    const handler = (await import('./clubs/index.get')).default as (e: unknown) => Promise<
+      Array<{ slug: string; listOnly?: boolean }>
+    >
+    const rows = await handler({})
+    expect(rows.map((row) => row.slug)).toEqual(['bookable-club', 'directory-only'])
+    expect(rows[0]?.listOnly).toBeFalsy()
+    expect(rows[1]?.listOnly).toBe(true)
   })
 
   it('GET /api/clubs excludes unlisted rows via directory where', async () => {

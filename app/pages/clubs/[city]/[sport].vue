@@ -128,7 +128,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
                   <template v-if="clubRating(club)">★ {{ clubRating(club) }} | </template>{{ clubMeta(club) }}
                 </p>
               </div>
-              <span class="canva-venue-card-cta">{{ t('home.bookNow') }}</span>
+              <span class="canva-venue-card-cta">{{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookNow') }}</span>
             </div>
           </NuxtLink>
         </div>

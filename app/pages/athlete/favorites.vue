@@ -131,7 +131,7 @@ function blurb(club: { descriptionFa?: string | null; descriptionEn?: string | n
                 :to="localePath(`/clubs/${club.slug || club.id}`)"
                 class="canva-fav-book"
               >
-                {{ t('home.bookIt') }}
+                {{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookIt') }}
               </NuxtLink>
               <p class="text-xs font-bold text-white/95">{{ priceLine(club) || t('athlete.favoritesPricePending') }}</p>
             </div>
