@@ -7,9 +7,14 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { user, displayName, initials, avatarUrl, clubAvatarUrl, activeOwnerClub, logout } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const { displayName, initials, avatarUrl, clubAvatarUrl, activeOwnerClub, logout } = useAuth()
 const { localizedField } = useLocalizedField()
+const {
+  memberships,
+  selectedClubId,
+  activeMembership,
+  onSelectChange: onClubSelectChange,
+} = useOwnerClubSwitcher()
 
 const panelRef = ref<HTMLElement | null>(null)
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
@@ -24,10 +29,6 @@ let removeOpenGestureListeners: (() => void) | null = null
 let ignorePointerReleaseUntil = 0
 let restoreFocus: HTMLElement | null = null
 
-const memberships = computed(() => user.value?.memberships || [])
-const activeMembership = computed(
-  () => memberships.value.find((m) => m.club.id === selectedClubId.value) || memberships.value[0],
-)
 const roleLabel = computed(() =>
   activeMembership.value?.role === 'OWNER' ? t('owner.account.roleManager') : t('owner.account.roleStaff'),
 )
@@ -366,11 +367,12 @@ onUnmounted(() => {
           >
             <span class="text-[11px] font-bold text-brand-gray-500">{{ t('owner.account.myClubs') }}</span>
             <select
-              v-model="selectedClubId"
+              :value="selectedClubId || ''"
               class="canva-cal-club-select mt-1"
               @pointerdown.stop="onClubControlPointerDown"
               @mousedown="onClubControlPointerDown"
               @touchstart.stop="onClubControlPointerDown"
+              @change="onClubSelectChange(($event.target as HTMLSelectElement).value)"
             >
               <option v-for="item in memberships" :key="item.club.id" :value="item.club.id">
                 {{ localizedField(item.club, 'nameFa', 'nameEn') }}

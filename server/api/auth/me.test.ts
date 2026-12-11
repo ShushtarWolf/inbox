@@ -22,14 +22,14 @@ beforeEach(() => {
 })
 
 describe('GET /api/auth/me', () => {
-  it('returns all active staff memberships (including unlisted clubs for owner desk)', async () => {
+  it('returns only active memberships for clubs listed in the public directory (excludes unlisted test clubs)', async () => {
     const handler = (await import('./me.get')).default as (event: unknown) => Promise<{ user: unknown }>
     await handler({})
 
     expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({
       select: expect.objectContaining({
         memberships: expect.objectContaining({
-          where: { active: true },
+          where: { active: true, club: { isUnlisted: false } },
         }),
       }),
     }))

@@ -32,6 +32,9 @@ describe('POST /api/owner/clubs/switch', () => {
     const handler = (await import('./clubs/switch.post')).default as (event: unknown) => Promise<unknown>
     await expect(handler({})).rejects.toMatchObject({ statusCode: 403 })
     expect(setCookie).not.toHaveBeenCalled()
+    expect(prismaStaffFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ club: { isUnlisted: false } }),
+    }))
   })
 
   it('sets owner_club_id cookie for authorized membership', async () => {

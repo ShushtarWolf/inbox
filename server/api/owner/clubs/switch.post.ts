@@ -14,6 +14,7 @@ export default defineEventHandler(async (event) => {
       clubId,
       active: true,
       role: { in: ['OWNER', 'MANAGER', 'ANALYST', 'FRONT_DESK', 'COACH'] },
+      club: { isUnlisted: false },
     },
     include: {
       club: {

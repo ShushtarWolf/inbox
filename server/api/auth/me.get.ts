@@ -1,3 +1,5 @@
+import { OWNER_AUTH_ME_MEMBERSHIP_WHERE } from '#shared/clubDirectory.ts'
+
 export default defineEventHandler(async (event) => {
   const session = await getUserSession(event)
   if (!session?.user) return { user: null }
@@ -18,8 +20,7 @@ export default defineEventHandler(async (event) => {
       avatarUrl: true,
       coachProfile: { select: { photo: true, approvalStatus: true } },
       memberships: {
-        // Staff must see every club they belong to (including unlisted) for owner desk nav.
-        where: { active: true },
+        where: OWNER_AUTH_ME_MEMBERSHIP_WHERE,
         select: {
           role: true,
           isPrimary: true,
