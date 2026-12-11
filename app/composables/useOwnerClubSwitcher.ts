@@ -1,4 +1,8 @@
-import { pickDefaultOwnerClubId, pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
+import {
+  dedupeStaffMembershipsByClub,
+  pickDefaultOwnerClubId,
+  pickOwnerMembershipForDeskUi,
+} from '#shared/ownerClubSelection.ts'
 
 type OwnerMembershipRow = {
   isPrimary?: boolean
@@ -14,7 +18,9 @@ export function useOwnerClubSwitcher() {
   const switching = ref(false)
   const ownerClubVersion = inject<Ref<number> | null>('ownerClubVersion', null)
 
-  const memberships = computed(() => (user.value?.memberships || []) as OwnerMembershipRow[])
+  const memberships = computed(() =>
+    dedupeStaffMembershipsByClub((user.value?.memberships || []) as OwnerMembershipRow[]),
+  )
 
   watch(
     memberships,
