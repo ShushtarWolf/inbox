@@ -4728,11 +4728,11 @@
 .canva-club-detail-book .canva-club-cal-month { font-size: 13.5px; font-weight: 700; color: #2c2c2a; }
 .canva-club-detail-book .canva-club-cal-weekdays { font-size: 11px; font-weight: 400; color: #8f8f8b; margin-bottom: 6px; }
 .canva-club-detail-book .canva-club-cal-grid { margin-top: 0; gap: 4px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.canva-club-detail-book .canva-club-cal-day { padding-bottom: 0; font-size: 12.5px; font-weight: 400; color: #2c2c2a; border-radius: 0; transition: 0.12s; }
-.canva-club-detail-book .canva-club-cal-day:not(.canva-club-cal-day-empty):not(:disabled):hover { background: rgba(44, 44, 42, 0.05); }
+.canva-club-detail-book .canva-club-cal-day { padding-bottom: 0; font-size: 12.5px; font-weight: 400; color: #2c2c2a; border: 1px solid transparent; border-radius: 9px; transition: background-color .15s, border-color .15s; }
+.canva-club-detail-book .canva-club-cal-day:not(.canva-club-cal-day-empty):not(:disabled):hover { background: rgba(196, 30, 30, .07); border-color: rgba(196, 30, 30, .18); }
 .canva-club-detail-book .canva-club-cal-day-disabled { opacity: 1; color: #c9c6c2; }
 .canva-club-detail-book .canva-club-cal-day-active,
-.canva-club-detail-book .canva-club-cal-day-active:hover { background: #16a34a; color: #fff; border: 1px solid #14532d; font-weight: 700; }
+.canva-club-detail-book .canva-club-cal-day-active:hover { background: #2c2c2a; color: #fff; border: 1px solid #2c2c2a; font-weight: 700; }
 .canva-club-detail-book .canva-club-cal-day-active::after { display: none; }
 /* SoT .occh span: club amenity chips - flat #ece8e2, 8x14, 12px, regular weight */
 .canva-club-detail-section .canva-clubs-chip-row .canva-chip.canva-clubs-chip-idle { background: #ece8e2; color: #2c2c2a; border: 0; padding: 8px 14px; font-size: 12px; font-weight: 400; }
@@ -4773,16 +4773,19 @@
 .canva-history-cal-nav-btn:hover { background:rgba(44,44,42,.05); color:#2c2c2a; }
 .canva-history-cal-month { font-size:13px; font-weight:700; color:#2c2c2a; }
 .canva-history-cal-weekdays { font-size:10px; font-weight:400; color:#8f8f8b; margin-bottom:6px; }
-.canva-history-cal-day { aspect-ratio:1; min-height:0; border-radius:9px; font-size:12px; font-weight:500; color:#2c2c2a; gap:3px; }
-.canva-history-cal-day:hover { background:rgba(44,44,42,.05); }
-.canva-history-cal-day-today:not(.canva-history-cal-day-active) { box-shadow:inset 0 0 0 1px #2c2c2a; }
-.canva-history-cal-day-active, .canva-history-cal-day-active:hover { background:#2c2c2a; color:#fff; }
+.canva-history-cal-day { aspect-ratio:1; min-height:0; border:1px solid transparent; border-radius:9px; font-size:12px; font-weight:500; color:#2c2c2a; gap:3px; transition:background-color .15s,border-color .15s; }
+.canva-history-cal-day:hover { background:rgba(196,30,30,.07); border-color:rgba(196,30,30,.18); }
+.canva-history-cal-day-today:not(.canva-history-cal-day-active) { border-color:#2c2c2a; font-weight:700; }
+.canva-history-cal-day-active, .canva-history-cal-day-active:hover { background:#2c2c2a; color:#fff; border-color:#2c2c2a; }
 .canva-cal-date-nav-label { font-size:13px; font-weight:700; color:#2c2c2a; }
 .canva-cal-date-nav-btn { border-radius:6px; color:#8f8f8b; }
 .canva-cal-date-nav-btn:hover { background:rgba(44,44,42,.05); color:#2c2c2a; }
 .canva-cal-grid-shell { border:1px solid rgba(44,44,42,.08); border-radius:16px; overflow:hidden; background:#fff; }
 .canva-cal-grid-time, .canva-cal-grid-court { font-size:10.5px; color:#8f8f8b; font-weight:600; }
-.canva-cal-grid-cell { border-radius:9px; }
+.canva-cal-grid-cell { border:1px solid rgba(44,44,42,.11); border-radius:9px; box-shadow:0 2px 7px rgba(44,44,42,.035); }
+@media (hover:hover) {
+  .canva-cal-grid-cell:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 5px 12px rgba(44,44,42,.09); }
+}
 
 /* ===== HTML SoT fidelity — home page pass (SoT #pg-home measured: .rhead .rn / .rbtn, .rsearch, .rrail head) ===== */
 @layer components {
@@ -5151,11 +5154,11 @@
   .owner-crm-page .canva-crm-cta-row .canva-black-cta { width:157px; padding-block:.75rem; font-size:12px; background:#2c2c2a; border-radius:0 }
 }
 
-/* owner-calendar — SoT: 125px banner, square white board, square slots, plain court heads */
+/* owner-calendar — 125px banner, rounded slot-card board, plain court heads */
 @media (min-width: 1024px) {
   .owner-cal-page .canva-photo-hero { height:125px !important; min-height:125px }
-  .owner-cal-page .canva-cal-grid-shell { border-radius:0 !important; border:1px solid rgba(44,44,42,.12); box-shadow:none }
-  .owner-cal-page .canva-cal-grid-cell { border-radius:0 !important }
+  .owner-cal-page .canva-cal-grid-shell { border-radius:16px !important; border:1px solid rgba(44,44,42,.11); box-shadow:0 6px 18px rgba(44,44,42,.06) }
+  .owner-cal-page .canva-cal-grid-cell { border-radius:10px !important }
   .owner-cal-page .canva-cal-grid-court, .owner-cal-page .canva-cal-grid-corner, .owner-cal-page .canva-cal-grid-time { background:transparent !important; border-radius:0 }
   .owner-cal-page .canva-cal-grid-court { font-size:10px; color:#2c2c2a }
 }

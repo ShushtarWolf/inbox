@@ -7045,7 +7045,7 @@ onMounted(() => {
 :deep(.canva-cal-grid-cell.slot-reserved-coach) {
   background: #f3e9d3;
   color: #2c2c2a;
-  box-shadow: inset -4px 0 0 #b68a3b;
+  box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #b68a3b;
 }
 
 :deep(.canva-cal-grid-cell.canva-cal-grid-cell-filtered-out) {
@@ -7078,19 +7078,22 @@ onMounted(() => {
    charcoal selection outline; past slots show «گذشته» (selection logic unchanged). */
 :deep(.canva-cal-grid-cell) {
   min-height: 66px;
+  border: 1px solid rgba(44, 44, 42, 0.11);
+  border-radius: 10px !important;
+  box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035);
 }
 :deep(.canva-cal-grid-cell .canva-cal-grid-cell-bar) {
   width: 4px;
 }
 :deep(.canva-cal-grid-cell.slot-free) {
-  background: #ece9e4;
-  color: #8f8f8b;
-  box-shadow: inset -4px 0 0 #d4d2ce;
+  background: #faf9f7;
+  color: #77736e;
+  box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #d4d2ce;
 }
 :deep(.canva-cal-grid-cell.slot-past) {
   background: #dedcd8;
   color: #8e8c88;
-  box-shadow: inset -4px 0 0 #c8c6c2;
+  box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #c8c6c2;
 }
 :deep(.canva-cal-grid-cell.slot-reserved),
 :deep(.canva-cal-grid-cell.slot-reserved-cash),
@@ -7098,9 +7101,11 @@ onMounted(() => {
 :deep(.canva-cal-grid-cell.slot-reserved-ipg),
 :deep(.canva-cal-grid-cell.slot-reserved-recurring),
 :deep(.canva-cal-grid-cell.slot-public),
-:deep(.canva-cal-grid-cell.slot-team),
+:deep(.canva-cal-grid-cell.slot-team) {
+  background: rgba(196, 30, 30, 0.055);
+}
 :deep(.canva-cal-grid-cell.slot-pending) {
-  background: #fff;
+  background: #fbf3e3;
 }
 :deep(.canva-cal-grid-cell .canva-cal-grid-cell-bar-pending) {
   background: #e8a317;
@@ -7111,12 +7116,18 @@ onMounted(() => {
   padding: 1px 6px;
   border-radius: 0;
 }
-:deep(.canva-cal-grid-cell.slot-blocked),
+:deep(.canva-cal-grid-cell.slot-blocked) {
+  background: rgba(44, 44, 42, 0.08);
+  color: #2c2c2a;
+}
+:deep(.canva-cal-grid-cell.slot-blocked .canva-cal-grid-cell-label),
+:deep(.canva-cal-grid-cell.slot-blocked .canva-cal-grid-cell-sub) {
+  color: #2c2c2a;
+}
 :deep(.canva-cal-grid-cell.slot-closed) {
   background: #2c2c2a;
   color: #fff;
 }
-:deep(.canva-cal-grid-cell.slot-blocked .canva-cal-grid-cell-label),
 :deep(.canva-cal-grid-cell.slot-closed .canva-cal-grid-cell-label) {
   color: #fff;
   font-weight: 700;
