@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{
   minDate?: string
   maxDate?: string
   variant?: 'default' | 'owner'
-  /** Selected-day fill. Default: charcoal for variant=owner (SoT .cal-card), green otherwise (SoT .cxcg booking). */
+  /** Selected-day fill. Default: charcoal across calendar cards; green remains an explicit option. */
   selectedTone?: 'green' | 'charcoal'
   dayMarks?: Record<string, 'busy' | 'soft'>
   /** HTML prototype square day cells (season reserve range calendar). */
@@ -277,7 +277,7 @@ function jumpToRangeStart() {
     class="jalali-calendar"
     :class="[
       variant === 'owner' ? 'jalali-calendar-owner' : 'jalali-calendar-default',
-      (selectedTone ?? (variant === 'owner' ? 'charcoal' : 'green')) === 'charcoal' ? 'jalali-calendar-sel-charcoal' : '',
+      (selectedTone ?? 'charcoal') === 'charcoal' ? 'jalali-calendar-sel-charcoal' : '',
       squareCells ? 'jalali-calendar-square-cells' : '',
     ]"
   >
@@ -528,12 +528,12 @@ function jumpToRangeStart() {
 }
 .jalali-calendar-day,
 .jalali-calendar-owner .jalali-calendar-day {
-  height: auto; aspect-ratio: 1; border-radius: 9px; font-size: 12.5px;
-  font-weight: 500; color: #2c2c2a; gap: 3px; transition: background-color .12s;
+  height: auto; aspect-ratio: 1; border: 1px solid transparent; border-radius: 9px; font-size: 12.5px;
+  font-weight: 500; color: #2c2c2a; gap: 3px; transition: background-color .15s, border-color .15s;
 }
-.jalali-calendar-day:hover:not(:disabled) { background-color: rgba(44, 44, 42, 0.05); }
+.jalali-calendar-day:hover:not(:disabled) { background-color: rgba(196, 30, 30, 0.07); border-color: rgba(196, 30, 30, 0.18); }
 .jalali-calendar-day.jalali-calendar-day-disabled { color: #c9c6c2; }
-.jalali-calendar-day.jalali-calendar-day-today { box-shadow: inset 0 0 0 1px #2c2c2a; }
+.jalali-calendar-day.jalali-calendar-day-today { border-color: #2c2c2a; box-shadow: none; font-weight: 700; }
 .jalali-calendar-day.jalali-calendar-day-selected,
 .jalali-calendar-day.jalali-calendar-day-selected:hover { background-color: #16a34a; color: #fff; }
 .jalali-calendar-day.jalali-calendar-day-in-range { background-color: rgba(44, 44, 42, 0.08); }
@@ -543,6 +543,7 @@ function jumpToRangeStart() {
 .jalali-calendar-sel-charcoal .jalali-calendar-day.jalali-calendar-day-selected:focus-visible {
   background-color: #2c2c2a !important;
   color: #fff !important;
+  border-color: #2c2c2a;
   box-shadow: none;
 }
 .jalali-calendar-sel-charcoal .jalali-calendar-day.jalali-calendar-day-selected > span { color: #fff !important; }
