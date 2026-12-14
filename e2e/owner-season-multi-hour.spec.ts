@@ -75,7 +75,44 @@ async function fetchOwnerCalendarDay(page: Page, date: string): Promise<Calendar
   }, date)
 }
 
-/** N back-to-back FREE hours on one court (same calendar day). */
+function consecutiveChains(free: CalSlot[], count: number): CalSlot[][] {
+  const byCourt = new Map<string, CalSlot[]>()
+  for (const slot of free) {
+    if (!slot.courtId || !slot.id) continue
+    const list = byCourt.get(slot.courtId) || []
+    list.push(slot)
+    byCourt.set(slot.courtId, list)
+  }
+  const chains: CalSlot[][] = []
+  for (const list of byCourt.values()) {
+    const sorted = [...list].sort((a, b) => clock(a.startTime).localeCompare(clock(b.startTime)))
+    for (let i = 0; i <= sorted.length - count; i += 1) {
+      const chain: CalSlot[] = [sorted[i]!]
+      let ok = true
+      for (let j = 1; j < count; j += 1) {
+        const prev = chain[chain.length - 1]!
+        const next = sorted[i + j]
+        if (!next || clock(prev.endTime) !== clock(next.startTime)) {
+          ok = false
+          break
+        }
+        chain.push(next)
+      }
+      if (ok && chain.length === count) chains.push(chain)
+    }
+  }
+  return chains
+}
+
+async function chainOnGrid(page: Page, chain: CalSlot[]) {
+  for (const slot of chain) {
+    const loc = calendarSlotLocator(page, slot)
+    if (await loc.count() !== 1) return false
+  }
+  return true
+}
+
+/** N back-to-back FREE hours on one court; chain must be tappable on the day grid. */
 async function findConsecutiveFreeRun(
   page: Page,
   count: number,
@@ -89,38 +126,34 @@ async function findConsecutiveFreeRun(
     const body = await fetchOwnerCalendarDay(page, date)
     if (!body) continue
     const free = (body.slots || []).filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
-    const byCourt = new Map<string, CalSlot[]>()
-    for (const slot of free) {
-      if (!slot.courtId || !slot.id) continue
-      const list = byCourt.get(slot.courtId) || []
-      list.push(slot)
-      byCourt.set(slot.courtId, list)
-    }
-    for (const list of byCourt.values()) {
-      const sorted = [...list].sort((a, b) => clock(a.startTime).localeCompare(clock(b.startTime)))
-      for (let i = 0; i <= sorted.length - count; i += 1) {
-        const chain: CalSlot[] = [sorted[i]!]
-        let ok = true
-        for (let j = 1; j < count; j += 1) {
-          const prev = chain[chain.length - 1]!
-          const next = sorted[i + j]
-          if (!next || clock(prev.endTime) !== clock(next.startTime)) {
-            ok = false
-            break
-          }
-          chain.push(next)
-        }
-        if (ok && chain.length === count) {
-          return { date, slots: chain }
-        }
+    const chains = consecutiveChains(free, count)
+    if (!chains.length) continue
+
+    await openCalendarOnDate(page, date)
+    for (const slots of chains) {
+      if (await chainOnGrid(page, slots)) {
+        return { date, slots }
       }
     }
   }
   return null
 }
 
+function calendarSlotLocator(page: Page, slot: CalSlot) {
+  const hour = clock(slot.startTime)
+  const byId = page.locator(`[data-owner-cal-slot="${slot.id}"]`)
+  const byCourtHour = page.locator(
+    `.canva-cal-grid-cell[data-owner-cal-court-id="${slot.courtId}"][data-owner-cal-hour="${hour}"]:not([disabled])`,
+  )
+  return byId.or(byCourtHour)
+}
+
 async function openCalendarOnDate(page: Page, date: string) {
+  const loaded = page.waitForResponse(
+    (res) => res.url().includes(`/api/owner/calendar?date=${date}`) && res.ok(),
+  )
   await page.goto(`/owner/calendar?date=${date}`)
+  await loaded
   await page.waitForURL(/\/owner\/calendar/)
   await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
 }
@@ -129,14 +162,14 @@ async function waitForReserveModalSettled(page: Page) {
   const overlay = page.locator('[data-app-modal-overlay]')
   await expect(overlay).toBeVisible({ timeout: 15_000 })
   await overlay.locator('.venus-modal-panel, .canva-sheet-dialog').first().waitFor({ state: 'visible' })
-  // Modal enter + phone safe-area settle (see ios-safari hit-testing / venus-modal transitions).
   await page.waitForTimeout(280)
 }
 
 async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
   const countLabel = `(${slots.length})`
   for (let i = 0; i < slots.length; i += 1) {
-    const btn = page.locator(`[data-owner-cal-slot="${slots[i]!.id}"]`)
+    const btn = calendarSlotLocator(page, slots[i]!)
+    await expect(btn).toHaveCount(1, { timeout: 15_000 })
     await btn.scrollIntoViewIfNeeded()
     await btn.click()
     if (i === 0) {
@@ -155,8 +188,8 @@ async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
 }
 
 async function goToSeasonStep2(page: Page) {
-  await page.waitForResponse((res) => res.url().includes('/api/owner/courts') && res.ok())
-  await page.locator('.season-wiz-p1').locator('xpath=..').getByRole('button', { name: 'بعدی', exact: true }).click()
+  await expect(page.locator('.season-wiz-p1')).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'بعدی', exact: true }).click()
   await expect(page.locator('.season-wiz-rule:visible').first()).toBeVisible({ timeout: 15_000 })
 }
 
@@ -167,17 +200,16 @@ for (const viewport of VIEWPORTS) {
 
     for (const n of CONSECUTIVE_N) {
       test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
-        test.setTimeout(60_000)
+        test.setTimeout(n >= 5 ? 120_000 : 90_000)
         await loginOwnerPassword(page)
         const run = await findConsecutiveFreeRun(page, n)
-        expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s)`).toBeTruthy()
+        expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s) on grid`).toBeTruthy()
         if (!run) return
 
         const first = run.slots[0]!
         const last = run.slots[run.slots.length - 1]!
         const mergedEnd = clock(last.endTime)
 
-        await openCalendarOnDate(page, run.date)
         await selectSlotsAndOpenSeasonWizard(page, run.slots)
 
         const url = new URL(page.url())
