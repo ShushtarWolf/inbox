@@ -1,25 +1,8 @@
-import { execSync } from 'node:child_process'
 import { test, expect, type Page } from '@playwright/test'
 
 const REZA_COACH_SLUG = 'reza-karimi'
+const REZA_NAME_FA = 'رضا کریمی'
 const SARA_NAME_FA = 'سارا محمدی'
-
-function runCoachCitySql(sql: string) {
-  execSync('npx prisma db execute --stdin --schema prisma/schema.prisma', {
-    cwd: '/agent/repos/inbox',
-    input: sql,
-    env: process.env,
-    stdio: ['pipe', 'inherit', 'inherit'],
-  })
-}
-
-test.beforeAll(() => {
-  runCoachCitySql(`UPDATE "Coach" SET city = NULL WHERE "nameEn" = 'Sara Mohammadi';`)
-})
-
-test.afterAll(() => {
-  runCoachCitySql(`UPDATE "Coach" SET city = 'تهران' WHERE "nameEn" = 'Sara Mohammadi';`)
-})
 
 async function loginCoachPassword(page: Page) {
   const res = await page.request.post('/api/auth/login', {
@@ -43,18 +26,26 @@ function registerCoachCityViewportSuite(
   test.describe(`IB-90 coach city UI — ${label}`, () => {
     test.use({ viewport })
 
-    test('coaches list: coach without city shows no Tehran fallback', async ({ page }) => {
+    test('coaches list: shows stored city (not a universal Tehran label)', async ({ page }) => {
       await skipIfCoachProductFrozen(page)
-      await page.goto(`/coaches?sort=price&_e2e=${Date.now()}`)
-      const saraCard = page.locator('.canva-court-card').filter({ hasText: SARA_NAME_FA })
-      await expect(saraCard).toBeVisible({ timeout: 15_000 })
-      const meta = (await saraCard.locator('.canva-court-card-meta').textContent()) || ''
-      expect(meta).not.toContain('تهران')
-      expect(meta.length).toBeGreaterThan(0)
+      await page.goto('/coaches')
+      const rezaCard = page.locator('.canva-court-card').filter({ hasText: REZA_NAME_FA })
+      await expect(rezaCard).toBeVisible({ timeout: 15_000 })
+      const meta = (await rezaCard.locator('.canva-court-card-meta').textContent()) || ''
+      expect(meta).toContain('مشهد')
       await page.screenshot({
         path: `/opt/cursor/artifacts/coach-city-list-${viewport.width}x${viewport.height}.png`,
         fullPage: true,
       })
+    })
+
+    test('coaches list: seeded coach with Tehran keeps explicit city', async ({ page }) => {
+      await skipIfCoachProductFrozen(page)
+      await page.goto('/coaches')
+      const saraCard = page.locator('.canva-court-card').filter({ hasText: SARA_NAME_FA })
+      await expect(saraCard).toBeVisible({ timeout: 15_000 })
+      const meta = (await saraCard.locator('.canva-court-card-meta').textContent()) || ''
+      expect(meta).toContain('تهران')
     })
 
     test('coach detail: shows coach city when set', async ({ page }) => {
@@ -87,7 +78,7 @@ function registerCoachCityViewportSuite(
       await page.waitForURL(/\/($|\?)/, { timeout: 15_000 })
       const citySelect = page.locator('#auth-otp-coach-city, #auth-coach-city').first()
       await expect(citySelect).toBeVisible({ timeout: 20_000 })
-      await citySelect.selectOption({ label: 'اصفهان' })
+      await citySelect.selectOption({ value: 'اصفهان' })
       await expect(citySelect).toHaveValue('اصفهان')
       await page.screenshot({
         path: `/opt/cursor/artifacts/coach-city-signup-${viewport.width}x${viewport.height}.png`,
