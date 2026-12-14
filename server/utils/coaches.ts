@@ -1,4 +1,4 @@
-import { slugify } from './slug'
+import { assignPublicCoachSlugs, resolveCoachIdFromPublicSegment } from './coachPublicSlug'
 
 /** Only admin-accepted coaches are listed publicly or bookable. */
 export const PUBLIC_COACH_WHERE = { approvalStatus: 'APPROVED' } as const
@@ -12,12 +12,23 @@ export async function findCoachByIdOrSlug(idOrSlug: string) {
   const coach = await prisma.coach.findUnique({ where: { id: idOrSlug } })
   if (coach) return coach
 
-  const normalized = idOrSlug.trim().toLowerCase()
   const candidates = await prisma.coach.findMany({
+    where: PUBLIC_COACH_WHERE,
     select: { id: true, nameEn: true },
   })
-  const match = candidates.find((item) => slugify(item.nameEn) === normalized)
-  if (!match) return null
+  const coachId = resolveCoachIdFromPublicSegment(idOrSlug, candidates)
+  if (!coachId) return null
 
-  return prisma.coach.findUnique({ where: { id: match.id } })
+  return prisma.coach.findUnique({ where: { id: coachId } })
+}
+
+export async function listPublicCoachSlugSources() {
+  return prisma.coach.findMany({
+    where: PUBLIC_COACH_WHERE,
+    select: { id: true, nameEn: true },
+  })
+}
+
+export async function buildPublicCoachSlugMap() {
+  return assignPublicCoachSlugs(await listPublicCoachSlugSources())
 }

@@ -1,6 +1,6 @@
-import { assertCoachApproved, findCoachByIdOrSlug } from '../../utils/coaches'
+import { assertCoachApproved, buildPublicCoachSlugMap, findCoachByIdOrSlug } from '../../utils/coaches'
 import { parseJsonArray, reviewSummary } from '../../utils/catalog'
-import { slugify } from '../../utils/slug'
+import { coachPublicPathSegment } from '../../utils/coachPublicSlug'
 import { omitPrivateCoachFields, PUBLIC_REVIEW_SELECT } from '#shared/publicClub.ts'
 
 export default defineEventHandler(async (event) => {
@@ -28,9 +28,10 @@ export default defineEventHandler(async (event) => {
     },
   })
   if (!coach) throw createError({ statusCode: 404, statusMessage: 'Coach not found' })
+  const slugMap = await buildPublicCoachSlugMap()
   return {
     ...omitPrivateCoachFields(coach),
-    slug: slugify(coach.nameEn),
+    slug: coachPublicPathSegment(coach, slugMap),
     specialties: parseJsonArray(coach.specialtiesJson),
     credentials: parseJsonArray(coach.credentialsJson),
     languages: parseJsonArray(coach.languagesJson),

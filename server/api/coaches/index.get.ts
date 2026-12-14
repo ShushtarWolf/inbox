@@ -1,6 +1,6 @@
 import { coachRankingScore, getQueryNumber, parseJsonArray } from '../../utils/catalog'
 import { PUBLIC_COACH_WHERE } from '../../utils/coaches'
-import { slugify } from '../../utils/slug'
+import { assignPublicCoachSlugs, coachPublicPathSegment } from '../../utils/coachPublicSlug'
 import { omitPrivateCoachFields, PUBLIC_CLUB_SUMMARY_SELECT } from '#shared/publicClub.ts'
 
 export default defineCachedEventHandler(async (event) => {
@@ -30,13 +30,14 @@ export default defineCachedEventHandler(async (event) => {
     },
     orderBy: [{ featured: 'desc' }, { rating: 'desc' }, { sessionPrice: 'asc' }],
   })
+  const slugMap = assignPublicCoachSlugs(coaches.map((c) => ({ id: c.id, nameEn: c.nameEn })))
   const hydrated = coaches.map((coach) => {
     const specialties = parseJsonArray(coach.specialtiesJson)
     const reviewCount = coach._count.reviews
     const { _count, ...coachData } = coach
     return {
       ...omitPrivateCoachFields(coachData),
-      slug: slugify(coach.nameEn),
+      slug: coachPublicPathSegment(coach, slugMap),
       specialties,
       verified: Boolean(coach.verifiedAt),
       reviewCount,

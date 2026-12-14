@@ -1,15 +1,13 @@
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
 import { buildLlmsTxt } from '#shared/llmsTxt.ts'
-import { slugify } from '../utils/slug'
+import { assignPublicCoachSlugs, coachPublicPathSegment } from '../utils/coachPublicSlug'
 
 function siteUrl() {
   return (process.env.NUXT_PUBLIC_SITE_URL || 'https://inboxs.ir').replace(/\/$/, '')
 }
 
-function coachPublicPath(coach: { id: string; nameEn: string }) {
-  const slug = slugify(coach.nameEn)
-  if (slug && slug !== 'club') return `/coaches/${slug}`
-  return `/coaches/${coach.id}`
+function coachPublicPath(coach: { id: string; nameEn: string }, slugMap: Map<string, string>) {
+  return `/coaches/${coachPublicPathSegment(coach, slugMap)}`
 }
 
 export default defineEventHandler(async (event) => {
@@ -38,6 +36,8 @@ export default defineEventHandler(async (event) => {
         orderBy: { nameFa: 'asc' },
       })
 
+  const coachSlugMap = assignPublicCoachSlugs(coaches)
+
   return buildLlmsTxt({
     siteUrl: siteUrl(),
     clubs: clubs.map((club) => ({
@@ -48,7 +48,7 @@ export default defineEventHandler(async (event) => {
       sports: [...new Set(club.courts.map((court) => court.sport.nameFa).filter(Boolean))],
     })),
     coaches: coaches.map((coach) => ({
-      path: coachPublicPath(coach),
+      path: coachPublicPath(coach, coachSlugMap),
       nameFa: coach.nameFa,
       city: coach.city,
     })),
