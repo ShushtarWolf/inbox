@@ -5,10 +5,11 @@ on:
     inputs:
       path:
         description: >-
-          germany-fast (default) skips Iran and ships Actions-built Nitro to Germany (~7–10m).
-          auto = Iran primary then Germany on failure. iran-only = full-source Iran only.
+          auto (default) = Iran full-source first, Germany prebuilt on failure.
+          germany-fast = skip Iran, ship Actions-built Nitro to Germany (~7–10m).
+          iran-only = full-source Iran only.
         type: choice
-        default: germany-fast
+        default: auto
         options:
           - germany-fast
           - auto
@@ -36,7 +37,7 @@ jobs:
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          PATH_INPUT: ${{ inputs.path || 'germany-fast' }}
+          PATH_INPUT: ${{ inputs.path || 'auto' }}
         run: |
           set -euo pipefail
           echo "path=$PATH_INPUT" >> "$GITHUB_OUTPUT"
@@ -141,6 +142,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Deploy full source to Liara (Iran)
+        timeout-minutes: 14
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
         run: |
@@ -261,7 +263,7 @@ jobs:
         || (needs.gate.outputs.path == 'auto' && needs.deploy-iran.result != 'success')
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -283,6 +285,7 @@ jobs:
           du -sh deploy-context deploy-context/nitro-output
           find deploy-context -maxdepth 2 -type d | head -40
       - name: Deploy inbox to Liara (Germany prebuilt)
+        timeout-minutes: 22
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
         run: |
@@ -313,7 +316,7 @@ jobs:
             echo "Liara Germany deploy attempt $attempt/$max"
             set +e
             if [ "$attempt" -eq 1 ]; then
-              timeout 45m liara deploy \
+              timeout 18m liara deploy \
                 --path=deploy-context \
                 --app=inbox \
                 --api-token="$LIARA_TOKEN" \
@@ -321,7 +324,7 @@ jobs:
                 --build-location=germany \
                 --message "GitHub ${GITHUB_SHA:0:7} germany-${PATH_MODE}"
             else
-              timeout 45m liara deploy \
+              timeout 18m liara deploy \
                 --path=deploy-context \
                 --app=inbox \
                 --api-token="$LIARA_TOKEN" \
