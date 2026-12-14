@@ -6,6 +6,7 @@ import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricin
 import { uniqueOrdered } from '#shared/courtSlotSelection.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 import {
+  isSellEquipmentCategory,
   minAvailableEquipmentAcrossTimes,
   normalizeSlotTime,
 } from '#shared/equipmentAvailability.ts'
@@ -366,13 +367,15 @@ const costLines = computed(() => {
       })
     }
   }
+  const bookedSessionCount = Math.max(1, props.slots.length)
   for (const item of visibleEquipment.value) {
     const qty = equipmentQty(item.id)
     if (qty < 1) continue
     const name = localizedField(item, 'nameFa', 'nameEn')
+    const sessions = isSellEquipmentCategory(item.category) ? 1 : bookedSessionCount
     lines.push({
       label: t('booking.confirmLineEquipment', { name, qty: formatNumber(qty) }),
-      amount: Number(item.price || 0) * qty,
+      amount: Number(item.price || 0) * qty * sessions,
     })
   }
   return lines
