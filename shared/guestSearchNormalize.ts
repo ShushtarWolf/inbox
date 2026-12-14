@@ -71,7 +71,7 @@ export function guestSearchDbContainsNeedles(raw: string): string[] {
  */
 export function normalizeGuestSearchPhoneQuery(raw: string): string {
   let q = stripJoinersAndCollapseSpaces(toAsciiDigits(String(raw ?? '')))
-  q = q.replace(/[\s()\-]/g, '')
+  q = q.replace(/[\s()-]/g, '')
   if (q.startsWith('+98')) q = `0${q.slice(3)}`
   else if (q.startsWith('0098') && q.length > 4) q = `0${q.slice(4)}`
   else if (q.startsWith('98') && q.length >= 12) q = `0${q.slice(2)}`
