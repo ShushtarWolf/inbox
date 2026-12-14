@@ -1,0 +1,19 @@
+/**
+ * Owner-panel Playwright specs that CI runs on **both** phone and desktop projects.
+ * Keep in sync with AGENTS.md § Owner panel E2E guard.
+ */
+export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
+  'owner-calendar-mobile-toolbar.spec.ts',
+  'owner-calendar-multi-select.spec.ts',
+  'owner-desk-pay-confirm.spec.ts',
+  'owner-sheet-scroll.spec.ts',
+  'owner-modal-hit-testing.spec.ts',
+  /** IB-88 — enable when block/guest autofill lands on main. */
+  'owner-block-guest-autofill.spec.ts',
+] as const
+
+export function ownerPanelSpecRegex() {
+  return new RegExp(
+    OWNER_PANEL_DUAL_VIEWPORT_SPECS.map((f) => f.replace('.', '\\.')).join('|'),
+  )
+}
