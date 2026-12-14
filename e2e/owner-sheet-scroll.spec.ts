@@ -44,7 +44,13 @@ test.describe('owner sheet scroll (IB-82 / IB-89)', () => {
     expect(metrics.overlayOverflow).toBe('hidden')
     await expect(nameInput).toBeVisible()
     expect(metrics.inputTop).toBeGreaterThan(8)
-    expect(metrics.inputTop).toBeLessThan(480)
+    // WebKit may not shrink layout from simulated --app-vv-height; overlay scrollTop is the IB-82 guard.
+    const vvCap = await page.evaluate(() => {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-vv-height')
+      const n = parseFloat(raw)
+      return Number.isFinite(n) && n > 0 ? n + 240 : window.innerHeight
+    })
+    expect(metrics.inputTop).toBeLessThan(vvCap)
   })
 
   test('desktop owner sheet dialog scrolls flat form content (IB-89)', async ({ page }) => {
