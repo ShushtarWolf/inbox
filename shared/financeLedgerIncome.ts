@@ -1,5 +1,6 @@
 import { financeIncomeAmount } from './bookingPayment.ts'
 import { countsTowardCollectedRevenue } from './ownerRevenue.ts'
+import { seriesPaymentKeptAmount } from './ownerSlotIncome.ts'
 
 export type FinanceLedgerIncomePayment = {
   amount: number
@@ -12,8 +13,11 @@ export type FinanceLedgerIncomePayment = {
  * Income column for owner finance ledger (list, Excel, detail sheet).
  * Active rows: same as {@link financeIncomeAmount} (receivables + charged checkouts).
  * Cancelled rows: only PAID money that still counts toward collected revenue (kept in-window
- * online cancel). Expired IPG holds, FAILED/REFUNDED, and never-paid cancels show 0 — not
- * checkout intent or slot list price.
+ * online cancel), net of series sessionRefundsTotal. Expired IPG holds, FAILED/REFUNDED, and
+ * never-paid cancels show 0 — not checkout intent or slot list price.
+ *
+ * Covered siblings stay amount 0 here (sheet total lives on the primary) so Excel / list sums
+ * do not double-count. Calendar slot detail uses {@link ownerCalendarSlotIncome} instead.
  */
 export function financeLedgerIncomeAmount(
   bookingStatus: string,
@@ -32,7 +36,7 @@ export function financeLedgerIncomeAmount(
     })) {
       return 0
     }
-    return payment.amount
+    return seriesPaymentKeptAmount(payment)
   }
   // A declined gateway row still stores the checkout intent. That is not income,
   // including while the 15-minute seat hold is still open.

@@ -1,5 +1,7 @@
 import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
 import { healedDisplayStatusForFreeSlot } from '#shared/slotBookingConsistency.ts'
+import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
+import { ownerCalendarSlotIncome } from '#shared/ownerSlotIncome.ts'
 
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'calendar')
@@ -88,9 +90,15 @@ export default defineEventHandler(async (event) => {
     date,
     courts,
     // Cancelled rows still hold unique Booking.slotId — hide them so FREE hours reopen for desk reserve.
+    // Resolve cover payments from the raw (pre-hide) slot list so amount-0 siblings still see the
+    // primary sheet after the primary hour was cancelled (owner calendar income).
     slots: slots.map((slot) => {
       const booking = slot.booking?.status === 'CANCELLED' ? null : slot.booking
       if (!booking) return { ...slot, booking: null }
+      const coverId = parseSeriesPaymentMeta(booking.payment?.metadataJson).coveredByBookingId?.trim()
+      const coverPayment = coverId
+        ? slots.find((row) => row.booking?.id === coverId)?.booking?.payment ?? null
+        : null
       const { events, ...rest } = booking
       return {
         ...slot,
@@ -99,6 +107,12 @@ export default defineEventHandler(async (event) => {
           isRecurring: isOwnerRecurringBooking({
             packageDraftId: booking.packageDraftId,
             events,
+          }),
+          incomeAmount: ownerCalendarSlotIncome({
+            listPrice: slot.price,
+            bookingStatus: booking.status,
+            payment: booking.payment,
+            coverPayment,
           }),
         },
       }

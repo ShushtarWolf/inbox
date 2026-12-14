@@ -2,6 +2,8 @@
 import { isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, PERSIAN_MONTHS } from '#shared/jalali.ts'
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
+import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
+import { ownerCalendarSlotIncome } from '#shared/ownerSlotIncome.ts'
 import { addDaysToIsoDate, isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { countFutureFreeOverviewSlots } from '#shared/ownerCalendarOverview.ts'
 import {
@@ -87,6 +89,8 @@ interface OwnerCalendarBooking {
   packageDraftId?: string | null
   /** Season / package series or class-package court hold — from calendar API. */
   isRecurring?: boolean | null
+  /** Per-slot collected/receivable income from calendar API (series-aware). */
+  incomeAmount?: number | null
   payment?: {
     id?: string
     method?: string
@@ -1085,12 +1089,46 @@ function slotPaymentStatus(slot: OwnerCalendarSlot | null | undefined) {
   return booking.payment?.status || booking.paymentStatus || null
 }
 
+function coverPaymentForSlot(slot: OwnerCalendarSlot | null | undefined) {
+  const booking = activeBooking(slot)
+  const coverId = parseSeriesPaymentMeta(booking?.payment?.metadataJson).coveredByBookingId?.trim()
+  if (!coverId) return null
+  const slots = (data.value?.slots || []) as OwnerCalendarSlot[]
+  // Primary may be cancelled and stripped from the payload; incomeAmount is preferred.
+  for (const row of slots) {
+    if (row.booking?.id === coverId) return row.booking.payment ?? null
+  }
+  return null
+}
+
 function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {
   const booking = activeBooking(slot)
   if (!booking) return slot?.price ?? 0
-  const paid = Number(booking.payment?.amount)
-  if (paid > 0) return paid
-  return slot?.price ?? 0
+  if (typeof booking.incomeAmount === 'number' && Number.isFinite(booking.incomeAmount)) {
+    return booking.incomeAmount
+  }
+  // Fallback when an older calendar payload lacks incomeAmount.
+  const cover = coverPaymentForSlot(slot)
+  return ownerCalendarSlotIncome({
+    listPrice: slot?.price ?? 0,
+    bookingStatus: booking.status,
+    payment: booking.payment
+      ? {
+          amount: Number(booking.payment.amount) || 0,
+          status: booking.payment.status,
+          method: booking.payment.method,
+          metadataJson: booking.payment.metadataJson,
+        }
+      : null,
+    coverPayment: cover
+      ? {
+          amount: Number(cover.amount) || 0,
+          status: cover.status,
+          method: cover.method,
+          metadataJson: cover.metadataJson,
+        }
+      : null,
+  })
 }
 
 function slotMeta(slot: OwnerCalendarSlot | null | undefined) {
