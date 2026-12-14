@@ -26,7 +26,8 @@ function productionE2eServerEnv() {
   return {
     // Match .github/workflows/ci.yml defaults for local `npm run test:e2e:ci`.
     ALLOW_DEMO_AUTH: process.env.ALLOW_DEMO_AUTH ?? 'true',
-    RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '100',
+    // Owner dual-viewport suite logs in dozens of times per worker; 100 was tight on long runs.
+    RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '200',
     OTP_PHONE_SEND_MAX: process.env.OTP_PHONE_SEND_MAX ?? '100',
     OTP_PHONE_VERIFY_MAX: process.env.OTP_PHONE_VERIFY_MAX ?? '100',
     OTP_RESEND_COOLDOWN_MS: process.env.OTP_RESEND_COOLDOWN_MS ?? '0',

@@ -1,25 +1,19 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { loginOwnerPassword } from './helpers/owner-panel.ts'
 
 /** SoT sidebar can include Material icon ligature text before the FA label. */
 function normalizeNavLabel(raw: string) {
   return raw.replace(/^[a-z0-9_]+\s+/i, '').trim()
 }
 
-async function loginOwnerPassword(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-}
-
-async function sidebarLinkLabels(page: Page): Promise<string[]> {
+async function sidebarLinkLabels(page: import('@playwright/test').Page): Promise<string[]> {
   const sideNav = page.locator('aside nav').first()
   await expect(sideNav.getByRole('link', { name: 'تقویم', exact: true })).toBeVisible({ timeout: 20_000 })
   const labels = await sideNav.getByRole('link').allTextContents()
   return labels.map(normalizeNavLabel).filter(Boolean)
 }
 
-async function mobileNavLabels(page: Page): Promise<string[]> {
+async function mobileNavLabels(page: import('@playwright/test').Page): Promise<string[]> {
   const bottomNav = page.locator('nav').filter({ has: page.getByRole('button', { name: 'بیشتر', exact: true }) })
   await expect(bottomNav.getByRole('link', { name: 'تقویم', exact: true })).toBeVisible({ timeout: 20_000 })
   const bottomLabels = (await bottomNav.getByRole('link').allTextContents()).map(normalizeNavLabel).filter(Boolean)

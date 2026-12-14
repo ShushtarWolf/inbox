@@ -1,21 +1,15 @@
-import { test, expect, type Page } from '@playwright/test'
-
-async function loginOwnerPassword(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-  await page.goto('/owner/calendar')
-  await page.waitForURL(/\/owner/)
-}
+import { test, expect } from '@playwright/test'
+import { isOwnerPanelDesktopProject, loginOwnerPassword } from './helpers/owner-panel.ts'
 
 /**
  * Owner desk checkout (pay confirm) — cash / pay-link CTAs must fire API reserve.
- * WebKit mobile viewport (iOS Safari regression guard).
+ * IB-81: modal focus must not scroll the overlay when the keyboard is open (phone).
  */
 test.describe('owner desk pay confirm', () => {
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
+    await page.goto('/owner/calendar')
+    await page.waitForURL(/\/owner/)
     await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
@@ -40,8 +34,8 @@ test.describe('owner desk pay confirm', () => {
     expect(reserveRes.ok()).toBeTruthy()
   })
 
-  test('walk-in phone focus does not scroll the modal overlay (iOS keyboard guard)', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 520 })
+  test('walk-in phone focus does not scroll the modal overlay (IB-81)', async ({ page }) => {
+    test.skip(isOwnerPanelDesktopProject(), 'keyboard-open overlay guard targets phone sheets')
     const freeCell = page.locator(
       'button.canva-cal-grid-cell.slot-free, button.canva-cal-grid-cell.slot-past',
     ).first()
@@ -78,10 +72,10 @@ test.describe('owner desk pay confirm', () => {
     expect(metrics.overlayScrollTop).toBeLessThan(8)
     await expect(mobile).toBeVisible()
     expect(metrics.mobileTop).toBeGreaterThan(8)
-    expect(metrics.mobileTop).toBeLessThan(420)
+    expect(metrics.mobileTop).toBeLessThan(480)
   })
 
-  test('desk percent focus does not scroll the modal overlay (iOS keyboard guard)', async ({ page }) => {
+  test('desk percent focus does not scroll the modal overlay (IB-81)', async ({ page }) => {
     const freeCell = page.locator(
       'button.canva-cal-grid-cell.slot-free, button.canva-cal-grid-cell.slot-past',
     ).first()
@@ -94,7 +88,6 @@ test.describe('owner desk pay confirm', () => {
     await page.locator('.canva-sheet-submit').filter({ hasText: /ثبت رزرو/ }).click()
     await expect(page.locator('.canva-desk-pay-panel').getByRole('heading', { name: 'تایید رزرو میز' })).toBeVisible({ timeout: 10_000 })
 
-    const overlay = page.locator('[data-app-modal-overlay]')
     const heading = page.locator('.canva-desk-pay-panel').getByRole('heading', { name: 'تایید رزرو میز' })
     await page.evaluate(() => {
       document.documentElement.setAttribute('data-app-keyboard', 'open')

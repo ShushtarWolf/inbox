@@ -1,0 +1,34 @@
+# Agent instructions (inbox)
+
+## Owner panel E2E guard (phone + desktop)
+
+Owner-facing UI fixes must stay reachable and behaviorally correct on **both**:
+
+- **Phone:** Playwright project `owner-panel-phone` (iPhone 13, WebKit in CI)
+- **Desktop:** Playwright project `owner-panel-desktop` (Chromium, 1366×768)
+
+### When you change owner panel UI
+
+1. Fix the bug or add the feature so it works at both breakpoints (layout may differ; **feature parity** must not).
+2. Add or extend a regression spec listed in `e2e/owner-panel-specs.ts`. That file is the manifest Playwright uses for the dual-viewport projects.
+3. Prefer `e2e/helpers/owner-panel.ts` for login and phone-vs-desktop navigation (`openOwnerMoreSheet`, `gotoOwnerFinance`). Use `test.skip(isOwnerPanelDesktopProject(), …)` only when the assertion is truly phone-only (e.g. simulated iOS keyboard chrome).
+4. Cross-viewport-only checks (e.g. comparing sidebar vs bottom nav in one run) belong in specs **outside** the manifest—today `owner-desktop-nav-parity.spec.ts` runs once on the default `chromium` project.
+
+CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner manifest specs run **twice** (phone + desktop); other specs run once on `chromium` or `webkit-mobile` as configured in `playwright.config.ts`.
+
+### Regression ticket map
+
+| Ticket | Spec file | Notes |
+|--------|-----------|--------|
+| IB-30 | — | Add to `owner-panel-specs.ts` when the spec lands |
+| IB-56 | `owner-calendar-multi-select.spec.ts` | Multi-select + pinned selection bar |
+| IB-59 | `owner-modal-hit-testing.spec.ts` | Drawer logout |
+| IB-76 | `owner-calendar-mobile-toolbar.spec.ts` | Selection bar actions in viewport |
+| IB-80 | — | Add to manifest when the spec lands |
+| IB-81 | `owner-desk-pay-confirm.spec.ts` | Modal focus / overlay scroll (phone-heavy) |
+| IB-82 / IB-89 | `owner-sheet-scroll.spec.ts` | Owner equipment sheet scroll |
+| IB-88 | `owner-block-guest-autofill.spec.ts` | `test.fixme` until guest autofill merges |
+
+## Deploy and data
+
+See `.cursor/rules/` for Liara deploy, post-deploy DB backup, auto commit/push, and design locks.

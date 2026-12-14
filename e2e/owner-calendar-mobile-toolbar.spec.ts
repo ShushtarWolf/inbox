@@ -1,22 +1,15 @@
-import { test, expect, type Page } from '@playwright/test'
-
-async function loginOwnerPassword(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-  await page.goto('/owner/calendar')
-  await page.waitForURL(/\/owner/)
-}
+import { test, expect } from '@playwright/test'
+import { loginOwnerPassword } from './helpers/owner-panel.ts'
 
 /**
  * Owner calendar day view: bulk مسدود / رزرو live in the selection bar (not disabled date-row FABs).
+ * IB-76: reserve/block stay visible without scrolling past the grid (phone + desktop).
  */
-test.describe('owner calendar mobile toolbar', () => {
-  test.use({ viewport: { width: 390, height: 844 } })
-
+test.describe('owner calendar selection bar', () => {
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
+    await page.goto('/owner/calendar')
+    await page.waitForURL(/\/owner/)
     await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
@@ -40,18 +33,8 @@ test.describe('owner calendar mobile toolbar', () => {
     expect(reserveBox!.x).toBeGreaterThanOrEqual(shellBox!.x - 1)
     expect(reserveBox!.x + reserveBox!.width).toBeLessThanOrEqual(shellBox!.x + shellBox!.width + 1)
   })
-})
 
-/** IB-76: desktop staff calendar — reserve/block stay visible without scrolling past the grid. */
-test.describe('owner calendar desktop selection bar', () => {
-  test.use({ viewport: { width: 1280, height: 720 } })
-
-  test.beforeEach(async ({ page }) => {
-    await loginOwnerPassword(page)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
-  })
-
-  test('action buttons remain in viewport after scrolling the slot grid', async ({ page }) => {
+  test('action buttons remain in viewport after scrolling the slot grid (IB-76)', async ({ page }) => {
     const selectable = page.locator('button.canva-cal-grid-cell:has(.canva-cal-grid-check)')
     const count = await selectable.count()
     test.skip(count < 1, 'no selectable cells')
