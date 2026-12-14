@@ -25,6 +25,9 @@ function productionE2eServerEnv() {
   const needsSession = !session || session.includes('change-me')
   return {
     // Match .github/workflows/ci.yml defaults for local `npm run test:e2e:ci`.
+    CI: process.env.CI ?? 'true',
+    ADMIN_PROVISION_SECRET:
+      process.env.ADMIN_PROVISION_SECRET ?? 'ci-admin-provision-secret-for-smoke-tests',
     ALLOW_DEMO_AUTH: process.env.ALLOW_DEMO_AUTH ?? 'true',
     // Owner dual-viewport suite logs in dozens of times per worker; 100 was tight on long runs.
     RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '200',
@@ -36,11 +39,14 @@ function productionE2eServerEnv() {
     // CI job sets PAYMENTS_MODE=pay_at_club for unit tests; Playwright server needs test|live for athlete court e2e.
     PAYMENTS_MODE: 'test',
     NUXT_PUBLIC_PAYMENTS_MODE: 'test',
-    // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
+  // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
     PILOT_NO_COACH: process.env.PILOT_NO_COACH ?? 'false',
     NUXT_PUBLIC_PILOT_NO_COACH: process.env.NUXT_PUBLIC_PILOT_NO_COACH ?? 'false',
     // WebKit drops Secure session cookies on http://127.0.0.1 (owner-panel-phone + ios-safari-taps).
     NUXT_SESSION_COOKIE_SECURE: process.env.NUXT_SESSION_COOKIE_SECURE ?? 'false',
+    COMPETITIONS_ENABLED: process.env.COMPETITIONS_ENABLED ?? 'true',
+    NUXT_PUBLIC_COMPETITIONS_ENABLED: process.env.NUXT_PUBLIC_COMPETITIONS_ENABLED ?? 'true',
+    SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),
