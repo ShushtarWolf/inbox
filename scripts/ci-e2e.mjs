@@ -30,6 +30,8 @@ function productionE2eServerEnv() {
     OTP_PHONE_SEND_MAX: process.env.OTP_PHONE_SEND_MAX ?? '100',
     OTP_PHONE_VERIFY_MAX: process.env.OTP_PHONE_VERIFY_MAX ?? '100',
     OTP_RESEND_COOLDOWN_MS: process.env.OTP_RESEND_COOLDOWN_MS ?? '0',
+    RECURRING_RESERVE_ENABLED: process.env.RECURRING_RESERVE_ENABLED ?? 'true',
+    NUXT_PUBLIC_RECURRING_RESERVE_ENABLED: process.env.NUXT_PUBLIC_RECURRING_RESERVE_ENABLED ?? 'true',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),
