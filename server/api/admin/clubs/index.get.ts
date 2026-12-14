@@ -24,7 +24,6 @@ export default defineEventHandler(async (event) => {
     },
     include: {
       owner: { select: { id: true, email: true, name: true, disabledAt: true } },
-      credentialsJson: true,
       _count: { select: { courts: true } },
     },
     orderBy: [{ status: 'asc' }, { nameFa: 'asc' }],
