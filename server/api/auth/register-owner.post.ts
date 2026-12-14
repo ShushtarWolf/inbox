@@ -175,12 +175,10 @@ export default defineEventHandler(async (event) => {
   await setUserSession(event, { user: toSessionUser(result.user) })
   await touchLastLogin(result.user.id)
 
-  await notifyAdminClubApplication({
+  notifyAdminClubApplication({
     clubName: clubNameFa!,
     city,
     contactName: contactDisplayName,
-    contactPhone: phone,
-    contactEmail: result.user.email,
     sportSlug: sportKey === 'tennis' ? 'tennis' : 'padel',
     clubId: result.club.id,
   })

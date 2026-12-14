@@ -481,53 +481,45 @@ const TEMPLATE_BODIES: Record<NotifyTemplate | 'CAMPAIGN', (data: Record<string,
     lines.push('', 'جزئیات زمین رزرو آینده شما به‌روز شد.', '', 'Inboxs')
     return lines.join('\n')
   },
-  /** Compact admin alerts — Verify Lookup token10 (~100 chars). */
+  /** Compact admin alerts — short Persian + link to admin panel. */
   ADMIN_BOOKING_CONFIRMED: (data) => {
     const guest = String(data.guestName || data.userName || '').trim() || 'مهمان'
-    const guestPhone = String(data.guestPhone || data.phone || '').trim()
     const when = whenBit(data)
     const court = String(data.courtName || '').trim()
-    const tracking = String(data.trackingCode || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      'رزرو جدید',
+      'رزرو جدید — ادمین',
       clubBit(data).trim() || '',
-      guestPhone ? `${guest} (${toPersianDigits(guestPhone)})` : guest,
+      guest,
       when,
       court,
-      tracking ? `کد ${toPersianDigits(tracking)}` : '',
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   ADMIN_BOOKING_PAID: (data) => {
     const guest = String(data.guestName || data.userName || '').trim() || 'مهمان'
-    const guestPhone = String(data.guestPhone || data.phone || '').trim()
     const amount = amountBit(data)
     const when = whenBit(data)
-    const court = String(data.courtName || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      'پرداخت رزرو',
+      'پرداخت رزرو — ادمین',
       clubBit(data).trim() || '',
-      guestPhone ? `${guest} (${toPersianDigits(guestPhone)})` : guest,
+      guest,
       amount,
       when,
-      court,
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   ADMIN_BOOKING_CANCELLED: (data) => {
     const guest = String(data.guestName || data.userName || '').trim() || 'مهمان'
-    const guestPhone = String(data.guestPhone || data.phone || '').trim()
     const when = whenBit(data)
-    const court = String(data.courtName || '').trim()
-    const tracking = String(data.trackingCode || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      'لغو رزرو',
+      'لغو رزرو — ادمین',
       clubBit(data).trim() || '',
-      guestPhone ? `${guest} (${toPersianDigits(guestPhone)})` : guest,
+      guest,
       when,
-      court,
-      tracking ? `کد ${toPersianDigits(tracking)}` : '',
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   ADMIN_WITHDRAW_REQUEST: (data) => {
@@ -536,22 +528,19 @@ const TEMPLATE_BODIES: Record<NotifyTemplate | 'CAMPAIGN', (data: Record<string,
       ? 'باشگاه'
       : kindRaw === 'coach'
         ? 'مربی'
-        : 'ورزشکار'
-    const userPhone = String(data.userPhone || '').trim()
+        : kindRaw === 'athlete'
+          ? 'ورزشکار'
+          : 'عملیات'
     const who = kindRaw === 'club'
       ? (String(data.clubName || '').trim() || 'باشگاه')
-      : (String(data.userName || '').trim()
-        || (userPhone ? toPersianDigits(userPhone) : '')
-        || kindLabel)
+      : (String(data.userName || '').trim() || kindLabel)
     const amount = amountBit(data)
-    const sheba = String(data.sheba || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      `برداشت ${kindLabel}`,
+      `درخواست برداشت ${kindLabel}`,
       who,
       amount,
-      sheba ? `شبا ${toPersianDigits(sheba.slice(-4))}` : '',
-      'اقدام در ادمین',
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   WITHDRAW_PAID: (data) => {
@@ -569,39 +558,76 @@ const TEMPLATE_BODIES: Record<NotifyTemplate | 'CAMPAIGN', (data: Record<string,
     const club = String(data.clubName || '').trim() || 'باشگاه'
     const city = String(data.city || '').trim()
     const contact = String(data.contactName || '').trim()
-    const phone = String(data.contactPhone || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      'درخواست باشگاه',
+      'درخواست تأیید باشگاه',
       club,
       city,
       contact,
-      phone ? toPersianDigits(phone) : '',
-      'اقدام در ادمین',
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   ADMIN_COACH_APPLICATION: (data) => {
     const coach = String(data.coachName || '').trim() || 'مربی'
     const city = String(data.city || '').trim()
-    const phone = String(data.phone || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
-      'درخواست مربی',
+      'درخواست تأیید مربی',
       coach,
       city,
-      phone ? toPersianDigits(phone) : '',
-      'اقدام در ادمین',
-      'اینباکس',
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   ADMIN_WALLET_TOPUP: (data) => {
-    const who = String(data.userName || data.userPhone || '').trim() || 'کاربر'
-    const phone = String(data.userPhone || '').trim()
+    const who = String(data.userName || '').trim() || 'کاربر'
     const amount = amountBit(data)
+    const adminUrl = String(data.adminUrl || '').trim()
     return [
       'شارژ کیف پول',
-      phone ? `${who} (${toPersianDigits(phone)})` : who,
+      who,
       amount,
-      'اینباکس',
+      adminUrl,
+    ].filter(Boolean).join(' | ')
+  },
+  ADMIN_SUPPORT_TICKET: (data) => {
+    const sender = String(data.senderName || '').trim() || 'کاربر'
+    const source = String(data.source || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
+    return [
+      'تیکت پشتیبانی جدید',
+      sender,
+      source ? `منبع ${source}` : '',
+      adminUrl,
+    ].filter(Boolean).join(' | ')
+  },
+  ADMIN_SUPPORT_TICKET_REPLY: (data) => {
+    const sender = String(data.senderName || '').trim() || 'کاربر'
+    const adminUrl = String(data.adminUrl || '').trim()
+    return [
+      'پاسخ جدید تیکت',
+      sender,
+      adminUrl,
+    ].filter(Boolean).join(' | ')
+  },
+  ADMIN_SHEBA_CHANGE: (data) => {
+    const subject = String(data.subject || '').toUpperCase() === 'CLUB' ? 'باشگاه' : 'کاربر'
+    const name = String(data.subjectName || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
+    return [
+      'تغییر شبا — تأیید ادمین',
+      subject,
+      name,
+      adminUrl,
+    ].filter(Boolean).join(' | ')
+  },
+  ADMIN_MONEY_OPS: (data) => {
+    const label = String(data.label || '').trim() || 'هشدار مالی'
+    const detail = String(data.detail || '').trim()
+    const adminUrl = String(data.adminUrl || '').trim()
+    return [
+      label,
+      detail,
+      adminUrl,
     ].filter(Boolean).join(' | ')
   },
   CAMPAIGN: (data) => String(data.message || ''),

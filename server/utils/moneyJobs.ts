@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { isWalletTopUpPayment } from '#shared/walletTopUp.ts'
-import { notifyAdminSms } from './adminNotify'
+import { notifyAdminMoneyOps } from './adminNotify'
 import { prisma } from './prisma'
 import { creditOwnerForPaidPayment } from './settlement'
 import { promoteSplitPayAmountOnPaid } from './splitPayWallet'
@@ -102,13 +102,10 @@ async function processOneMoneyJob(job: {
       data: { status: 'FAILED', lastError: 'max_attempts' },
     })
     try {
-      await notifyAdminSms('ADMIN_WITHDRAW_REQUEST', {
-        kind: 'money-job-dead-letter',
-        amount: job.attempts,
-        sheba: `${job.type}:${job.paymentId}`,
-        userName: 'money-job',
-        userPhone: '',
-        requestId: job.id,
+      notifyAdminMoneyOps({
+        label: 'خطای پردازش مالی',
+        detail: `${job.type} ${job.paymentId}`,
+        dedupeKey: `money-job-dead:${job.id}`,
       })
     }
     catch (err) {

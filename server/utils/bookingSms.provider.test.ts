@@ -42,7 +42,7 @@ import {
   notifySmsSoft,
 } from './bookingNotify'
 
-const ENV_KEYS = ['SMS_PROVIDER', 'SMS_ENABLED', 'KAVENEGAR_API_KEY', 'KAVENEGAR_TEMPLATE', 'ADMIN_ALERT_SMS'] as const
+const ENV_KEYS = ['SMS_PROVIDER', 'SMS_ENABLED', 'KAVENEGAR_API_KEY', 'KAVENEGAR_TEMPLATE', 'ADMIN_ALERT_SMS', 'ADMIN_ALERT_SMS_ENABLED'] as const
 const saved: Record<string, string | undefined> = {}
 
 const athlete = {

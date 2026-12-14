@@ -33,12 +33,10 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  await notifyAdminClubApplication({
+  notifyAdminClubApplication({
     clubName,
     city,
     contactName,
-    contactPhone,
-    contactEmail,
     sportSlug,
   })
 
