@@ -113,6 +113,8 @@ async function openOwnerFinanceTxSheet(page: Page) {
   await loginOwnerPassword(page)
   await page.goto('/owner/finance')
   await page.waitForLoadState('networkidle')
+  await page.getByRole('tab', { name: 'پرداخت‌ها' }).click()
+  await expect(page.locator('#owner-finance-tx')).toBeVisible({ timeout: 20_000 })
   const rowBtn = page.locator('button.canva-finance-tx-card, button.canva-finance-table-btn').first()
   await expect(rowBtn).toBeVisible({ timeout: 25_000 })
   await rowBtn.click()
@@ -139,26 +141,14 @@ async function openOwnerAccountDrawer(page: Page) {
   await expect(page.locator('.canva-account-drawer[role="dialog"]')).toBeVisible({ timeout: 10_000 })
 }
 
-async function openCoachScheduleDateSheet(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'coach@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-  await page.goto('/coach/schedule')
+async function openOwnerCalendarDateSheet(page: Page) {
+  await loginOwnerPassword(page)
+  await page.goto('/owner/calendar')
   await page.waitForLoadState('networkidle')
-  let dateLabel = page.locator('button.canva-cal-date-nav-label')
-  if (!(await dateLabel.isVisible().catch(() => false))) {
-    const ownerLogin = await page.request.post('/api/auth/login', {
-      data: { email: 'owner@inbox.local', password: 'demo1234' },
-    })
-    expect(ownerLogin.ok()).toBeTruthy()
-    await page.goto('/owner/calendar')
-    await page.waitForLoadState('networkidle')
-    dateLabel = page.locator('button.canva-cal-date-nav-label')
-  }
+  const dateLabel = page.locator('button.canva-cal-date-nav-label')
   await expect(dateLabel).toBeVisible({ timeout: 25_000 })
   await dateLabel.click()
-  await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-app-modal-overlay] .canva-owner-date-body')).toBeVisible({ timeout: 15_000 })
 }
 
 async function openAdminApplicationSheet(page: Page) {
@@ -175,11 +165,14 @@ async function openAdminApplicationSheet(page: Page) {
   })
   expect(create.ok()).toBeTruthy()
   await unlockAdminSecret(page, '/admin/applications')
-  await expect(page.locator('.tail-page-title')).toBeVisible({ timeout: 30_000 })
-  const approveBtn = page.getByRole('button', { name: 'تأیید' }).first()
+  await page.waitForResponse(
+    (res) => res.url().includes('/api/admin/clubs/applications') && res.ok(),
+    { timeout: 30_000 },
+  )
+  const approveBtn = page.locator('table').getByRole('button', { name: 'تأیید' }).first()
   await expect(approveBtn).toBeVisible({ timeout: 25_000 })
   await approveBtn.click()
-  await expect(page.locator('[data-app-modal-overlay] [role="dialog"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
 }
 
 async function openAthleteBookingDetail(page: Page) {
@@ -288,11 +281,11 @@ const MODAL_CASES: ModalCase[] = [
     padTarget: '.canva-account-menu',
   },
   {
-    id: 'coach-schedule-date',
-    kind: 'sheet',
+    id: 'owner-calendar-date',
+    kind: 'centered',
     actionSelector: '[data-app-modal-overlay] button[type="button"]',
-    open: openCoachScheduleDateSheet,
-    padTarget: '.canva-sheet-dialog .app-modal-body-sheet',
+    open: openOwnerCalendarDateSheet,
+    padTarget: '[data-app-modal-overlay] .canva-owner-date-body',
   },
   {
     id: 'admin-application-review',

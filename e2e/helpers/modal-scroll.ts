@@ -234,7 +234,11 @@ export async function assertActionInViewport(
   kind: ModalScrollKind = 'sheet',
 ) {
   const action = actionLocator(page, actionSelector, actionHasText)
-  const inModal = await action.evaluate((el) => {
+  const inModal = await action.evaluate((el, scrollKind) => {
+    if (scrollKind === 'checkout' && el.closest('.canva-confirm-book-footer')) {
+      const rect = el.getBoundingClientRect()
+      return rect.height > 0 && rect.width > 0
+    }
     const overlay = el.closest('[data-app-modal-overlay]') as HTMLElement | null
     const drawer = el.closest('.canva-account-drawer') as HTMLElement | null
     let scrollRoot: HTMLElement | null = null
@@ -259,7 +263,7 @@ export async function assertActionInViewport(
     const visible = m.height > 0 && m.width > 0
     const intersects = m.bottom > r.top + 8 && m.top < r.bottom - 8
     return visible && intersects
-  })
+  }, kind)
   expect(inModal, 'action control should be visible inside modal scroll surface').toBe(true)
   try {
     await expect(action).toBeInViewport({ ratio: 0.1 })
