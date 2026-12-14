@@ -12,7 +12,7 @@ const { formatCurrency, formatNumber } = useFormatters()
 <template>
   <div class="canva-detail-row canva-detail-row-stack" :class="{ 'border-b-0': last }">
     <span class="text-brand-gray-500">{{ t('owner.equipmentDetailLabel') }}</span>
-    <ul class="canva-detail-equip-list" role="list">
+    <ul class="canva-detail-equip-list">
       <li
         v-for="(row, idx) in items"
         :key="`${row.name}-${idx}`"
