@@ -9,6 +9,26 @@ export type BlockSlotRef = {
   slotId?: string
 }
 
+function clockTimeHm(value: string): string {
+  return String(value || '').slice(0, 5)
+}
+
+/** Chronological: ISO date, then HH:mm, then courtId (stable, not weekday/Persian text). */
+export function compareSlotRefsByDateTime(
+  a: Pick<BlockSlotRef, 'date' | 'startTime' | 'courtId'>,
+  b: Pick<BlockSlotRef, 'date' | 'startTime' | 'courtId'>,
+): number {
+  const dateCmp = String(a.date || '').localeCompare(String(b.date || ''))
+  if (dateCmp !== 0) return dateCmp
+  const timeCmp = clockTimeHm(a.startTime).localeCompare(clockTimeHm(b.startTime))
+  if (timeCmp !== 0) return timeCmp
+  return String(a.courtId || '').localeCompare(String(b.courtId || ''))
+}
+
+export function sortSlotRefsByDateTime<T extends Pick<BlockSlotRef, 'date' | 'startTime' | 'courtId'>>(rows: T[]): T[] {
+  return [...rows].sort(compareSlotRefsByDateTime)
+}
+
 export type BlockConflictRef = BlockSlotRef & {
   reason: BlockConflictReason
 }
@@ -76,5 +96,5 @@ export function expandWeeklyAnchorOccurrences(
       rows.push({ courtId: anchor.courtId, startTime, date })
     }
   }
-  return rows
+  return sortSlotRefsByDateTime(rows)
 }

@@ -1,6 +1,7 @@
 import {
   classifyBlockCandidate,
   classifyUnblockCandidate,
+  sortSlotRefsByDateTime,
   type BlockConflictRef,
   type BlockSlotRef,
   type UnblockConflictRef,
@@ -97,9 +98,9 @@ export async function previewSeasonBlock(opts: {
   }
 
   return {
-    willBlock,
+    willBlock: sortSlotRefsByDateTime(willBlock),
     willBlockCount: willBlock.length,
-    conflicts,
+    conflicts: sortSlotRefsByDateTime(conflicts),
     skippedCount: conflicts.length,
   }
 }
@@ -225,9 +226,9 @@ export async function previewSeasonUnblock(opts: {
   }
 
   return {
-    willUnblock,
+    willUnblock: sortSlotRefsByDateTime(willUnblock),
     willUnblockCount: willUnblock.length,
-    conflicts,
+    conflicts: sortSlotRefsByDateTime(conflicts),
     skippedCount: conflicts.length,
   }
 }
