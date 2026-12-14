@@ -724,6 +724,68 @@
     @apply inline-flex items-center justify-center self-center bg-brand-primary px-2.5 py-1 text-[10px] font-bold text-white sm:px-4 sm:py-1.5 sm:text-[11.5px];
     border-radius: var(--sz-canva-radius);
   }
+
+  /* Home clubs map — multi-pin MapLibre (product add; not in HTML SoT home) */
+  .home-clubs-map-shell {
+    border-radius: var(--sz-canva-radius);
+    overflow: hidden;
+  }
+  .home-clubs-map-canvas {
+    width: 100%;
+    height: clamp(14rem, 48vw, 18rem);
+  }
+  .home-clubs-map-canvas .maplibregl-canvas {
+    border-radius: 0;
+  }
+  .home-clubs-map-canvas .maplibregl-ctrl-group {
+    border-radius: 0 !important;
+    overflow: hidden;
+  }
+  .home-clubs-map-canvas .maplibregl-ctrl-group button {
+    border-radius: 0 !important;
+  }
+  .home-clubs-map-chips {
+    scrollbar-width: thin;
+  }
+  .home-clubs-map-chip {
+    border-radius: var(--sz-canva-radius);
+    min-width: 7.5rem;
+  }
+  .home-clubs-map-card {
+    border-radius: var(--sz-canva-radius);
+  }
+  .home-clubs-map-marker {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 1.85rem;
+    height: 2.35rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    z-index: 1;
+  }
+  .home-clubs-map-marker-dot {
+    position: relative;
+    display: block;
+    width: 1.1rem;
+    height: 1.1rem;
+    background: #2c2c2a;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 5px rgba(44, 44, 42, 0.4);
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg) translateY(-2px);
+  }
+  .home-clubs-map-marker-active {
+    z-index: 2;
+  }
+  .home-clubs-map-marker-active .home-clubs-map-marker-dot {
+    width: 1.3rem;
+    height: 1.3rem;
+    background: #c41e1e;
+  }
+
   /* Coach discovery rail — square tiles, red CTA like venue cards */
   .canva-coach-grid {
     @apply grid grid-cols-3 gap-2 sm:gap-3 min-[431px]:gap-5;

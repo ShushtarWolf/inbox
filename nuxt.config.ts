@@ -41,6 +41,7 @@ export default defineNuxtConfig({
   vite: {
     optimizeDeps: {
       exclude: ['heic-to'],
+      include: ['maplibre-gl'],
     },
     server: {
       watch: {

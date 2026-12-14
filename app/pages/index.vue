@@ -113,6 +113,16 @@ function clubHref(slug: string) {
   return localePath({ path: `/clubs/${slug}`, query })
 }
 
+function clubBookHref(slug: string) {
+  const query = buildHomeClubDetailQuery({
+    sport: sport.value,
+    city: city.value,
+    date: date.value,
+    tod: tod.value,
+  })
+  return localePath({ path: `/book/court/${slug}`, query })
+}
+
 function openHomeDatePicker() {
   // Defer sheet open so the tap paints first (helps INP on mid-tier phones).
   requestAnimationFrame(() => {
@@ -424,6 +434,16 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
           </NuxtLink>
         </div>
       </section>
+
+      <ClientOnly>
+        <HomeClubsMap
+          :clubs="clubs || []"
+          :city="city"
+          :sport="sport"
+          :href-for-club="clubHref"
+          :book-href-for-club="clubBookHref"
+        />
+      </ClientOnly>
 
       <CoachDiscoveryRail v-if="!pilotNoCoach" />
       <CompetitionDiscoveryRail v-if="competitionsEnabled" />
