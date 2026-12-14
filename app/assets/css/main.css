@@ -3174,6 +3174,50 @@
   .canva-detail-row {
     @apply flex items-center justify-between gap-3 border-b border-brand-gray-100 py-3 text-sm;
   }
+  /* Stacked detail block (equipment lines) — label above, items below */
+  .canva-detail-row-stack {
+    @apply flex-col items-stretch gap-2;
+  }
+  .canva-detail-equip-list {
+    @apply m-0 list-none space-y-2 p-0;
+  }
+  .canva-detail-equip-item {
+    @apply flex items-center justify-between gap-3 border border-[rgba(44,44,42,.08)] bg-[#f7f4ef] px-3 py-2;
+    border-radius: var(--sz-canva-radius);
+  }
+  /* Desk reservation cards — square, not finance-ledger look */
+  .canva-booking-card {
+    @apply flex w-full flex-col gap-1.5 border border-[rgba(44,44,42,.08)] bg-white px-3 py-3 text-start transition hover:border-brand-primary/35;
+    border-radius: var(--sz-canva-radius);
+  }
+  .canva-booking-card-top {
+    @apply flex items-start justify-between gap-2;
+  }
+  .canva-booking-card-meta {
+    @apply text-start text-[11px] leading-relaxed text-brand-gray-600;
+  }
+  .canva-booking-card-equip {
+    @apply text-start text-[11px] font-bold text-brand-navy;
+  }
+  .canva-booking-card-pay {
+    @apply mt-0.5 flex flex-wrap items-center justify-between gap-2 text-xs;
+  }
+  .canva-booking-pay-badge {
+    @apply inline-block px-2 py-0.5 text-[10px] font-bold;
+    border-radius: var(--sz-canva-radius);
+  }
+  .canva-booking-pay-badge.is-paid {
+    @apply bg-[#e6f6ee] text-[#17603a];
+  }
+  .canva-booking-pay-badge.is-unpaid {
+    @apply bg-[#f3e9d3] text-[#7a5a1e];
+  }
+  .canva-booking-pay-badge.is-cancelled {
+    @apply bg-[#eceae6] text-[#6b6b67];
+  }
+  .canva-booking-detail-sheet {
+    border-radius: var(--sz-canva-radius) !important;
+  }
   .canva-detail-actions {
     @apply mt-4 flex items-center justify-between gap-3;
   }

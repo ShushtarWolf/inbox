@@ -10,7 +10,7 @@ const {
   formatIsoDate,
   formatNumber,
   formatPhone,
-  formatTimeRange,
+  formatTimeLabel,
 } = useFormatters()
 const { today } = useLocalDate()
 
@@ -84,6 +84,24 @@ function paymentStatusLabel(status: string | null | undefined) {
   return te(key) ? t(key) : status
 }
 
+function payBadgeClass(item: OwnerBookingItem) {
+  if (item.status === 'CANCELLED') return 'is-cancelled'
+  if (item.unpaid) return 'is-unpaid'
+  return 'is-paid'
+}
+
+function payBadgeLabel(item: OwnerBookingItem) {
+  if (item.status === 'CANCELLED') return bookingStatusLabel(item.status)
+  return paymentStatusLabel(item.paymentStatus)
+}
+
+function equipmentCardLine(item: OwnerBookingItem) {
+  if (!item.equipment.length) return ''
+  return item.equipment.map((row) => (
+    `${row.name} × ${formatNumber(row.quantity)}\u00a0${t('owner.equipmentQtyUnit')}`
+  )).join('، ')
+}
+
 function openDetail(item: OwnerBookingItem) {
   selected.value = item
 }
@@ -152,32 +170,36 @@ function calendarLink(item: OwnerBookingItem) {
             v-for="item in items"
             :key="item.id"
             type="button"
-            class="canva-finance-tx-card w-full text-start"
+            class="canva-booking-card"
             @click="openDetail(item)"
           >
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start justify-between gap-2">
-                <p class="text-sm font-bold text-brand-navy">{{ item.guestName || '—' }}</p>
-                <span class="shrink-0 text-[11px] font-bold text-brand-gray-600">
-                  {{ bookingStatusLabel(item.status) }}
-                </span>
-              </div>
-              <p class="mt-0.5 text-xs text-brand-gray-600">
-                {{ item.courtName }}
-                <template v-if="item.coachName"> · {{ item.coachName }}</template>
-              </p>
-              <p class="mt-0.5 text-[11px] text-brand-gray-500">
-                <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(item.date) }}</bdi>
-                ·
-                <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(item.startTime, item.endTime) }}</bdi>
-              </p>
-              <p v-if="item.equipmentSummary" class="mt-0.5 text-[11px] font-bold text-brand-navy">
-                {{ item.equipmentSummary }}
-              </p>
-              <p class="mt-1 text-xs font-bold tabular-nums text-brand-primary">
-                {{ formatCurrency(item.amount) }}
-                <span class="ms-2 font-medium text-brand-gray-600">{{ paymentStatusLabel(item.paymentStatus) }}</span>
-              </p>
+            <div class="canva-booking-card-top">
+              <p class="min-w-0 text-sm font-bold text-brand-navy">{{ item.guestName || '—' }}</p>
+              <span class="canva-booking-pay-badge" :class="payBadgeClass(item)">
+                {{ payBadgeLabel(item) }}
+              </span>
+            </div>
+            <p class="canva-booking-card-meta">
+              {{ item.courtName }}
+              <template v-if="item.coachName">
+                <span class="px-1 text-brand-gray-400" aria-hidden="true">·</span>{{ item.coachName }}
+              </template>
+            </p>
+            <p class="canva-booking-card-meta">
+              <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(item.date) }}</bdi>
+              <span class="px-1 text-brand-gray-400" aria-hidden="true">·</span>
+              <span dir="ltr" class="inline-block tabular-nums">
+                {{ formatTimeLabel(item.startTime) }} – {{ formatTimeLabel(item.endTime) }}
+              </span>
+            </p>
+            <p v-if="equipmentCardLine(item)" class="canva-booking-card-equip">
+              {{ equipmentCardLine(item) }}
+            </p>
+            <div class="canva-booking-card-pay">
+              <span class="font-bold tabular-nums text-brand-primary">{{ formatCurrency(item.amount) }}</span>
+              <span v-if="item.guestMobile" class="tabular-nums text-brand-gray-500">
+                <bdi dir="ltr">{{ formatPhone(item.guestMobile) }}</bdi>
+              </span>
             </div>
           </button>
         </div>
@@ -190,10 +212,10 @@ function calendarLink(item: OwnerBookingItem) {
       close-icon
       sheet
       :title="t('owner.bookingDetailTitle')"
-      max-width-class="canva-phone-shell max-w-sm"
+      max-width-class="canva-phone-shell canva-booking-detail-sheet max-w-sm"
       @close="closeDetail"
     >
-      <div v-if="selected" class="space-y-1 px-1 pb-4 text-sm">
+      <div v-if="selected" class="space-y-0 px-1 pb-4 text-sm">
         <div class="canva-detail-row">
           <span class="text-brand-gray-500">{{ t('owner.guestLabel') }}</span>
           <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ selected.guestName || '—' }}</span>
@@ -205,41 +227,42 @@ function calendarLink(item: OwnerBookingItem) {
           </bdi>
         </div>
         <div class="canva-detail-row">
-          <span class="text-brand-gray-500">{{ t('owner.financeTable.reservation') }}</span>
+          <span class="text-brand-gray-500">{{ t('owner.bookingsCourt') }}</span>
           <span class="max-w-[60%] text-start font-bold text-brand-navy">
             {{ selected.courtName }}
-            <template v-if="selected.coachName"> · {{ selected.coachName }}</template>
+            <template v-if="selected.coachName">
+              <span class="px-1 text-brand-gray-400" aria-hidden="true">·</span>{{ selected.coachName }}
+            </template>
           </span>
         </div>
         <div class="canva-detail-row">
-          <span class="text-brand-gray-500">{{ t('owner.bookingsWhen') }}</span>
-          <span class="font-bold text-brand-navy">
-            <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(selected.date) }}</bdi>
-            ·
-            <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(selected.startTime, selected.endTime) }}</bdi>
+          <span class="text-brand-gray-500">{{ t('owner.bookingsDate') }}</span>
+          <bdi dir="ltr" class="font-bold tabular-nums text-brand-navy">{{ formatIsoDate(selected.date) }}</bdi>
+        </div>
+        <div class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('owner.bookingsTime') }}</span>
+          <span class="font-bold text-brand-navy" dir="ltr">
+            <bdi class="tabular-nums">{{ formatTimeLabel(selected.startTime) }}</bdi>
+            <span aria-hidden="true"> – </span>
+            <bdi class="tabular-nums">{{ formatTimeLabel(selected.endTime) }}</bdi>
           </span>
         </div>
         <div class="canva-detail-row">
           <span class="text-brand-gray-500">{{ t('owner.paymentStatusLabel') }}</span>
           <span class="font-bold text-brand-navy">{{ paymentStatusLabel(selected.paymentStatus) }}</span>
         </div>
-        <div class="canva-detail-row" :class="{ 'border-b-0': !selected.equipment.length && !selected.comments }">
+        <div
+          class="canva-detail-row"
+          :class="{ 'border-b-0': !selected.equipment.length && !selected.comments }"
+        >
           <span class="text-brand-gray-500">{{ t('owner.financeTable.income') }}</span>
           <span class="font-bold tabular-nums text-brand-primary">{{ formatCurrency(selected.amount) }}</span>
         </div>
-        <div
+        <BookingEquipmentDetail
           v-if="selected.equipment.length"
-          class="canva-detail-row"
-          :class="{ 'border-b-0': !selected.comments }"
-        >
-          <span class="text-brand-gray-500">{{ t('owner.equipmentDetailLabel') }}</span>
-          <span class="max-w-[60%] whitespace-pre-line text-start font-bold text-brand-navy">
-            {{ selected.equipment.map((row) => {
-              const line = t('athlete.historyEquipmentQty', { qty: formatNumber(row.quantity), name: row.name })
-              return row.lineTotal > 0 ? `${line} · ${formatCurrency(row.lineTotal)}` : line
-            }).join('، ') }}
-          </span>
-        </div>
+          :items="selected.equipment"
+          :last="!selected.comments"
+        />
         <div v-if="selected.comments" class="canva-detail-row border-b-0">
           <span class="text-brand-gray-500">{{ t('owner.noteLabel') }}</span>
           <span class="max-w-[60%] whitespace-pre-line text-start font-bold text-brand-navy">{{ selected.comments }}</span>
@@ -248,6 +271,7 @@ function calendarLink(item: OwnerBookingItem) {
         <NuxtLink
           :to="calendarLink(selected)"
           class="canva-gate-btn-primary mt-4 block w-full text-center"
+          style="border-radius: var(--sz-canva-radius);"
           @click="closeDetail"
         >
           {{ t('owner.bookingsOpenCalendar') }}

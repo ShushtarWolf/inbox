@@ -47,6 +47,7 @@ PDF: `design-reference/Inboxs-HTML-fidelity-3col-2026-10-27-v3.pdf` (BRANCH | So
 
 | screen | region | change | status |
 |--------|--------|--------|--------|
-| owner-calendar detail | equipment | Show `bookingEquipments` (name × qty + price) on booked-slot detail sheet. | fixed (product) |
-| owner-bookings | list | Athlete-style reservation history for club desk (`/owner/bookings`, More + desktop nav). | kept-product |
-| coach-bookings | list | Coach session history with court/equipment extras (`/coach/bookings`). | kept-product |
+| owner-calendar detail | equipment | Show `bookingEquipments` as stacked name / qty / price rows (not one dense string). | fixed (product) |
+| owner-calendar / bookings detail | when | Split تاریخ + ساعت rows with isolated LTR times (avoid end→start bidi). | fixed (product) |
+| owner-bookings | list | Desk cards (not finance ledger) + aligned detail field order with calendar. | kept-product |
+| coach-bookings | list | Same desk-card / detail IA as owner list. | kept-product |
