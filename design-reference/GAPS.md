@@ -42,3 +42,12 @@ PDF: `design-reference/Inboxs-HTML-fidelity-3col-2026-10-27-v3.pdf` (BRANCH | So
 | screen | region | change | status |
 |--------|--------|--------|--------|
 | owner-finance / report | txn income | Season siblings keep درآمد `۰` (collected); optional muted «ارزش جلسه» from `sessionPrice` / slot list price for ops — not counted as money. Cash/IPG badges unchanged. | kept-product |
+
+## Product — owner/coach reservation lists + desk equipment (2026-12-14)
+
+| screen | region | change | status |
+|--------|--------|--------|--------|
+| owner-calendar detail | equipment | Show `bookingEquipments` as stacked name / qty / price rows (not one dense string). | fixed (product) |
+| owner-calendar / bookings detail | when | Split تاریخ + ساعت rows with isolated LTR times (avoid end→start bidi). | fixed (product) |
+| owner-bookings | list | Desk cards (not finance ledger) + aligned detail field order with calendar. | kept-product |
+| coach-bookings | list | Same desk-card / detail IA as owner list. | kept-product |

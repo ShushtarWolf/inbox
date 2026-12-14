@@ -14,6 +14,7 @@ describe('filterOwnerMoreTilePaths', () => {
       flagsOn,
     )
     expect(paths).toContain('/owner/crm')
+    expect(paths).toContain('/owner/bookings')
     expect(paths.length).toBeGreaterThan(3)
   })
 
@@ -25,6 +26,7 @@ describe('filterOwnerMoreTilePaths', () => {
     expect(paths).not.toContain('/owner/crm')
     expect(paths).not.toContain('/owner/support')
     expect(paths).toContain('/owner/packages')
+    expect(paths).toContain('/owner/bookings')
   })
 
   it('applies default permissions for MANAGER with empty JSON', () => {

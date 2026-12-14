@@ -182,12 +182,17 @@ const localePath = useLocalePath()
 const { fetchErrorMessage } = useFetchError()
 const { localizedField } = useLocalizedField()
 const { formatDate, formatDayNumber, formatWeekday, formatMonth, formatTimeRange, formatTimeLabel, formatNumber, formatCurrency, formatFaDigits, formatPhone } = useFormatters()
+const route = useRoute()
 const { today } = useLocalDate()
 const { public: { paymentsMode } } = useRuntimeConfig()
 const { packagesEnabled, pilotNoCoach, recurringReserveEnabled } = usePilotFlags()
 const payAtClubMode = computed(() => (paymentsMode || 'pay_at_club') === 'pay_at_club')
 
-const date = ref(today())
+const date = ref(
+  typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)
+    ? route.query.date
+    : today(),
+)
 const showDatePicker = ref(false)
 const datePickerRef = ref<HTMLElement | null>(null)
 const activeCourtId = ref<string | null>(null)
@@ -1091,6 +1096,24 @@ function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {
   const paid = Number(booking.payment?.amount)
   if (paid > 0) return paid
   return slot?.price ?? 0
+}
+
+/** Racket / add-ons already on the booking payload — show on the desk detail sheet. */
+function detailEquipmentItems(slot: OwnerCalendarSlot | null | undefined = selectedSlotFull.value) {
+  const rows = activeBooking(slot)?.bookingEquipments || []
+  return rows.map((row) => {
+    const name = row.equipment
+      ? formatFaDigits(localizedField(row.equipment, 'nameFa', 'nameEn'))
+      : ''
+    if (!name) return null
+    const quantity = Math.max(1, row.quantity || 1)
+    const unit = Number(row.priceAtBooking || row.equipment?.price || 0)
+    return {
+      name,
+      quantity,
+      lineTotal: unit > 0 ? unit * quantity : 0,
+    }
+  }).filter((row): row is { name: string; quantity: number; lineTotal: number } => Boolean(row))
 }
 
 function slotMeta(slot: OwnerCalendarSlot | null | undefined) {
@@ -5314,6 +5337,10 @@ onMounted(() => {
               <span class="text-brand-gray-500">{{ t('owner.guestMobile') }}</span>
               <bdi dir="ltr" class="font-bold tabular-nums text-brand-navy">{{ activeBooking(selectedSlotFull)?.guestMobile ? formatPhone(activeBooking(selectedSlotFull)?.guestMobile) : '—' }}</bdi>
             </div>
+            <div class="canva-detail-row">
+              <span class="text-brand-gray-500">{{ t('owner.bookingsCourt') }}</span>
+              <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ slotCourtName(selectedSlotFull) || '—' }}</span>
+            </div>
             <div v-if="bookingSourceLabel(activeBooking(selectedSlotFull)?.source)" class="canva-detail-row">
               <span class="text-brand-gray-500">{{ t('owner.bookingSourceLabel') }}</span>
               <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ bookingSourceLabel(activeBooking(selectedSlotFull)?.source) }}</span>
@@ -5323,15 +5350,35 @@ onMounted(() => {
               <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ detailCoachLabel() }}</span>
             </div>
             <div class="canva-detail-row">
-              <span class="text-brand-gray-500">{{ t('owner.financeTable.income') }}</span>
-              <span class="font-bold tabular-nums text-brand-navy">{{ formatCurrency(detailBookingAmount(selectedSlotFull)) }}</span>
+              <span class="text-brand-gray-500">{{ t('owner.bookingsDate') }}</span>
+              <bdi dir="ltr" class="font-bold tabular-nums text-brand-navy">{{ formatDate(`${selectedSlotFull?.date || date}T12:00:00`) }}</bdi>
             </div>
-            <div class="canva-detail-row" :class="{ 'border-b-0': !slotNoteLine(selectedSlotFull) }">
+            <div class="canva-detail-row">
+              <span class="text-brand-gray-500">{{ t('owner.bookingsTime') }}</span>
+              <span class="font-bold text-brand-navy" dir="ltr">
+                <bdi class="tabular-nums">{{ formatTimeLabel(selectedSlotFull?.startTime || '') }}</bdi>
+                <span aria-hidden="true"> – </span>
+                <bdi class="tabular-nums">{{ formatTimeLabel(selectedSlotFull?.endTime || '') }}</bdi>
+              </span>
+            </div>
+            <div class="canva-detail-row">
               <span class="text-brand-gray-500">{{ t('owner.paymentStatusLabel') }}</span>
               <span class="font-bold text-brand-navy">
                 {{ slotPaymentStatus(selectedSlotFull) ? t(`booking.paymentStatus.${slotPaymentStatus(selectedSlotFull)}`) : '—' }}
               </span>
             </div>
+            <div
+              class="canva-detail-row"
+              :class="{ 'border-b-0': !detailEquipmentItems(selectedSlotFull).length && !slotNoteLine(selectedSlotFull) }"
+            >
+              <span class="text-brand-gray-500">{{ t('owner.financeTable.income') }}</span>
+              <span class="font-bold tabular-nums text-brand-primary">{{ formatCurrency(detailBookingAmount(selectedSlotFull)) }}</span>
+            </div>
+            <BookingEquipmentDetail
+              v-if="detailEquipmentItems(selectedSlotFull).length"
+              :items="detailEquipmentItems(selectedSlotFull)"
+              :last="!slotNoteLine(selectedSlotFull)"
+            />
             <div v-if="slotNoteLine(selectedSlotFull)" class="canva-detail-row border-b-0">
               <span class="text-brand-gray-500">{{ t('owner.noteLabel') }}</span>
               <span class="max-w-[60%] whitespace-pre-line text-start font-bold text-brand-navy">{{ slotNoteLine(selectedSlotFull) }}</span>

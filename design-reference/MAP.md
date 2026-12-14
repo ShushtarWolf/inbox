@@ -99,13 +99,14 @@ Also in product (hub): `/athlete`, `/athlete/profile`, `/athlete/payments`, `/at
 | `coach-schedule` | `/coach/schedule` | |
 | `coach-book` | `/coach/book` | |
 
-Also in product: `/coach/clients`, `/coach/packages`, `/coach/settings`.
+Also in product: `/coach/bookings`, `/coach/clients`, `/coach/packages`, `/coach/settings`.
 
 ## Owner
 
 | Prototype `go()` | Nuxt route | Notes |
 |------------------|------------|-------|
 | `owner-calendar` | `/owner/calendar` | Primary desk |
+| `owner-bookings` | `/owner/bookings` | kept-product reservation list |
 | `owner-finance` | `/owner/finance` | |
 | `owner-finance-report` | `/owner/finance/report` | |
 | `owner-crm` | `/owner/crm` | |
