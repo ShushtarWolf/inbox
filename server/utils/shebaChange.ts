@@ -1,7 +1,7 @@
 import type { Prisma, ShebaChangeStatus, ShebaChangeSubject } from '@prisma/client'
 import { isValidSheba, normalizeSheba } from '#shared/settlement.ts'
 import { shebaChangeNeeded } from '#shared/shebaApproval.ts'
-import { notifyAdminShebaChange } from './adminNotify'
+import { scheduleAdminShebaChangeAlert } from './adminNotify'
 
 export function parseShebaInput(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim() || ''
@@ -81,14 +81,10 @@ export async function submitClubShebaChange(clubId: string, rawSheba: string | n
     proposedSheba,
   })
 
-  const clubMeta = await prisma.club.findUnique({
-    where: { id: clubId },
-    select: { nameFa: true, nameEn: true },
-  })
-  notifyAdminShebaChange({
+  scheduleAdminShebaChangeAlert({
     requestId: pendingRequest.id,
     subject: 'CLUB',
-    subjectName: clubMeta?.nameFa || clubMeta?.nameEn || null,
+    clubId,
   })
 
   return { sheba: club.sheba, pendingRequest }
@@ -121,14 +117,10 @@ export async function submitUserShebaChange(userId: string, rawSheba: string | n
     proposedSheba,
   })
 
-  const userMeta = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true },
-  })
-  notifyAdminShebaChange({
+  scheduleAdminShebaChangeAlert({
     requestId: pendingRequest.id,
     subject: 'USER',
-    subjectName: userMeta?.name || null,
+    userId,
   })
 
   return { sheba: user.sheba, pendingRequest }
