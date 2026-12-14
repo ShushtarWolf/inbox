@@ -33,6 +33,8 @@ jobs:
       PAYMENTS_MODE: pay_at_club
       COMPETITIONS_ENABLED: true
       NUXT_PUBLIC_COMPETITIONS_ENABLED: true
+      RECURRING_RESERVE_ENABLED: true
+      NUXT_PUBLIC_RECURRING_RESERVE_ENABLED: true
       SMS_PROVIDER: log
       BASE_URL: http://127.0.0.1:3000
       CI: true

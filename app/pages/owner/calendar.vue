@@ -42,6 +42,7 @@ import {
 } from '#shared/guestName.ts'
 import { guestSearchHitToFormPair, type GuestSearchHit } from '#shared/guestSearch.ts'
 import { OWNER_SEASON_LIST_DEFAULT_LIMIT } from '#shared/ownerSeasonList.ts'
+import { buildOwnerSeasonReserveQuery } from '#shared/ownerSeasonReserveQuery.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { parseDeskPercent } from '#shared/deskCharge.ts'
 import { resolveCourtOnlyDeskCharge } from '#shared/courtOnlyDiscount.ts'
@@ -2534,23 +2535,18 @@ function buildSeasonReserveQuery(opts?: { fromWalkIn?: boolean; toolbarEntry?: b
   const anchorDate = opts?.toolbarEntry
     ? (date.value || today())
     : (slot?.date || data.value?.date || date.value || today())
-  const query: Record<string, string> = {
-    start: anchorDate,
-  }
-  if (!opts?.toolbarEntry) {
-    if (slot?.courtId) query.courtId = slot.courtId
-    if (slot?.startTime) query.startTime = slot.startTime.slice(0, 5)
-    if (slot?.endTime) query.endTime = slot.endTime.slice(0, 5)
-    if (slot?.date) query.weekday = weekdayNameFromDate(slot.date)
-  }
   const guest = guestNamePayload()
   const full = [guest.guestName, guest.guestFamily].filter(Boolean).join(' ').trim()
-  if (opts?.fromWalkIn || full) {
-    if (full) query.guestName = full
-    if (form.guestMobile.trim()) query.guestMobile = form.guestMobile.trim()
-    if (form.comments.trim()) query.comments = form.comments.trim()
-  }
-  return query
+  const includeGuest = opts?.fromWalkIn || Boolean(full)
+  return buildOwnerSeasonReserveQuery({
+    anchorDate,
+    selected: selectedSlotsFull.value,
+    anchor: slot || null,
+    toolbarEntry: opts?.toolbarEntry,
+    guestName: includeGuest ? full : undefined,
+    guestMobile: includeGuest ? form.guestMobile.trim() : undefined,
+    comments: includeGuest ? form.comments.trim() : undefined,
+  })
 }
 
 function openSeasonForm(opts?: { fromWalkIn?: boolean }) {
@@ -4940,6 +4936,8 @@ onMounted(() => {
                   :aria-pressed="gridSlotShowsSelectCheck(cellSlot(court.id, hour)) ? isSlotSelected(cellSlot(court.id, hour)!) : undefined"
                   :disabled="!cellSlot(court.id, hour)"
                   :data-owner-cal-slot="cellSlot(court.id, hour)?.id"
+                  :data-owner-cal-court-id="court.id"
+                  :data-owner-cal-hour="hour.slice(0, 5)"
                   @pointerdown="cellSlot(court.id, hour) && onSlotPointerDown(cellSlot(court.id, hour)!)"
                   @pointerup="onSlotPointerEnd"
                   @pointerleave="onSlotPointerEnd"
@@ -5669,6 +5667,25 @@ onMounted(() => {
                 <AppIcon name="add" size="sm" />
                 {{ t('owner.selectionBar.addMoreSlots') }}
               </button>
+              <button
+                v-if="canShowSeasonReserve()"
+                type="button"
+                class="canva-reserve-head-link"
+                data-owner-reserve-season
+                :disabled="saving"
+                @click="openSeasonReserveButton"
+              >
+                {{ t('owner.seasonReserve') }}
+              </button>
+              <button
+                v-if="canShowPackageReserve()"
+                type="button"
+                class="canva-reserve-head-link"
+                :disabled="saving"
+                @click="openPackageForm"
+              >
+                {{ t('owner.packageReserve') }}
+              </button>
               <button type="button" class="canva-reserve-head-link" @click="openBlockFromReserve">
                 <AppIcon name="block" size="sm" />
                 {{ t('owner.blockThisHour') }}
@@ -5886,25 +5903,6 @@ onMounted(() => {
             >
               <textarea id="owner-reserve-comments-note" v-model="form.comments" class="neo-textarea" rows="2" />
             </AppFormField>
-            <div
-              v-if="isNewReservation() && (canShowSeasonReserve() || canShowPackageReserve())"
-              class="canva-reserve-head-links"
-            >
-              <button
-                v-if="canShowSeasonReserve()"
-                type="button"
-                class="canva-reserve-head-link"
-                :disabled="saving"
-                @click="openSeasonReserveButton"
-              >{{ t('owner.seasonReserve') }}</button>
-              <button
-                v-if="canShowPackageReserve()"
-                type="button"
-                class="canva-reserve-head-link"
-                :disabled="saving"
-                @click="openPackageForm"
-              >{{ t('owner.packageReserve') }}</button>
-            </div>
             <OwnerBookingPriceSummary
               :court-price="courtPrice"
               :equipment-price="reserveEquipmentPrice"

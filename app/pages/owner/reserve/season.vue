@@ -13,6 +13,7 @@ import { computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
 import type { GuestSearchHit } from '#shared/guestSearch.ts'
 import { groupSeasonRulesForUi } from '#shared/seasonFormHydrate.ts'
+import { parseSeasonReserveRulesFromQuery } from '#shared/ownerSeasonReserveQuery.ts'
 import { seasonEditLocksStart } from '#shared/rangePick.ts'
 import { seasonUnitKey } from '#shared/seasonEditDiff.ts'
 import {
@@ -141,6 +142,8 @@ const finishDate = ref('')
 const comments = ref('')
 
 const rules = ref<RuleRow[]>([])
+/** Calendar handed off a gapped multi-select (multiple weekly rows). */
+const calendarScheduleGap = ref(false)
 const occurrences = ref<PreviewRow[]>([])
 const conflicts = ref<ConflictRow[]>([])
 const totalAmount = ref(0)
@@ -175,6 +178,7 @@ const courts = computed(() => courtsData.value || [])
 
 /** Include 24:00 so owners can book the last hour (e.g. 23:00–24:00). */
 const timeOptions = computed(() => buildHourlyOptions(7, 24, 60, true))
+const endTimeOptions = computed(() => timeOptions.value)
 
 function courtLabel(court: CourtRow) {
   return locale.value === 'fa'
@@ -443,21 +447,19 @@ function initFromQuery() {
   }
   guestMobile.value = String(q.guestMobile || '').trim()
   comments.value = String(q.comments || '').trim()
+  calendarScheduleGap.value = String(q.scheduleGap || '').trim() === '1'
 
-  const courtId = String(q.courtId || '').trim()
-  const startTime = String(q.startTime || '').trim().slice(0, 5)
-  const endTimeRaw = String(q.endTime || '').trim().slice(0, 5)
-  const weekday = String(q.weekday || '').trim()
-  if (courtId || startTime) {
-    const endTime = endTimeRaw || (startTime
-      ? `${String(Number.parseInt(startTime.slice(0, 2), 10) + 1).padStart(2, '0')}:00`
-      : '19:00')
-    addRule({
-      courtId: courtId || courts.value[0]?.id,
-      startTime: startTime || '18:00',
-      endTime,
-      weekday: weekday || weekdayNameFromDate(start),
-    })
+  const prefills = parseSeasonReserveRulesFromQuery(q as Record<string, unknown>)
+  if (prefills.length) {
+    rules.value = []
+    for (const seed of prefills) {
+      addRule({
+        courtIds: seed.courtIds,
+        startTime: seed.startTime,
+        endTime: seed.endTime,
+        weekday: seed.weekday,
+      })
+    }
   }
 }
 
@@ -1037,6 +1039,12 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
       <!-- Step 2 -->
       <div v-show="step === 2" class="space-y-4">
         <p class="text-start text-sm text-[#55534E]">{{ t('owner.seasonPage.rulesHint') }}</p>
+        <p
+          v-if="calendarScheduleGap || rules.length > 1"
+          class="text-start text-xs text-[#8C8A84]"
+        >
+          {{ t('owner.seasonPage.timeGapHint') }}
+        </p>
         <div
           v-for="(rule, ruleIndex) in rules"
           :key="rule.id"
@@ -1070,11 +1078,10 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
             </div>
           </div>
           <OwnerCompactTimeRange
-            :start-time="rule.startTime"
-            :end-time="rule.endTime"
+            v-model:start-time="rule.startTime"
+            v-model:end-time="rule.endTime"
             :options="timeOptions"
-            @update:start-time="rule.startTime = $event"
-            @update:end-time="rule.endTime = $event"
+            :end-options="endTimeOptions"
           />
           <div>
             <p class="mb-2 text-xs font-bold text-[#55534E]">{{ t('owner.seasonPage.courtsLabel') }}</p>

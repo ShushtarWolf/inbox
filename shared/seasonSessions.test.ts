@@ -37,6 +37,19 @@ describe('expandSeasonRules', () => {
     expect(sessions).toEqual([{ date: '2026-09-26', startTime: '23:00', courtId: 'c1' }])
   })
 
+  it.each([
+    { label: '2h', endTime: '15:00', hours: ['13:00', '14:00'] },
+    { label: '3h', endTime: '16:00', hours: ['13:00', '14:00', '15:00'] },
+    { label: '5h', endTime: '18:00', hours: ['13:00', '14:00', '15:00', '16:00', '17:00'] },
+  ])('expands a $label weekly range into consecutive hourly sessions', ({ endTime, hours }) => {
+    const sessions = expandSeasonRules({
+      startDate: '2026-12-18',
+      finishDate: '2026-12-18',
+      rules: [{ weekday: 'Fri', startTime: '13:00', endTime, courtId: 'c1' }],
+    })
+    expect(sessions).toEqual(hours.map((startTime) => ({ date: '2026-12-18', startTime, courtId: 'c1' })))
+  })
+
   it('expands different court/time per weekday', () => {
     const start = '2026-09-26' // Sat
     const finish = '2026-10-02' // Fri
