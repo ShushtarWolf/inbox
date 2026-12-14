@@ -8,9 +8,6 @@ import { isOwnerPanelDesktopProject, loginOwnerPassword } from './helpers/owner-
 test.describe('owner desk pay confirm', () => {
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
-    await page.goto('/owner/calendar')
-    await page.waitForURL(/\/owner/)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
   test('past free slot → reserve → pay cash completes', async ({ page }) => {

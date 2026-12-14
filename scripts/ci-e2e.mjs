@@ -39,6 +39,8 @@ function productionE2eServerEnv() {
     // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
     PILOT_NO_COACH: process.env.PILOT_NO_COACH ?? 'false',
     NUXT_PUBLIC_PILOT_NO_COACH: process.env.NUXT_PUBLIC_PILOT_NO_COACH ?? 'false',
+    // WebKit drops Secure session cookies on http://127.0.0.1 (owner-panel-phone + ios-safari-taps).
+    NUXT_SESSION_COOKIE_SECURE: process.env.NUXT_SESSION_COOKIE_SECURE ?? 'false',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),
@@ -80,7 +82,7 @@ async function main() {
     console.log('[ci-e2e] server healthy')
     const result = spawnSync('npx', ['playwright', 'test'], {
       stdio: 'inherit',
-      env: { ...process.env, BASE_URL: base },
+      env: { ...process.env, CI: 'true', BASE_URL: base },
     })
     if (result.status !== 0) throw new Error(`playwright failed with exit ${result.status}`)
     console.log('[ci-e2e] all checks passed')

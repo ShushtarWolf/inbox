@@ -6,7 +6,7 @@ import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
-const PWA_RESET_VERSION = '53'
+const PWA_RESET_VERSION = '54'
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -294,7 +294,10 @@ export default defineNuxtConfig({
       name: 'inbox-session',
       password: process.env.NUXT_SESSION_PASSWORD || 'inbox-demo-session-password-change-me',
       // Declared so CI can set NUXT_SESSION_COOKIE_SECURE=false: Playwright WebKit drops Secure cookies on http://127.0.0.1.
-      cookie: { sameSite: 'lax', secure: true },
+      cookie: {
+        sameSite: 'lax',
+        secure: process.env.NUXT_SESSION_COOKIE_SECURE !== 'false',
+      },
     },
   },
 })

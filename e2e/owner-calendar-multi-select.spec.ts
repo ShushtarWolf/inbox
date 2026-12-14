@@ -7,9 +7,6 @@ import { loginOwnerPassword } from './helpers/owner-panel.ts'
 test.describe('owner calendar multi-select', () => {
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
-    await page.goto('/owner/calendar')
-    await page.waitForURL(/\/owner/)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
   test('two taps add two slots without replacing the first selection', async ({ page }) => {

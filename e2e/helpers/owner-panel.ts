@@ -27,7 +27,13 @@ export async function loginOwnerPassword(page: Page) {
       data: { email: 'owner@inbox.local', password: 'demo1234' },
     })
     lastStatus = res.status()
-    if (res.ok()) return
+    if (res.ok()) {
+      await page.goto('/owner/calendar')
+      await page.waitForURL(/\/owner/)
+      await waitForOwnerAuthHydrated(page)
+      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
+      return
+    }
     if (lastStatus === 429 && attempt < 9) {
       await page.waitForTimeout(800 * (attempt + 1))
       continue

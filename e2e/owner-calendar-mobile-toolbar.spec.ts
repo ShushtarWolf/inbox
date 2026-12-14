@@ -8,9 +8,6 @@ import { loginOwnerPassword } from './helpers/owner-panel.ts'
 test.describe('owner calendar selection bar', () => {
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
-    await page.goto('/owner/calendar')
-    await page.waitForURL(/\/owner/)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
   test('reserve and block actions appear in selection bar after picking a slot', async ({ page }) => {
