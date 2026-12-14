@@ -45,11 +45,11 @@ async function expectUniqueCoachCatalogLinks(
 }
 
 test.describe('IB-92 coach public links', () => {
-  test('desktop: each catalog coach has a unique URL segment', async ({ page }) => {
-    await expectUniqueCoachCatalogLinks(page, { width: 1280, height: 720 }, 'desktop')
+  test('desktop (1366×768): each catalog coach has a unique URL segment', async ({ page }) => {
+    await expectUniqueCoachCatalogLinks(page, { width: 1366, height: 768 }, 'desktop-1366')
   })
 
-  test('mobile: each catalog coach has a unique URL segment', async ({ page }) => {
-    await expectUniqueCoachCatalogLinks(page, { width: 390, height: 844 }, 'mobile')
+  test('phone (390×844): each catalog coach has a unique URL segment', async ({ page }) => {
+    await expectUniqueCoachCatalogLinks(page, { width: 390, height: 844 }, 'phone')
   })
 })
