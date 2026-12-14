@@ -42,6 +42,7 @@ import {
 } from '#shared/guestName.ts'
 import { guestSearchHitToFormPair, type GuestSearchHit } from '#shared/guestSearch.ts'
 import { OWNER_SEASON_LIST_DEFAULT_LIMIT } from '#shared/ownerSeasonList.ts'
+import { buildOwnerSeasonReserveQuery } from '#shared/ownerSeasonReserveQuery.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { parseDeskPercent } from '#shared/deskCharge.ts'
 import { resolveCourtOnlyDeskCharge } from '#shared/courtOnlyDiscount.ts'
@@ -2534,23 +2535,18 @@ function buildSeasonReserveQuery(opts?: { fromWalkIn?: boolean; toolbarEntry?: b
   const anchorDate = opts?.toolbarEntry
     ? (date.value || today())
     : (slot?.date || data.value?.date || date.value || today())
-  const query: Record<string, string> = {
-    start: anchorDate,
-  }
-  if (!opts?.toolbarEntry) {
-    if (slot?.courtId) query.courtId = slot.courtId
-    if (slot?.startTime) query.startTime = slot.startTime.slice(0, 5)
-    if (slot?.endTime) query.endTime = slot.endTime.slice(0, 5)
-    if (slot?.date) query.weekday = weekdayNameFromDate(slot.date)
-  }
   const guest = guestNamePayload()
   const full = [guest.guestName, guest.guestFamily].filter(Boolean).join(' ').trim()
-  if (opts?.fromWalkIn || full) {
-    if (full) query.guestName = full
-    if (form.guestMobile.trim()) query.guestMobile = form.guestMobile.trim()
-    if (form.comments.trim()) query.comments = form.comments.trim()
-  }
-  return query
+  const includeGuest = opts?.fromWalkIn || Boolean(full)
+  return buildOwnerSeasonReserveQuery({
+    anchorDate,
+    selected: selectedSlotsFull.value,
+    anchor: slot || null,
+    toolbarEntry: opts?.toolbarEntry,
+    guestName: includeGuest ? full : undefined,
+    guestMobile: includeGuest ? form.guestMobile.trim() : undefined,
+    comments: includeGuest ? form.comments.trim() : undefined,
+  })
 }
 
 function openSeasonForm(opts?: { fromWalkIn?: boolean }) {

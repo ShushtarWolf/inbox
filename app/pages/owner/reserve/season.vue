@@ -175,6 +175,7 @@ const courts = computed(() => courtsData.value || [])
 
 /** Include 24:00 so owners can book the last hour (e.g. 23:00–24:00). */
 const timeOptions = computed(() => buildHourlyOptions(7, 24, 60, true))
+const endTimeOptions = computed(() => timeOptions.value)
 
 function courtLabel(court: CourtRow) {
   return locale.value === 'fa'
@@ -1070,11 +1071,10 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
             </div>
           </div>
           <OwnerCompactTimeRange
-            :start-time="rule.startTime"
-            :end-time="rule.endTime"
+            v-model:start-time="rule.startTime"
+            v-model:end-time="rule.endTime"
             :options="timeOptions"
-            @update:start-time="rule.startTime = $event"
-            @update:end-time="rule.endTime = $event"
+            :end-options="endTimeOptions"
           />
           <div>
             <p class="mb-2 text-xs font-bold text-[#55534E]">{{ t('owner.seasonPage.courtsLabel') }}</p>
