@@ -29,4 +29,19 @@ describe('ownerDeskGuestForm', () => {
     expect(guestFamily.value).toBe('تابودی')
     expect(guestMobile.value).toBe('09121234567')
   })
+
+  it('paints block-sheet guest inputs independently of walk-in reserve DOM', () => {
+    const walkInName = { value: 'stale' }
+    const blockName = { value: '' }
+    const blockFamily = { value: '' }
+    const blockMobile = { value: '' }
+    applyGuestDeskInputsFromModel(
+      { guestName: 'رضا', guestFamily: 'احمدی', guestMobile: '09121111111' },
+      { guestName: blockName, guestFamily: blockFamily, guestMobile: blockMobile },
+    )
+    expect(walkInName.value).toBe('stale')
+    expect(blockName.value).toBe('رضا')
+    expect(blockFamily.value).toBe('احمدی')
+    expect(blockMobile.value).toBe('09121111111')
+  })
 })
