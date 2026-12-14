@@ -18,6 +18,7 @@ on:
           - ib13-cancel-refund-classify
           - ib14-orphan-payment-classify
           - ib67-owner-student-card-sms
+          - ib92-rabiei-account-lookup
 
 concurrency:
   group: readonly-sql-reports
@@ -104,8 +105,9 @@ jobs:
               add_if_on_main ib13-cancel-refund-classify
               add_if_on_main ib14-orphan-payment-classify
               add_if_on_main ib67-owner-student-card-sms
+              add_if_on_main ib92-rabiei-account-lookup
               ;;
-            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify|ib67-owner-student-card-sms)
+            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify|ib67-owner-student-card-sms|ib92-rabiei-account-lookup)
               add_if_on_main "$REPORT"
               ;;
             *)
