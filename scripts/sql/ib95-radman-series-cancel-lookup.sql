@@ -68,7 +68,34 @@ JOIN "Slot" s ON s.id = b."slotId"
 JOIN "Court" co ON co.id = s."courtId"
 JOIN club c ON co."clubId" = c.id
 LEFT JOIN "Payment" pay ON pay."bookingId" = b.id
-WHERE s.date BETWEEN '2025-12-10' AND '2026-12-20'
+ORDER BY s.date DESC, s."startTime" DESC
+LIMIT 40;
+
+-- d) Wallet-linked bookings (from recent ledger)
+SELECT 'WALLET_LINKED_BOOKINGS' AS section,
+       b.id AS booking_id,
+       b.status,
+       b."userId",
+       s.date,
+       s."startTime",
+       s."endTime",
+       s.price AS slot_price,
+       co."nameFa" AS court,
+       c.slug AS club_slug,
+       pay.id AS payment_id,
+       pay.amount,
+       pay.method,
+       pay.status AS pay_status,
+       left(pay."metadataJson", 400) AS pay_meta
+FROM "Booking" b
+JOIN "Slot" s ON s.id = b."slotId"
+JOIN "Court" co ON co.id = s."courtId"
+JOIN "Club" c ON c.id = co."clubId"
+LEFT JOIN "Payment" pay ON pay."bookingId" = b.id
+WHERE b.id IN (
+  'cmxne4jzh0001oy49k05f59tx',
+  'cmxnee3b00025oy496667uztu'
+)
 ORDER BY s.date, s."startTime";
 
 WITH athlete AS (
