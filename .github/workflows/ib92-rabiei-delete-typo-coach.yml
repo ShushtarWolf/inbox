@@ -1,0 +1,122 @@
+name: IB-92 delete typo coach (audited)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DELETE_TYPO_COACH_IB92 to run (production write)'
+        required: true
+        type: string
+
+concurrency:
+  group: ib92-rabiei-delete-typo-coach
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    if: inputs.confirm == 'DELETE_TYPO_COACH_IB92'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client perl jq
+
+      - name: Install Liara CLI
+        run: npm i -g @liara/cli@9
+
+      - name: Resolve production DATABASE_URL (Liara public network)
+        env:
+          LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+          REQUIRE_PUBLIC_DATABASE_URL: '1'
+        run: |
+          set -euo pipefail
+          chmod +x scripts/sql/resolve-inbox-db-url.sh
+          # shellcheck disable=SC1091
+          source scripts/sql/resolve-inbox-db-url.sh
+          test -n "${DATABASE_URL:-}"
+
+      - name: Static delete SQL guard
+        run: python3 scripts/sql/assert-ib92-delete-sql.py scripts/sql/ib92-rabiei-delete-typo-coach.sql
+
+      - name: Execute hard delete (single transaction)
+        id: delete
+        run: |
+          set -euo pipefail
+          mkdir -p reports/sql-out
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f scripts/sql/ib92-rabiei-delete-typo-coach.sql \
+            2>&1 | tee reports/sql-out/ib92-delete-run.txt
+
+      - name: Post-delete read-only verification (DB)
+        env:
+          PGOPTIONS: '-c default_transaction_read_only=on'
+        run: |
+          set -euo pipefail
+          {
+            echo 'BEGIN TRANSACTION READ ONLY;'
+            echo "SET LOCAL statement_timeout = '60s';"
+            echo '\\i scripts/sql/ib92-rabiei-post-delete-verify.sql'
+            echo 'ROLLBACK;'
+          } | psql "$DATABASE_URL" -v ON_ERROR_STOP=1 2>&1 \
+            | perl scripts/sql/mask-report-output.pl \
+            | tee reports/sql-out/ib92-post-delete-verify.txt
+
+      - name: Live API verification (inboxs.ir)
+        run: |
+          set -euo pipefail
+          mkdir -p reports/sql-out
+          API='https://inboxs.ir/api/coaches'
+          curl -sS "$API?sort=rank" -o reports/sql-out/coaches.json
+          jq -e 'map(select(.id == "cmt8imjtz0002pa348up83zbj")) | length == 0' reports/sql-out/coaches.json
+          jq -e 'map(select(.nameFa == "الهع ربیعی")) | length == 0' reports/sql-out/coaches.json
+          code=$(curl -sS -o /tmp/ib92-coach-club.json -w '%{http_code}' "$API/club")
+          echo "GET /api/coaches/club HTTP $code"
+          if [ "$code" = "200" ]; then
+            jq -e '.nameFa != "الهع ربیعی"' /tmp/ib92-coach-club.json
+          fi
+          curl -sS -o /dev/null -w 'typo_id=%{http_code}\n' "$API/cmt8imjtz0002pa348up83zbj" | tee -a reports/sql-out/api-probes.txt
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$API/cmt8imjtz0002pa348up83zbj")" = "404"
+          jq -r '.[] | select(.id == "cmtbd0lej003srt30q2bqnkwy" or .id == "cmvt9v8ov008ht734wbz8id46") | .nameFa' \
+            reports/sql-out/coaches.json | tee reports/sql-out/protected-coaches.txt
+          grep -q 'الهه ربیعی' reports/sql-out/protected-coaches.txt
+          grep -q 'الهه صالحی' reports/sql-out/protected-coaches.txt
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          {
+            echo '## IB-92 typo coach delete'
+            echo '```text'
+            cat reports/sql-out/ib92-delete-run.txt 2>/dev/null || true
+            echo '--- verify ---'
+            cat reports/sql-out/ib92-post-delete-verify.txt 2>/dev/null || true
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ib92-rabiei-delete-${{ github.run_id }}
+          path: reports/sql-out/
+          retention-days: 30
+          if-no-files-found: warn
+
+  reject:
+    if: inputs.confirm != 'DELETE_TYPO_COACH_IB92'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::confirm input must be exactly DELETE_TYPO_COACH_IB92'
+          exit 1
