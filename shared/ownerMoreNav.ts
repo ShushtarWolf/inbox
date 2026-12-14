@@ -5,6 +5,7 @@ import {
 } from './ownerPermissions.ts'
 
 export const OWNER_MORE_TILE_DEFS = [
+  { path: '/owner/bookings', labelKey: 'owner.bookings', icon: 'receipt_long' },
   { path: '/owner/crm', labelKey: 'owner.crm', icon: 'contacts' },
   { path: '/owner/packages', labelKey: 'owner.packages', icon: 'inventory_2' },
   { path: '/owner/reserve/package', labelKey: 'owner.packageReserve', icon: 'event_available' },

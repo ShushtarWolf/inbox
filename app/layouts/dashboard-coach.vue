@@ -27,6 +27,7 @@ const nav = computed(() => {
   const items = [
     { to: localePath('/coach'), label: t('coach.today'), icon: 'today' },
     { to: localePath('/coach/schedule'), label: t('coach.schedule'), icon: 'schedule' },
+    { to: localePath('/coach/bookings'), label: t('coach.bookings'), icon: 'receipt_long' },
     { to: localePath('/coach/book'), label: t('coach.book.navLabel'), icon: 'add_circle' },
     { to: localePath('/coach/clients'), label: t('coach.clients'), icon: 'groups' },
   ]

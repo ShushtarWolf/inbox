@@ -26,6 +26,7 @@ const primaryNavItems = [
 ] as const
 
 const desktopExtraNavItems = [
+  { path: '/owner/bookings', labelKey: 'owner.bookings', icon: 'receipt_long' },
   { path: '/owner/crm', labelKey: 'owner.crm', icon: 'contacts' },
   { path: '/owner/packages', labelKey: 'owner.packages', icon: 'inventory_2' },
   { path: '/owner/equipments', labelKey: 'owner.equipments', icon: 'campaign' },

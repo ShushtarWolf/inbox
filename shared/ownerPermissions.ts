@@ -29,6 +29,7 @@ export const ALL_OWNER_PERMISSIONS: OwnerPermission[] = [
 export const OWNER_NAV_PERMISSIONS: Record<string, OwnerPermission | 'finance'> = {
   '/owner': 'calendar',
   '/owner/calendar': 'calendar',
+  '/owner/bookings': 'calendar',
   '/owner/finance': 'finance',
   '/owner/finance/report': 'finance',
   '/owner/equipments': 'calendar',

@@ -1,0 +1,247 @@
+<script setup lang="ts">
+import { filterBookingsByTime, type BookingTimeFilter } from '#shared/bookingTimeFilter.ts'
+
+definePageMeta({ layout: 'dashboard-coach', middleware: ['auth', 'role'], role: 'COACH', ssr: false })
+
+const { t, te } = useI18n()
+const localePath = useLocalePath()
+const {
+  formatCurrency,
+  formatIsoDate,
+  formatNumber,
+  formatPhone,
+  formatTimeRange,
+} = useFormatters()
+const { today } = useLocalDate()
+
+const timeChips = [
+  { value: 'upcoming' as const, labelKey: 'athlete.historyTimeUpcoming' },
+  { value: 'past' as const, labelKey: 'athlete.historyTimePast' },
+  { value: 'all' as const, labelKey: 'athlete.historyFilterAll' },
+]
+const statusChips = [
+  { value: 'all' as const, labelKey: 'athlete.historyFilterAll' },
+  { value: 'unpaid' as const, labelKey: 'athlete.historyStatusUnpaid' },
+  { value: 'paid' as const, labelKey: 'athlete.historyStatusPaid' },
+  { value: 'cancelled' as const, labelKey: 'athlete.historyStatusCancelled' },
+]
+
+type CoachBookingItem = {
+  id: string
+  status: string
+  paymentStatus: string | null
+  unpaid: boolean
+  athleteName: string
+  athletePhone: string | null
+  date: string
+  startTime: string
+  endTime: string
+  amount: number
+  courtName: string | null
+  clubName: string | null
+  equipmentSummary: string | null
+  equipment: Array<{ name: string; quantity: number; lineTotal: number }>
+}
+
+const timeFilter = ref<BookingTimeFilter>('upcoming')
+const statusFilter = ref<'all' | 'unpaid' | 'paid' | 'cancelled'>('all')
+const search = ref('')
+const selected = ref<CoachBookingItem | null>(null)
+
+const query = computed(() => ({
+  take: 200,
+  status: statusFilter.value,
+}))
+
+const { data, pending, error } = await useAuthedFetch<{ items?: CoachBookingItem[] }>(
+  '/api/coach/bookings',
+  { query },
+)
+
+const items = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  let rows = data.value?.items || []
+  if (q) {
+    rows = rows.filter((item) => {
+      const hay = `${item.athleteName} ${item.athletePhone || ''} ${item.courtName || ''} ${item.clubName || ''}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }
+  return filterBookingsByTime(rows, timeFilter.value, today())
+})
+
+function bookingStatusLabel(status: string) {
+  const key = `booking.status.${status}`
+  return te(key) ? t(key) : status
+}
+
+function paymentStatusLabel(status: string | null | undefined) {
+  if (!status) return '—'
+  const key = `booking.paymentStatus.${status}`
+  return te(key) ? t(key) : status
+}
+
+function openDetail(item: CoachBookingItem) {
+  selected.value = item
+}
+
+function closeDetail() {
+  selected.value = null
+}
+
+function scheduleLink(item: CoachBookingItem) {
+  return localePath({ path: '/coach/schedule', query: { date: item.date } })
+}
+</script>
+
+<template>
+  <div class="venus-page-stack">
+    <CanvaCoachPhotoHero />
+    <div class="canva-cal-sheet -mx-4 min-[431px]:mx-0">
+      <h1 class="mb-3 text-start text-base font-bold text-brand-navy min-[431px]:text-xl">
+        {{ t('coach.bookings') }}
+      </h1>
+
+      <div class="canva-history-chips mb-2 flex flex-wrap gap-2" role="group" :aria-label="t('athlete.historyTimeFilterGroup')">
+        <button
+          v-for="chip in timeChips"
+          :key="chip.value"
+          type="button"
+          class="canva-history-chip"
+          :class="{ 'canva-history-chip-on': timeFilter === chip.value }"
+          :aria-pressed="timeFilter === chip.value"
+          @click="timeFilter = chip.value"
+        >
+          {{ t(chip.labelKey) }}
+        </button>
+      </div>
+      <div class="canva-history-chips mb-3 flex flex-wrap gap-2" role="group" :aria-label="t('athlete.historyFilterGroup')">
+        <button
+          v-for="chip in statusChips"
+          :key="chip.value"
+          type="button"
+          class="canva-history-chip"
+          :class="{ 'canva-history-chip-on': statusFilter === chip.value }"
+          :aria-pressed="statusFilter === chip.value"
+          @click="statusFilter = chip.value"
+        >
+          {{ t(chip.labelKey) }}
+        </button>
+      </div>
+
+      <label class="mb-3 block">
+        <span class="sr-only">{{ t('coach.bookingsSearch') }}</span>
+        <input
+          v-model="search"
+          type="search"
+          class="neo-input w-full"
+          :placeholder="t('coach.bookingsSearch')"
+        >
+      </label>
+
+      <AppAsyncState
+        :pending="pending"
+        :error="error"
+        :empty="!items.length"
+        skeleton-variant="table"
+      >
+        <div class="flex flex-col gap-2">
+          <button
+            v-for="item in items"
+            :key="item.id"
+            type="button"
+            class="canva-finance-tx-card w-full text-start"
+            @click="openDetail(item)"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm font-bold text-brand-navy">{{ item.athleteName }}</p>
+                <span class="shrink-0 text-[11px] font-bold text-brand-gray-600">
+                  {{ bookingStatusLabel(item.status) }}
+                </span>
+              </div>
+              <p v-if="item.athletePhone" class="mt-0.5 text-xs text-brand-gray-600">
+                <bdi dir="ltr" class="tabular-nums">{{ formatPhone(item.athletePhone) }}</bdi>
+              </p>
+              <p class="mt-0.5 text-[11px] text-brand-gray-500">
+                <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(item.date) }}</bdi>
+                ·
+                <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(item.startTime, item.endTime) }}</bdi>
+                <template v-if="item.courtName"> · {{ item.courtName }}</template>
+              </p>
+              <p v-if="item.equipmentSummary" class="mt-0.5 text-[11px] font-bold text-brand-navy">
+                {{ item.equipmentSummary }}
+              </p>
+              <p class="mt-1 text-xs font-bold tabular-nums text-brand-primary">
+                {{ formatCurrency(item.amount) }}
+                <span class="ms-2 font-medium text-brand-gray-600">{{ paymentStatusLabel(item.paymentStatus) }}</span>
+              </p>
+            </div>
+          </button>
+        </div>
+      </AppAsyncState>
+    </div>
+
+    <AppModal
+      :open="Boolean(selected)"
+      patterned
+      close-icon
+      sheet
+      :title="t('coach.bookingDetailTitle')"
+      max-width-class="canva-phone-shell max-w-sm"
+      @close="closeDetail"
+    >
+      <div v-if="selected" class="space-y-1 px-1 pb-4 text-sm">
+        <div class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('coach.dashboardColStudent') }}</span>
+          <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ selected.athleteName }}</span>
+        </div>
+        <div class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('owner.guestMobile') }}</span>
+          <bdi dir="ltr" class="font-bold tabular-nums text-brand-navy">
+            {{ selected.athletePhone ? formatPhone(selected.athletePhone) : '—' }}
+          </bdi>
+        </div>
+        <div class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('coach.bookingsWhen') }}</span>
+          <span class="font-bold text-brand-navy">
+            <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(selected.date) }}</bdi>
+            ·
+            <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(selected.startTime, selected.endTime) }}</bdi>
+          </span>
+        </div>
+        <div v-if="selected.courtName || selected.clubName" class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('coach.dashboardColVenue') }}</span>
+          <span class="max-w-[60%] text-start font-bold text-brand-navy">
+            {{ [selected.clubName, selected.courtName].filter(Boolean).join(' · ') }}
+          </span>
+        </div>
+        <div class="canva-detail-row">
+          <span class="text-brand-gray-500">{{ t('owner.paymentStatusLabel') }}</span>
+          <span class="font-bold text-brand-navy">{{ paymentStatusLabel(selected.paymentStatus) }}</span>
+        </div>
+        <div class="canva-detail-row" :class="{ 'border-b-0': !selected.equipment.length }">
+          <span class="text-brand-gray-500">{{ t('owner.financeTable.income') }}</span>
+          <span class="font-bold tabular-nums text-brand-primary">{{ formatCurrency(selected.amount) }}</span>
+        </div>
+        <div v-if="selected.equipment.length" class="canva-detail-row border-b-0">
+          <span class="text-brand-gray-500">{{ t('owner.equipmentDetailLabel') }}</span>
+          <span class="max-w-[60%] whitespace-pre-line text-start font-bold text-brand-navy">
+            {{ selected.equipment.map((row) => {
+              const line = t('athlete.historyEquipmentQty', { qty: formatNumber(row.quantity), name: row.name })
+              return row.lineTotal > 0 ? `${line} · ${formatCurrency(row.lineTotal)}` : line
+            }).join('، ') }}
+          </span>
+        </div>
+
+        <NuxtLink
+          :to="scheduleLink(selected)"
+          class="canva-gate-btn-primary mt-4 block w-full text-center"
+          @click="closeDetail"
+        >
+          {{ t('coach.bookingsOpenSchedule') }}
+        </NuxtLink>
+      </div>
+    </AppModal>
+  </div>
+</template>
