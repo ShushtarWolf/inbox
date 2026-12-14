@@ -16,6 +16,14 @@ const VIEWPORTS = [
 
 const CONSECUTIVE_N = [1, 2, 3, 5] as const
 
+const TEHRAN_TZ = 'Asia/Tehran'
+
+/** Optional `E2E_FAKE_NOW_TEHRAN` ISO instant for deterministic local/CI time probes. */
+function testNow() {
+  const fake = process.env.E2E_FAKE_NOW_TEHRAN
+  return fake ? new Date(fake) : new Date()
+}
+
 function clock(value: string) {
   return String(value || '').slice(0, 5)
 }
@@ -26,10 +34,59 @@ function weekdayFromIso(iso: string) {
   return DAY_NAMES[new Date(`${iso}T12:00:00Z`).getUTCDay()] ?? 'Sun'
 }
 
-function isoAddDays(iso: string, days: number) {
-  const d = new Date(`${iso}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
+function formatTehranIso(date: Date) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TEHRAN_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+/** Product + slot search anchor (honours optional E2E_FAKE_NOW_TEHRAN). */
+function todayIsoTehran(): string {
+  return formatTehranIso(testNow())
+}
+
+/** Grid day nav must match owner calendar `today()` (always real clock). */
+function todayIsoTehranOnGrid(): string {
+  return formatTehranIso(new Date())
+}
+
+function addDaysIso(iso: string, days: number) {
+  const [y, m, d] = iso.split('-').map((part) => Number(part))
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + days))
+  return dt.toISOString().slice(0, 10)
+}
+
+function dayOffsetFromGridToday(targetIso: string) {
+  const start = todayIsoTehranOnGrid()
+  const a = new Date(`${start}T12:00:00Z`).getTime()
+  const b = new Date(`${targetIso}T12:00:00Z`).getTime()
+  return Math.round((b - a) / 86_400_000)
+}
+
+function timeToMinutes(value: string) {
+  const [h, m] = clock(value).split(':').map(Number)
+  return (h ?? 0) * 60 + (m ?? 0)
+}
+
+function nowMinutesTehran() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TEHRAN_TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(testNow()).split(':')
+  return timeToMinutes(`${parts[0]}:${parts[1]}`)
+}
+
+/** Slot start is strictly after now in Asia/Tehran (still bookable on the live grid). */
+function isSlotStartFutureInTehran(date: string, startTime: string) {
+  const today = todayIsoTehran()
+  if (date < today) return false
+  if (date > today) return true
+  return timeToMinutes(startTime) > nowMinutesTehran()
 }
 
 function seasonWizardUrl(run: { date: string; slots: CalSlot[] }) {
@@ -37,7 +94,7 @@ function seasonWizardUrl(run: { date: string; slots: CalSlot[] }) {
   const last = run.slots[run.slots.length - 1]!
   const params = new URLSearchParams({
     start: run.date,
-    finish: isoAddDays(run.date, 28),
+    finish: addDaysIso(run.date, 28),
     courtId: first.courtId || '',
     startTime: clock(first.startTime),
     endTime: clock(last.endTime),
@@ -104,10 +161,15 @@ function consecutiveChains(free: CalSlot[], count: number): CalSlot[][] {
   return chains
 }
 
+function chainSlotsAreFuture(chain: CalSlot[]) {
+  return chain.every((slot) => isSlotStartFutureInTehran(slot.date, slot.startTime))
+}
+
 async function chainOnGrid(page: Page, chain: CalSlot[]) {
   for (const slot of chain) {
     const loc = calendarSlotLocator(page, slot)
     if (await loc.count() !== 1) return false
+    if (!(await loc.isEnabled())) return false
   }
   return true
 }
@@ -118,15 +180,15 @@ async function findConsecutiveFreeRunFromApi(
   count: number,
 ): Promise<{ date: string; slots: CalSlot[] } | null> {
   if (count < 1) return null
-  const anchor = new Date()
+  const anchor = todayIsoTehran()
   for (let dayOffset = 0; dayOffset < 21; dayOffset += 1) {
-    const d = new Date(anchor)
-    d.setUTCDate(anchor.getUTCDate() + dayOffset)
-    const date = d.toISOString().slice(0, 10)
+    const date = addDaysIso(anchor, dayOffset)
     const body = await fetchOwnerCalendarDay(page, date)
     if (!body) continue
-    const free = (body.slots || []).filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
-    const chains = consecutiveChains(free, count)
+    const free = (body.slots || [])
+      .map((slot) => ({ ...slot, date: slot.date || date }))
+      .filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
+    const chains = consecutiveChains(free, count).filter(chainSlotsAreFuture)
     if (chains[0]) return { date, slots: chains[0] }
   }
   return null
@@ -138,16 +200,17 @@ async function findConsecutiveFreeRunOnGrid(
   count: number,
 ): Promise<{ date: string; slots: CalSlot[] } | null> {
   if (count < 1) return null
-  const anchor = new Date()
+  const anchor = todayIsoTehran()
   const candidates: Array<{ date: string; slots: CalSlot[] }> = []
   for (let dayOffset = 0; dayOffset < 21; dayOffset += 1) {
-    const d = new Date(anchor)
-    d.setUTCDate(anchor.getUTCDate() + dayOffset)
-    const date = d.toISOString().slice(0, 10)
+    const date = addDaysIso(anchor, dayOffset)
     const body = await fetchOwnerCalendarDay(page, date)
     if (!body) continue
-    const free = (body.slots || []).filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
+    const free = (body.slots || [])
+      .map((slot) => ({ ...slot, date: slot.date || date }))
+      .filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
     for (const slots of consecutiveChains(free, count)) {
+      if (!chainSlotsAreFuture(slots)) continue
       candidates.push({ date, slots })
     }
   }
@@ -161,18 +224,30 @@ async function findConsecutiveFreeRunOnGrid(
 }
 
 function calendarSlotLocator(page: Page, slot: CalSlot) {
-  const hour = clock(slot.startTime)
-  const byId = page.locator(`[data-owner-cal-slot="${slot.id}"]`)
-  const byCourtHour = page.locator(
-    `.canva-cal-grid-cell[data-owner-cal-court-id="${slot.courtId}"][data-owner-cal-hour="${hour}"]:not([disabled])`,
-  )
-  return byId.or(byCourtHour)
+  return page.locator(`button[data-owner-cal-slot="${slot.id}"]`)
 }
 
+/** Owner calendar ignores `?date=` — advance day nav until the grid matches the booking date. */
 async function openCalendarOnDate(page: Page, date: string) {
-  await page.goto(`/owner/calendar?date=${date}`)
+  await page.goto('/owner/calendar')
   await page.waitForURL(/\/owner\/calendar/)
   await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
+
+  const delta = dayOffsetFromGridToday(date)
+  if (delta === 0) return
+
+  const navBtn = delta > 0
+    ? page.getByRole('button', { name: 'ماه بعد' })
+    : page.getByRole('button', { name: 'ماه قبل' })
+  const steps = Math.abs(delta)
+  for (let i = 0; i < steps; i += 1) {
+    const calRefresh = page.waitForResponse(
+      (res) => res.url().includes('/api/owner/calendar') && res.request().method() === 'GET',
+      { timeout: 20_000 },
+    )
+    await navBtn.click()
+    await calRefresh
+  }
 }
 
 async function waitForReserveModalSettled(page: Page) {
@@ -206,7 +281,13 @@ async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
 
 async function goToSeasonStep2(page: Page) {
   await expect(page.locator('.season-wiz-p1')).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'بعدی', exact: true }).click()
+  await page.waitForResponse(
+    (res) => res.url().includes('/api/owner/courts') && res.ok(),
+    { timeout: 20_000 },
+  ).catch(() => {})
+  const next = page.getByRole('button', { name: 'بعدی', exact: true })
+  await next.scrollIntoViewIfNeeded()
+  await next.click()
   await expect(page.locator('.season-wiz-rule:visible').first()).toBeVisible({ timeout: 15_000 })
 }
 
