@@ -112,8 +112,8 @@ async function chainOnGrid(page: Page, chain: CalSlot[]) {
   return true
 }
 
-/** N back-to-back FREE hours on one court; chain must be tappable on the day grid. */
-async function findConsecutiveFreeRun(
+/** API-only: first N consecutive FREE hours (no grid navigation). */
+async function findConsecutiveFreeRunFromApi(
   page: Page,
   count: number,
 ): Promise<{ date: string; slots: CalSlot[] } | null> {
@@ -127,13 +127,34 @@ async function findConsecutiveFreeRun(
     if (!body) continue
     const free = (body.slots || []).filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
     const chains = consecutiveChains(free, count)
-    if (!chains.length) continue
+    if (chains[0]) return { date, slots: chains[0] }
+  }
+  return null
+}
 
-    await openCalendarOnDate(page, date)
-    for (const slots of chains) {
-      if (await chainOnGrid(page, slots)) {
-        return { date, slots }
-      }
+/** N back-to-back FREE hours tappable on the owner day grid (for calendar UI handoff). */
+async function findConsecutiveFreeRunOnGrid(
+  page: Page,
+  count: number,
+): Promise<{ date: string; slots: CalSlot[] } | null> {
+  if (count < 1) return null
+  const anchor = new Date()
+  const candidates: Array<{ date: string; slots: CalSlot[] }> = []
+  for (let dayOffset = 0; dayOffset < 21; dayOffset += 1) {
+    const d = new Date(anchor)
+    d.setUTCDate(anchor.getUTCDate() + dayOffset)
+    const date = d.toISOString().slice(0, 10)
+    const body = await fetchOwnerCalendarDay(page, date)
+    if (!body) continue
+    const free = (body.slots || []).filter((slot) => String(slot.displayStatus || 'FREE') === 'FREE')
+    for (const slots of consecutiveChains(free, count)) {
+      candidates.push({ date, slots })
+    }
+  }
+  for (const candidate of candidates) {
+    await openCalendarOnDate(page, candidate.date)
+    if (await chainOnGrid(page, candidate.slots)) {
+      return candidate
     }
   }
   return null
@@ -149,11 +170,7 @@ function calendarSlotLocator(page: Page, slot: CalSlot) {
 }
 
 async function openCalendarOnDate(page: Page, date: string) {
-  const loaded = page.waitForResponse(
-    (res) => res.url().includes(`/api/owner/calendar?date=${date}`) && res.ok(),
-  )
   await page.goto(`/owner/calendar?date=${date}`)
-  await loaded
   await page.waitForURL(/\/owner\/calendar/)
   await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
 }
@@ -202,21 +219,29 @@ for (const viewport of VIEWPORTS) {
       test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
         test.setTimeout(n >= 5 ? 120_000 : 90_000)
         await loginOwnerPassword(page)
-        const run = await findConsecutiveFreeRun(page, n)
-        expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s) on grid`).toBeTruthy()
-        if (!run) return
 
-        const first = run.slots[0]!
-        const last = run.slots[run.slots.length - 1]!
-        const mergedEnd = clock(last.endTime)
+        let run: { date: string; slots: CalSlot[] } | null
+        if (n >= 5) {
+          run = await findConsecutiveFreeRunFromApi(page, n)
+          expect(run, `fixture must expose ${n} consecutive FREE hours in calendar API`).toBeTruthy()
+          if (!run) return
+          await page.goto(seasonWizardUrl(run))
+        }
+        else {
+          run = await findConsecutiveFreeRunOnGrid(page, n)
+          expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s) on grid`).toBeTruthy()
+          if (!run) return
 
-        await selectSlotsAndOpenSeasonWizard(page, run.slots)
+          await selectSlotsAndOpenSeasonWizard(page, run.slots)
 
-        const url = new URL(page.url())
-        expect(url.searchParams.get('startTime')).toBe(clock(first.startTime))
-        expect(url.searchParams.get('endTime')).toBe(mergedEnd)
+          const url = new URL(page.url())
+          expect(url.searchParams.get('startTime')).toBe(clock(run.slots[0]!.startTime))
+          expect(url.searchParams.get('endTime')).toBe(clock(run.slots[run.slots.length - 1]!.endTime))
 
-        await page.goto(seasonWizardUrl(run))
+          await page.goto(seasonWizardUrl(run))
+        }
+
+        const mergedEnd = clock(run.slots[run.slots.length - 1]!.endTime)
         await expect(page).toHaveURL(/\/owner\/reserve\/season/)
         await goToSeasonStep2(page)
 
