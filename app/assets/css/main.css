@@ -2985,6 +2985,10 @@
     color: #2c2c2a;
     box-shadow: inset -4px 0 0 #b68a3b;
   }
+  /* Accent only — unpaid / IPG / cash fills stay from channel classes. */
+  .canva-cal-grid-cell.slot-reserved-club {
+    box-shadow: inset -4px 0 0 #4A1420;
+  }
   .canva-cal-grid-cell.slot-blocked {
     background: var(--sz-cal-grid-blocked);
     color: #fff;
@@ -3046,6 +3050,10 @@
   }
   .canva-cal-grid-cell-bar-reserved-coach {
     background: #b68a3b;
+  }
+  /* Desk / owner-made reserve — brand schedule.clubBooking */
+  .canva-cal-grid-cell-bar-reserved-club {
+    background: #4A1420;
   }
   .canva-cal-grid-cell-bar-pending {
     background: #E8B84A;
