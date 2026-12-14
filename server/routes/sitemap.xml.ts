@@ -1,7 +1,7 @@
 import { PUBLIC_CLUB_DIRECTORY_WHERE } from '#shared/clubDirectory.ts'
 import { listGeoSportHubPaths } from '#shared/geoSportHubs.ts'
 import { PUBLIC_SKILL_ASSESSMENT_SLUGS } from '#shared/skillAssessment.ts'
-import { slugify } from '../utils/slug'
+import { assignPublicCoachSlugs, coachPublicPathSegment } from '../utils/coachPublicSlug'
 
 function siteUrl() {
   return (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
@@ -15,11 +15,8 @@ function urlEntry(loc: string, changefreq = 'weekly', priority = '0.8') {
   </url>`
 }
 
-function coachPublicPath(coach: { id: string; nameEn: string }) {
-  const slug = slugify(coach.nameEn)
-  // Prefer slug URLs that match the public catalog links; fall back to id if slugify is empty/default.
-  if (slug && slug !== 'club') return `/coaches/${slug}`
-  return `/coaches/${coach.id}`
+function coachPublicPath(coach: { id: string; nameEn: string }, slugMap: Map<string, string>) {
+  return `/coaches/${coachPublicPathSegment(coach, slugMap)}`
 }
 
 export default defineEventHandler(async (event) => {
@@ -62,13 +59,14 @@ export default defineEventHandler(async (event) => {
         orderBy: { nameEn: 'asc' },
       })
 
+  const coachSlugMap = assignPublicCoachSlugs(coaches)
   const hubPaths = listGeoSportHubPaths()
 
   const urls = [
     ...staticPaths.map(({ path, changefreq, priority }) => urlEntry(path, changefreq, priority)),
     ...hubPaths.map((path) => urlEntry(path, 'weekly', '0.85')),
     ...clubs.map((club) => urlEntry(`/clubs/${club.slug}`, 'weekly', '0.8')),
-    ...coaches.map((coach) => urlEntry(coachPublicPath(coach), 'weekly', '0.7')),
+    ...coaches.map((coach) => urlEntry(coachPublicPath(coach, coachSlugMap), 'weekly', '0.7')),
   ]
 
   return `<?xml version="1.0" encoding="UTF-8"?>
