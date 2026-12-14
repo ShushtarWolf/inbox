@@ -19,8 +19,16 @@ import {
   notifyAdminSms,
   notifyAdminSupportTicket,
   notifyAdminWithdrawRequest,
+  scheduleAdminShebaChangeAlert,
   withdrawFinanceAlertPhones,
 } from './adminNotify'
+
+const prismaClubFindUnique = vi.fn()
+const prismaUserFindUnique = vi.fn()
+vi.stubGlobal('prisma', {
+  club: { findUnique: prismaClubFindUnique },
+  user: { findUnique: prismaUserFindUnique },
+})
 
 describe('adminNotify', () => {
   beforeEach(() => {
@@ -92,6 +100,19 @@ describe('adminNotify', () => {
     await vi.waitFor(() => {
       expect(sendNotification).toHaveBeenCalledTimes(1)
     })
+  })
+
+  it('swallows errors from sheba alert display-name lookup', async () => {
+    prismaClubFindUnique.mockRejectedValue(new Error('db down'))
+    expect(() => scheduleAdminShebaChangeAlert({
+      requestId: 'req-1',
+      subject: 'CLUB',
+      clubId: 'club-1',
+    })).not.toThrow()
+    await vi.waitFor(() => {
+      expect(prismaClubFindUnique).toHaveBeenCalled()
+    })
+    expect(sendNotification).not.toHaveBeenCalled()
   })
 
   it('routes withdraw alerts to platform admin phones only', async () => {

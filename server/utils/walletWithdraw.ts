@@ -3,7 +3,6 @@ import {
   clampAthleteWithdrawAmount,
 } from '#shared/athleteCashOut.ts'
 import { tehranDayStartUtc } from '#shared/localDate.ts'
-import { formatUserDisplayName } from '#shared/userName.ts'
 import {
   resolveWithdrawRail,
   type BankWithdrawRail,
@@ -17,7 +16,7 @@ import {
   unlockEligibleWalletSettlements,
   unlockWalletLocked,
 } from './wallet'
-import { notifyAdminWithdrawRequest } from './adminNotify'
+import { scheduleAdminWithdrawRequestAlert } from './adminNotify'
 import { notifyUserWithdrawPaid } from './withdrawPaidNotify'
 
 export type BankWithdrawKind = BankWithdrawRail
@@ -170,24 +169,13 @@ export async function requestUserWithdraw(options: {
     return { request, rail, created: true as const }
   }).then(async ({ request, rail, created }) => {
     if (!created) return request
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: options.userId },
-        select: { name: true, nameFamily: true, phone: true },
-      })
-      const displayName = formatUserDisplayName(user?.name, user?.nameFamily)
-      await notifyAdminWithdrawRequest({
-        kind: rail === 'coach' ? 'coach' : 'athlete',
-        amount: request.amount,
-        sheba: request.shebaSnapshot,
-        userName: displayName || user?.name || '',
-        userPhone: user?.phone || '',
-        requestId: request.id,
-      })
-    }
-    catch (err) {
-      console.error('[walletWithdraw:adminSms]', request.id, err)
-    }
+    scheduleAdminWithdrawRequestAlert({
+      kind: rail === 'coach' ? 'coach' : 'athlete',
+      amount: request.amount,
+      sheba: request.shebaSnapshot,
+      requestId: request.id,
+      userId: options.userId,
+    })
     return request
   })
 }

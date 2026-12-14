@@ -289,6 +289,85 @@ export function notifyAdminShebaChange(opts: {
   )
 }
 
+/** Non-blocking: resolve display name then alert; never throws to callers. */
+export function scheduleAdminShebaChangeAlert(opts: {
+  requestId: string
+  subject: 'CLUB' | 'USER'
+  clubId?: string
+  userId?: string
+}) {
+  void (async () => {
+    try {
+      let subjectName = ''
+      if (opts.subject === 'CLUB' && opts.clubId) {
+        const row = await prisma.club.findUnique({
+          where: { id: opts.clubId },
+          select: { nameFa: true, nameEn: true },
+        })
+        subjectName = row?.nameFa || row?.nameEn || ''
+      }
+      else if (opts.userId) {
+        const row = await prisma.user.findUnique({
+          where: { id: opts.userId },
+          select: { name: true },
+        })
+        subjectName = row?.name || ''
+      }
+      notifyAdminShebaChange({
+        requestId: opts.requestId,
+        subject: opts.subject,
+        subjectName,
+      })
+    }
+    catch (err) {
+      console.error('[adminNotify:shebaSchedule]', opts.requestId, err)
+    }
+  })()
+}
+
+/** Non-blocking withdraw alert with optional display-name lookup; never throws to callers. */
+export function scheduleAdminWithdrawRequestAlert(opts: {
+  kind: 'club' | 'athlete' | 'coach' | string
+  amount: number
+  sheba?: string | null
+  requestId: string
+  clubId?: string
+  userId?: string
+}) {
+  void (async () => {
+    try {
+      let clubName = ''
+      let userName = ''
+      if (opts.clubId) {
+        const club = await prisma.club.findUnique({
+          where: { id: opts.clubId },
+          select: { nameFa: true, nameEn: true },
+        })
+        clubName = club?.nameFa || club?.nameEn || ''
+      }
+      if (opts.userId) {
+        const user = await prisma.user.findUnique({
+          where: { id: opts.userId },
+          select: { name: true, nameFamily: true },
+        })
+        userName = [user?.name, user?.nameFamily].filter(Boolean).join(' ').trim()
+      }
+      notifyAdminWithdrawRequest({
+        kind: opts.kind,
+        amount: opts.amount,
+        sheba: opts.sheba,
+        clubName: clubName || undefined,
+        clubId: opts.clubId,
+        userName: userName || undefined,
+        requestId: opts.requestId,
+      })
+    }
+    catch (err) {
+      console.error('[adminNotify:withdrawSchedule]', opts.requestId, err)
+    }
+  })()
+}
+
 export function notifyAdminMoneyOps(opts: {
   label: string
   detail?: string

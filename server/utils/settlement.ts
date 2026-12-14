@@ -30,7 +30,7 @@ import {
   type ClubPendingReleaseRow,
 } from './settlementBreakdown.ts'
 import { applyDebtAwareWithdrawCeiling, computeWithdrawableBalance, sumWithdrawnViaRail } from '#shared/walletTopUp.ts'
-import { notifyAdminWithdrawRequest } from './adminNotify'
+import { scheduleAdminWithdrawRequestAlert } from './adminNotify'
 import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
@@ -1435,22 +1435,13 @@ export async function requestClubWithdraw(options: {
     return { request, created: true as const }
   }).then(async ({ request, created }) => {
     if (!created) return request
-    try {
-      const club = await prisma.club.findUnique({
-        where: { id: options.clubId },
-        select: { nameFa: true, nameEn: true },
-      })
-      await notifyAdminWithdrawRequest({
-        kind: 'club',
-        amount: request.amount,
-        sheba: request.shebaSnapshot,
-        clubName: club?.nameFa || club?.nameEn || '',
-        clubId: options.clubId,
-        requestId: request.id,
-      })
-    } catch (err) {
-      console.error('[settlement:adminWithdrawSms]', request.id, err)
-    }
+    scheduleAdminWithdrawRequestAlert({
+      kind: 'club',
+      amount: request.amount,
+      sheba: request.shebaSnapshot,
+      requestId: request.id,
+      clubId: options.clubId,
+    })
     return request
   })
 }
