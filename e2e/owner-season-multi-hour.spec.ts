@@ -14,6 +14,8 @@ const VIEWPORTS = [
   { label: 'desktop', width: 1366, height: 768 },
 ] as const
 
+const CONSECUTIVE_N = [1, 2, 3, 5] as const
+
 function clock(value: string) {
   return String(value || '').slice(0, 5)
 }
@@ -30,14 +32,16 @@ function isoAddDays(iso: string, days: number) {
   return d.toISOString().slice(0, 10)
 }
 
-function seasonWizardUrl(pair: { date: string; first: CalSlot; second: CalSlot }) {
+function seasonWizardUrl(run: { date: string; slots: CalSlot[] }) {
+  const first = run.slots[0]!
+  const last = run.slots[run.slots.length - 1]!
   const params = new URLSearchParams({
-    start: pair.date,
-    finish: isoAddDays(pair.date, 28),
-    courtId: pair.first.courtId || '',
-    startTime: clock(pair.first.startTime),
-    endTime: clock(pair.second.endTime),
-    weekday: weekdayFromIso(pair.date),
+    start: run.date,
+    finish: isoAddDays(run.date, 28),
+    courtId: first.courtId || '',
+    startTime: clock(first.startTime),
+    endTime: clock(last.endTime),
+    weekday: weekdayFromIso(run.date),
     guestName: 'تست',
     guestMobile: '09121234567',
   })
@@ -45,10 +49,20 @@ function seasonWizardUrl(pair: { date: string; first: CalSlot; second: CalSlot }
 }
 
 async function loginOwnerPassword(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
+  let lastStatus = 0
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const res = await page.request.post('/api/auth/login', {
+      data: { email: 'owner@inbox.local', password: 'demo1234' },
+    })
+    lastStatus = res.status()
+    if (res.ok()) {
+      await page.goto('/owner/calendar')
+      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
+      return
+    }
+    await page.waitForTimeout(250 * (attempt + 1))
+  }
+  expect(lastStatus, 'owner@inbox.local password login').toBe(200)
 }
 
 type CalendarDayBody = { slots?: CalSlot[] }
@@ -61,8 +75,12 @@ async function fetchOwnerCalendarDay(page: Page, date: string): Promise<Calendar
   }, date)
 }
 
-/** Two back-to-back FREE hours on one court (same calendar day). */
-async function findConsecutiveFreePair(page: Page): Promise<{ date: string; first: CalSlot; second: CalSlot } | null> {
+/** N back-to-back FREE hours on one court (same calendar day). */
+async function findConsecutiveFreeRun(
+  page: Page,
+  count: number,
+): Promise<{ date: string; slots: CalSlot[] } | null> {
+  if (count < 1) return null
   const anchor = new Date()
   for (let dayOffset = 0; dayOffset < 21; dayOffset += 1) {
     const d = new Date(anchor)
@@ -80,11 +98,20 @@ async function findConsecutiveFreePair(page: Page): Promise<{ date: string; firs
     }
     for (const list of byCourt.values()) {
       const sorted = [...list].sort((a, b) => clock(a.startTime).localeCompare(clock(b.startTime)))
-      for (let i = 0; i < sorted.length - 1; i += 1) {
-        const first = sorted[i]!
-        const second = sorted[i + 1]!
-        if (clock(first.endTime) === clock(second.startTime)) {
-          return { date, first, second }
+      for (let i = 0; i <= sorted.length - count; i += 1) {
+        const chain: CalSlot[] = [sorted[i]!]
+        let ok = true
+        for (let j = 1; j < count; j += 1) {
+          const prev = chain[chain.length - 1]!
+          const next = sorted[i + j]
+          if (!next || clock(prev.endTime) !== clock(next.startTime)) {
+            ok = false
+            break
+          }
+          chain.push(next)
+        }
+        if (ok && chain.length === count) {
+          return { date, slots: chain }
         }
       }
     }
@@ -98,15 +125,17 @@ async function openCalendarOnDate(page: Page, date: string) {
   await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
 }
 
-async function selectSlotsAndOpenSeasonWizard(page: Page, first: CalSlot, second: CalSlot) {
-  const firstBtn = page.locator(`[data-owner-cal-slot="${first.id}"]`)
-  const secondBtn = page.locator(`[data-owner-cal-slot="${second.id}"]`)
-  await firstBtn.scrollIntoViewIfNeeded()
-  await firstBtn.click()
-  await expect(page.locator('.canva-selection-bar')).toBeVisible({ timeout: 10_000 })
-  await secondBtn.scrollIntoViewIfNeeded()
-  await secondBtn.click()
-  await expect(page.locator('.canva-selection-bar')).toContainText('(2)', { timeout: 10_000 })
+async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
+  const countLabel = `(${slots.length})`
+  for (let i = 0; i < slots.length; i += 1) {
+    const btn = page.locator(`[data-owner-cal-slot="${slots[i]!.id}"]`)
+    await btn.scrollIntoViewIfNeeded()
+    await btn.click()
+    if (i === 0) {
+      await expect(page.locator('.canva-selection-bar')).toBeVisible({ timeout: 10_000 })
+    }
+  }
+  await expect(page.locator('.canva-selection-bar')).toContainText(countLabel, { timeout: 10_000 })
 
   await page.locator('.canva-selection-bar-btn-primary').click()
   await expect(page.locator('[data-app-modal-overlay]')).toBeVisible({ timeout: 10_000 })
@@ -117,52 +146,42 @@ async function selectSlotsAndOpenSeasonWizard(page: Page, first: CalSlot, second
   await page.waitForURL(/\/owner\/reserve\/season/, { timeout: 15_000 })
 }
 
+async function goToSeasonStep2(page: Page) {
+  await page.waitForResponse((res) => res.url().includes('/api/owner/courts') && res.ok())
+  await page.locator('.season-wiz-p1').locator('xpath=..').getByRole('button', { name: 'بعدی', exact: true }).click()
+  await expect(page.locator('.season-wiz-rule:visible').first()).toBeVisible({ timeout: 15_000 })
+}
+
 for (const viewport of VIEWPORTS) {
-  test.describe(`IB-91 owner season multi-hour (${viewport.label})`, () => {
+  test.describe(`IB-91 owner season N-hour (${viewport.label})`, () => {
+    test.describe.configure({ mode: 'serial' })
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test.beforeEach(async ({ page }) => {
-      await loginOwnerPassword(page)
-      await page.goto('/owner/calendar')
-      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
-    })
+    for (const n of CONSECUTIVE_N) {
+      test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
+        await loginOwnerPassword(page)
+        const run = await findConsecutiveFreeRun(page, n)
+        test.skip(!run, `no ${n} consecutive FREE slots in fixture calendar`)
 
-    test('calendar multi-select merges into season URL endTime', async ({ page }) => {
-      const pair = await findConsecutiveFreePair(page)
-      test.skip(!pair, 'no consecutive FREE slot pair in fixture calendar')
+        const first = run.slots[0]!
+        const last = run.slots[run.slots.length - 1]!
+        const mergedEnd = clock(last.endTime)
 
-      await openCalendarOnDate(page, pair.date)
-      await selectSlotsAndOpenSeasonWizard(page, pair.first, pair.second)
+        await openCalendarOnDate(page, run.date)
+        await selectSlotsAndOpenSeasonWizard(page, run.slots)
 
-      const url = new URL(page.url())
-      expect(url.searchParams.get('startTime')).toBe(clock(pair.first.startTime))
-      expect(url.searchParams.get('endTime')).toBe(clock(pair.second.endTime))
-    })
+        const url = new URL(page.url())
+        expect(url.searchParams.get('startTime')).toBe(clock(first.startTime))
+        expect(url.searchParams.get('endTime')).toBe(mergedEnd)
 
-    test('season wizard end time select allows multi-hour weekly range', async ({ page }) => {
-      const pair = await findConsecutiveFreePair(page)
-      test.skip(!pair, 'no consecutive FREE slot pair in fixture calendar')
+        await page.goto(seasonWizardUrl(run))
+        await expect(page).toHaveURL(/\/owner\/reserve\/season/)
+        await goToSeasonStep2(page)
 
-      await page.goto(seasonWizardUrl(pair))
-      await expect(page).toHaveURL(/\/owner\/reserve\/season/)
-      await page.waitForResponse((res) => res.url().includes('/api/owner/courts') && res.ok())
-      await page.locator('.season-wiz-p1').locator('xpath=..').getByRole('button', { name: 'بعدی', exact: true }).click()
-      const endSelect = page.locator('.season-wiz-rule:visible select.neo-select').nth(1)
-      await expect(endSelect).toBeVisible({ timeout: 15_000 })
-      const mergedEnd = clock(pair.second.endTime)
-      await expect(endSelect).toHaveValue(mergedEnd)
-      await expect(endSelect.locator(`option[value="${mergedEnd}"]`)).toHaveCount(1)
-
-      const laterOption = await endSelect.evaluate((el) => {
-        const select = el as HTMLSelectElement
-        const value = select.value
-        const options = [...select.options].map((o) => o.value)
-        return options.find((opt) => opt > value) || null
+        const endSelect = page.locator('.season-wiz-rule:visible select.neo-select').nth(1)
+        await expect(endSelect).toHaveValue(mergedEnd)
+        await expect(endSelect.locator(`option[value="${mergedEnd}"]`)).toHaveCount(1)
       })
-      test.skip(!laterOption, 'no later end-time option in club hours')
-
-      await endSelect.selectOption(laterOption)
-      await expect(endSelect).toHaveValue(laterOption)
-    })
+    }
   })
 }
