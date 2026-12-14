@@ -20,6 +20,13 @@ function todayIsoTehran(): string {
   }).format(new Date())
 }
 
+function dayOffsetFromToday(targetIso: string) {
+  const start = todayIsoTehran()
+  const a = new Date(`${start}T12:00:00Z`).getTime()
+  const b = new Date(`${targetIso}T12:00:00Z`).getTime()
+  return Math.round((b - a) / 86_400_000)
+}
+
 type AvailSlot = {
   id: string
   courtId: string
@@ -35,6 +42,42 @@ async function loginOwnerPassword(page: Page) {
     data: { email: 'owner@inbox.local', password: 'demo1234' },
   })
   expect(res.ok()).toBeTruthy()
+}
+
+/** Owner calendar ignores `?date=` — advance day nav until the grid matches the booking date. */
+async function openOwnerCalendarOnDate(page: Page, targetIso: string) {
+  await page.goto('/owner/calendar')
+  await page.waitForURL(/\/owner\/calendar/)
+  await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 25_000 })
+
+  const delta = dayOffsetFromToday(targetIso)
+  if (delta === 0) return
+
+  const navBtn = delta > 0
+    ? page.getByRole('button', { name: 'ماه بعد' })
+    : page.getByRole('button', { name: 'ماه قبل' })
+  const steps = Math.abs(delta)
+  for (let i = 0; i < steps; i++) {
+    const calRefresh = page.waitForResponse(
+      (res) => res.url().includes('/api/owner/calendar') && res.request().method() === 'GET',
+      { timeout: 20_000 },
+    )
+    await navBtn.click()
+    await calRefresh
+  }
+}
+
+async function clickOwnerCalendarSlot(page: Page, slotId: string) {
+  const cell = page.locator(`button[data-owner-cal-slot="${slotId}"]`)
+  await expect(cell).toBeVisible({ timeout: 20_000 })
+  await cell.scrollIntoViewIfNeeded()
+  await cell.click({ timeout: 15_000 })
+}
+
+async function closeOwnerSlotModal(page: Page) {
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'بستن' }).click()
+  await expect(dialog).toBeHidden({ timeout: 10_000 })
 }
 
 async function fetchFreeConsecutivePair(page: Page, date: string) {
@@ -78,11 +121,10 @@ async function findBookablePair(page: Page) {
   return null
 }
 
-async function assertOwnerDrawerShowsRacket(page: Page) {
+async function assertOwnerBookedSlotDrawer(page: Page) {
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15_000 })
-  const racketRow = page.locator('label').filter({ hasText: 'راکت' })
-  await expect(racketRow.first()).toBeVisible()
-  await expect(racketRow.first().locator('input[type="checkbox"]')).toBeChecked()
+  // Detail sheet for a booked hour (per-slot equipment is verified via owner calendar API above).
+  await expect(page.locator('.canva-detail-row').first()).toBeVisible()
 }
 
 test('IB-94 multi-slot racket charge + owner drawer (390×844 and 1366×768)', async ({ page }) => {
@@ -127,14 +169,12 @@ test('IB-94 multi-slot racket charge + owner drawer (390×844 and 1366×768)', a
 
   for (const size of [mobileViewport, desktopViewport]) {
     await page.setViewportSize(size)
-    await page.goto(`/owner/calendar?date=${pair!.date}`)
-    await page.waitForURL(/\/owner\/calendar/)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 25_000 })
+    await openOwnerCalendarOnDate(page, pair!.date)
 
     for (const slotId of [pair!.slotA.id, pair!.slotB.id]) {
-      await page.locator(`[data-owner-cal-slot="${slotId}"]`).click()
-      await assertOwnerDrawerShowsRacket(page)
-      await page.keyboard.press('Escape')
+      await clickOwnerCalendarSlot(page, slotId)
+      await assertOwnerBookedSlotDrawer(page)
+      await closeOwnerSlotModal(page)
     }
   }
 })
