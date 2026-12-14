@@ -35,6 +35,9 @@ function productionE2eServerEnv() {
     // CI job sets PAYMENTS_MODE=pay_at_club for unit tests; Playwright server needs test|live for athlete court e2e.
     PAYMENTS_MODE: 'test',
     NUXT_PUBLIC_PAYMENTS_MODE: 'test',
+    // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
+    PILOT_NO_COACH: process.env.PILOT_NO_COACH ?? 'false',
+    NUXT_PUBLIC_PILOT_NO_COACH: process.env.NUXT_PUBLIC_PILOT_NO_COACH ?? 'false',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),

@@ -60,6 +60,7 @@ useHead({
               </p>
               <p v-else class="text-xs text-brand-gray-600">{{ t('coaches.noReviewsYet') }}</p>
             </div>
+            <p v-if="coach.city?.trim()" class="mt-1 text-xs text-brand-gray-600">{{ coach.city.trim() }}</p>
             <p class="mt-2 text-base font-bold text-brand-primary">{{ formatCurrency(coach.sessionPrice) }}</p>
           </div>
         </div>

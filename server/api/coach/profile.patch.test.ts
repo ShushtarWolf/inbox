@@ -63,4 +63,15 @@ describe('coach/profile.patch validation before persist', () => {
     )
     expect(coachUpdate).toHaveBeenCalled()
   })
+
+  it('persists coach city when provided', async () => {
+    vi.stubGlobal('readBody', async () => ({ city: 'شیراز' }))
+    const { default: handler } = await import('./profile.patch')
+    await handler({} as never)
+    expect(coachUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ city: 'شیراز' }),
+      }),
+    )
+  })
 })

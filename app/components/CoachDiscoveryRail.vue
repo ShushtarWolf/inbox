@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCoachCardMeta } from '#shared/coachDisplay.ts'
 import { translateCoachSpecialty } from '#shared/coachSpecialty.ts'
 
 type CoachRailItem = {
@@ -34,11 +35,12 @@ function coachHref(coach: CoachRailItem) {
 }
 
 function coachMeta(coach: CoachRailItem) {
-  const city = coach.city || 'تهران'
-  if (coach.reviewCount && coach.rating != null) {
-    return `${city} · ${coach.rating.toFixed(1)} ★`
-  }
-  return city
+  return formatCoachCardMeta({
+    city: coach.city,
+    rating: coach.rating,
+    reviewCount: coach.reviewCount,
+    noReviewsLabel: t('coaches.noReviewsYet'),
+  })
 }
 
 function specialtyLine(coach: CoachRailItem) {

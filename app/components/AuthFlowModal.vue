@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AuthFlowRole, AuthWelcomeVariant } from '~/composables/useAuthFlow'
+import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
 import { isAuthProtectedPath } from '#shared/returnTo.ts'
 import { startSmsOtpAutofill } from '~/composables/useSmsOtpAutofill'
 import { extractHttpError, fetchErrorMessage } from '~/composables/useFetchError'
@@ -32,6 +33,7 @@ const password = ref('')
 const gender = ref<'MALE' | 'FEMALE' | ''>('')
 const clubNameFa = ref('')
 const addressFa = ref('')
+const coachCity = ref('')
 const sport = ref<'padel' | 'tennis' | 'both'>('padel')
 const sessionPrice = ref('')
 const experienceYears = ref<2 | 4 | 6>(4)
@@ -182,6 +184,7 @@ function resetForm() {
   gender.value = ''
   clubNameFa.value = ''
   addressFa.value = ''
+  coachCity.value = ''
   sport.value = 'padel'
   sessionPrice.value = ''
   experienceYears.value = 4
@@ -492,6 +495,7 @@ async function registerWithPassword() {
           sessionPrice: parsedSessionPrice(),
           sport: sport.value,
           experienceYears: experienceYears.value,
+          city: coachCity.value.trim() || undefined,
           credentialUrls: credentialUrls.value.length ? credentialUrls.value : undefined,
           returnTo: returnPath,
         },
@@ -580,6 +584,7 @@ async function requestOtp() {
           : undefined,
         sessionPrice: purpose.value === 'register' && role.value === 'COACH' ? parsedSessionPrice() : undefined,
         experienceYears: purpose.value === 'register' && role.value === 'COACH' ? experienceYears.value : undefined,
+        city: purpose.value === 'register' && role.value === 'COACH' ? (coachCity.value.trim() || undefined) : undefined,
         credentialUrls: purpose.value === 'register'
           && (role.value === 'CLUB_ADMIN' || role.value === 'COACH')
           && credentialUrls.value.length
@@ -1054,6 +1059,18 @@ onMounted(() => {
                 required
               />
             </AppFormField>
+            <AppFormField field-id="auth-otp-coach-city" :label="t('admin.city')">
+              <select id="auth-otp-coach-city" v-model="coachCity" class="neo-select bg-white/95">
+                <option value="">{{ t('coach.cityUnset') }}</option>
+                <option
+                  v-for="opt in IRAN_CITY_OPTIONS"
+                  :key="opt.key"
+                  :value="opt.value"
+                >
+                  {{ t(`clubs.cityOptions.${opt.key}`) }}
+                </option>
+              </select>
+            </AppFormField>
             <AppFormField field-id="auth-otp-coach-price" :label="t('auth.coachSessionPrice')" numeric>
               <input
                 id="auth-otp-coach-price"
@@ -1291,6 +1308,18 @@ onMounted(() => {
                 autocomplete="tel"
                 :readonly="phoneLocked"
               />
+            </AppFormField>
+            <AppFormField field-id="auth-coach-city" :label="t('admin.city')">
+              <select id="auth-coach-city" v-model="coachCity" class="neo-select bg-white/95">
+                <option value="">{{ t('coach.cityUnset') }}</option>
+                <option
+                  v-for="opt in IRAN_CITY_OPTIONS"
+                  :key="opt.key"
+                  :value="opt.value"
+                >
+                  {{ t(`clubs.cityOptions.${opt.key}`) }}
+                </option>
+              </select>
             </AppFormField>
             <AppFormField field-id="auth-coach-price" :label="t('auth.coachSessionPrice')" numeric>
               <input

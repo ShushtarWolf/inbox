@@ -83,7 +83,7 @@ export default defineEventHandler(async (event) => {
     })
     if (type === 'COACH') {
       await tx.coach.create({
-        data: { nameFa: displayName, nameEn: displayName, city: 'تهران', sportId: sport.id, userId: created.id },
+        data: { nameFa: displayName, nameEn: displayName, city: null, sportId: sport.id, userId: created.id },
       })
       return { user: created, club: null as null | { id: string; slug: string; nameFa: string } }
     }

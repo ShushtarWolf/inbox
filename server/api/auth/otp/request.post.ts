@@ -74,7 +74,9 @@ export default defineEventHandler(async (event) => {
             nameFamily: body.nameFamily?.trim() || '',
             gender,
             clubNameFa: body.clubNameFa?.trim(),
-            city: body.city?.trim() || 'تهران',
+            city: role === 'COACH'
+              ? (body.city?.trim() || undefined)
+              : (body.city?.trim() || 'تهران'),
             addressFa: body.addressFa?.trim(),
             sport: body.sport,
             courtCount: body.courtCount,

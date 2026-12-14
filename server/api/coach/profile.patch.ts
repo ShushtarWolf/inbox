@@ -1,3 +1,4 @@
+import { normalizeCoachCity } from '#shared/iranCityOptions.ts'
 import { toSessionUser } from '../../utils/auth'
 
 function isValidMediaUrl(url: string) {
@@ -17,6 +18,7 @@ export default defineEventHandler(async (event) => {
     locale?: string
     credentials?: string[]
     isBookable?: boolean
+    city?: string | null
   }>(event)
 
   const photo = body.photo !== undefined ? (body.photo?.trim() || null) : undefined
@@ -36,6 +38,7 @@ export default defineEventHandler(async (event) => {
     photo,
     credentialsJson: body.credentials !== undefined ? JSON.stringify(body.credentials) : undefined,
     isBookable: body.isBookable !== undefined ? Boolean(body.isBookable) : undefined,
+    city: body.city !== undefined ? normalizeCoachCity(body.city) : undefined,
   }
 
   const updatedCoach = await prisma.$transaction(async (tx) => {
