@@ -1,10 +1,12 @@
 import {
   buildSeasonRegisteredSessionCountMaps,
+  isSeriesPaymentGroup,
   parseSeriesPaymentMeta,
   resolveSeasonSessionCountForDisplay,
   seriesRegisteredSessionCount,
 } from '#shared/athleteSeason.ts'
 import { countsTowardRevenue, financeSessionValue, isUnpaidPaymentStatus } from '#shared/bookingPayment.ts'
+import { seriesSessionIncomeShare } from '#shared/ownerSlotIncome.ts'
 import { financeLedgerIncomeAmount } from '#shared/financeLedgerIncome.ts'
 import { parsePaymentMetadata, readDeskCashReturn } from '#shared/cancelRefund.ts'
 import { resolveFinanceDiscount } from '#shared/financeDiscount.ts'
@@ -192,12 +194,29 @@ export default defineEventHandler(async (event) => {
     return financeLedgerIncomeAmount(seat.status || '', seat.payment, seat.price)
   }
 
-  /** Ops-only list value — never folded into collected income. */
+  /**
+   * Ops-only per-session value — never folded into collected income totals.
+   * For PAID multi-hour groups, prefer the kept per-session share (student / partial
+   * cancel) over raw list sessionPrice so the sheet matches what the guest paid.
+   */
   function sessionValueOf(
-    payment: { metadataJson?: string | null } | null | undefined,
+    payment: { amount?: number; status?: string | null; metadataJson?: string | null } | null | undefined,
     listPrice: number,
+    coverPayment?: { amount: number; status?: string | null; metadataJson?: string | null } | null,
   ) {
-    return financeSessionValue(parseSeriesPaymentMeta(payment?.metadataJson).sessionPrice, listPrice)
+    const meta = parseSeriesPaymentMeta(payment?.metadataJson)
+    if (payment?.status === 'PAID' && (payment.amount || 0) <= 0 && coverPayment?.status === 'PAID') {
+      return seriesSessionIncomeShare(coverPayment)
+    }
+    if (
+      payment?.status === 'PAID'
+      && (payment.amount || 0) > 0
+      && isSeriesPaymentGroup(meta)
+      && seriesRegisteredSessionCount(meta) != null
+    ) {
+      return seriesSessionIncomeShare(payment as { amount: number; metadataJson?: string | null })
+    }
+    return financeSessionValue(meta.sessionPrice, listPrice)
   }
 
   function discountFields(paidAmount: number, paymentJson?: string | null, eventJson?: string | null) {
@@ -508,6 +527,11 @@ export default defineEventHandler(async (event) => {
   const seasonCountMaps = buildSeasonRegisteredSessionCountMaps(
     listBookings.map((booking) => booking.payment),
   )
+  const paymentByBookingId = new Map(
+    listBookings
+      .filter((booking) => booking.payment)
+      .map((booking) => [booking.id, booking.payment!] as const),
+  )
 
   const bookingTransactions = [
     ...listBookings.map((booking) => {
@@ -517,6 +541,9 @@ export default defineEventHandler(async (event) => {
       const paymentStatus = paymentStatusOf(booking)
       const seriesLedger = seasonLedgerContext(booking.payment, seasonCountMaps)
       const seasonSessionCount = seriesLedger.seasonSessionCount
+      const coverPayment = seriesLedger.coveredByBookingId
+        ? paymentByBookingId.get(seriesLedger.coveredByBookingId) ?? null
+        : null
       return {
         id: booking.id,
         guestName: resolveLinkedGuestDisplayName({
@@ -529,7 +556,7 @@ export default defineEventHandler(async (event) => {
         paymentMethod: booking.payment?.method || booking.paymentMethod,
         paymentStatus,
         amount: amountOfBooking(booking),
-        sessionValue: sessionValueOf(booking.payment, booking.slot.price),
+        sessionValue: sessionValueOf(booking.payment, booking.slot.price, coverPayment),
         bookingStatus: booking.status,
         kind: 'court' as const,
         bookingKind: courtBookingKind(booking),

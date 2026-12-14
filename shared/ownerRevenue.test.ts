@@ -34,6 +34,25 @@ describe('ownerRevenue', () => {
     expect(summary).toEqual({ cash: 0, online: 400_000, total: 400_000, keptOnCancel: 400_000 })
   })
 
+  it('nets sessionRefundsTotal so partial series cancel does not inflate collected (Radman)', () => {
+    const summary = summarizeCollectedRevenue([
+      {
+        amount: 600_000,
+        method: 'IPG',
+        status: 'PAID',
+        bookingStatus: 'CANCELLED',
+        metadataJson: JSON.stringify({
+          sessionRefundsTotal: 300_000,
+          sessionRefundedBookingIds: ['primary'],
+          groupSiblingBookingIds: ['sibling'],
+        }),
+      },
+      { amount: 0, method: 'IPG', status: 'PAID', bookingStatus: 'CONFIRMED' },
+      { amount: 300_000, method: 'PAID', status: 'PAID', bookingStatus: 'CONFIRMED' },
+    ])
+    expect(summary).toEqual({ cash: 0, online: 600_000, total: 600_000, keptOnCancel: 300_000 })
+  })
+
   it('excludes cancelled desk cash still marked PAID from collected totals (IB-38)', () => {
     const cancelledCash = {
       amount: 12_000,

@@ -24,6 +24,20 @@ describe('financeLedgerIncomeAmount', () => {
     }, listPrice)).toBe(870_000)
   })
 
+  it('nets series sessionRefundsTotal on cancelled primary (partial multi-hour cancel)', () => {
+    expect(financeLedgerIncomeAmount('CANCELLED', {
+      amount: 600_000,
+      status: 'PAID',
+      method: 'IPG',
+      metadataJson: JSON.stringify({
+        sessionRefundsTotal: 300_000,
+        sessionRefundedBookingIds: ['primary'],
+        groupSiblingBookingIds: ['sibling'],
+        groupPrimaryBookingId: 'primary',
+      }),
+    }, listPrice)).toBe(300_000)
+  })
+
   it('cancelled desk cash PAID does not show phantom income (IB-38)', () => {
     expect(financeLedgerIncomeAmount('CANCELLED', {
       amount: 12_000,

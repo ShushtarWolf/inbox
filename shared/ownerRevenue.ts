@@ -11,6 +11,7 @@ import { isUnpaidPaymentStatus } from './bookingPayment.ts'
  */
 
 import { isRefundOwed, parsePaymentMetadata, readDeskCashReturn } from './cancelRefund.ts'
+import { seriesPaymentKeptAmount } from './ownerSlotIncome.ts'
 
 export type RevenueRail = 'cash' | 'online'
 
@@ -77,7 +78,12 @@ export function summarizeCollectedRevenue(rows: RevenueRow[]): RevenueSummary {
     if (!countsTowardCollectedRevenue(row)) continue
     const rail = collectedRail(row)
     if (!rail) continue
-    const amount = Number.isFinite(row.amount) ? Math.max(0, Number(row.amount)) : 0
+    // Net series session refunds so a cancelled primary does not still print the full sheet
+    // total after money moved back to the athlete wallet (Radman / multi-hour partial cancel).
+    const amount = seriesPaymentKeptAmount({
+      amount: Number.isFinite(row.amount) ? Number(row.amount) : 0,
+      metadataJson: row.metadataJson,
+    })
     out[rail] += amount
     out.total += amount
     if (row.bookingStatus === 'CANCELLED') out.keptOnCancel += amount
