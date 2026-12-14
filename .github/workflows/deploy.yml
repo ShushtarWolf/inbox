@@ -134,30 +134,29 @@ jobs:
       && (needs.gate.outputs.smoke == 'skip' || needs.smoke.result == 'success')
       && (needs.gate.outputs.path == 'auto' || needs.gate.outputs.path == 'iran-only')
     runs-on: ubuntu-latest
-    # Healthy Iran builds finish in ~9m. Cap CLI at 12m so auto→Germany starts sooner.
-    timeout-minutes: 20
+    # Healthy Iran builds finish in ~9m, but slow Liara nights take 18m+. Single 25m attempt.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - name: Deploy full source to Liara (Iran)
-        timeout-minutes: 14
+        timeout-minutes: 30
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
         run: |
           set -euo pipefail
           npm i -g @liara/cli@9.7.0
           # Proven path: multi-stage Dockerfile on Liara Iran. No BuildKit mounts.
-          # Cap at 12m (healthy ~9m). Stuck Iran must fail so auto→Germany can start.
-          # Do not raise this back to 20m/75m — that blocks production.
-          # Retry once on transient "Upload failed" / registry blips.
+          # Cap at 25m (healthy ~9m; slow Liara uploads seen at 18m+). Stuck Iran must still fail so auto→Germany can start.
+          # Single attempt: a retry would not fit inside the 30m step budget.
           attempt=1
-          max=2
+          max=1
           while [ "$attempt" -le "$max" ]; do
             echo "Liara Iran deploy attempt $attempt/$max"
             set +e
-            timeout 12m liara deploy \
+            timeout 25m liara deploy \
               --app=inbox \
               --api-token="$LIARA_TOKEN" \
               --no-app-logs \
@@ -263,7 +262,7 @@ jobs:
         || (needs.gate.outputs.path == 'auto' && needs.deploy-iran.result != 'success')
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -285,7 +284,7 @@ jobs:
           du -sh deploy-context deploy-context/nitro-output
           find deploy-context -maxdepth 2 -type d | head -40
       - name: Deploy inbox to Liara (Germany prebuilt)
-        timeout-minutes: 22
+        timeout-minutes: 55
         env:
           LIARA_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
         run: |
@@ -316,7 +315,7 @@ jobs:
             echo "Liara Germany deploy attempt $attempt/$max"
             set +e
             if [ "$attempt" -eq 1 ]; then
-              timeout 18m liara deploy \
+              timeout 45m liara deploy \
                 --path=deploy-context \
                 --app=inbox \
                 --api-token="$LIARA_TOKEN" \
@@ -324,7 +323,7 @@ jobs:
                 --build-location=germany \
                 --message "GitHub ${GITHUB_SHA:0:7} germany-${PATH_MODE}"
             else
-              timeout 18m liara deploy \
+              timeout 45m liara deploy \
                 --path=deploy-context \
                 --app=inbox \
                 --api-token="$LIARA_TOKEN" \
