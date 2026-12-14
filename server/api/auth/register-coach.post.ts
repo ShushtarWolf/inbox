@@ -136,10 +136,9 @@ export default defineEventHandler(async (event) => {
     return { user, coach }
   })
 
-  await notifyAdminCoachApplication({
+  notifyAdminCoachApplication({
     coachName: displayName,
     city: result.coach.city,
-    phone: phone || null,
     email,
   })
 

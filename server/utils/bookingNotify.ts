@@ -490,7 +490,7 @@ export async function notifyBookingConfirmed(opts: BookingNotifyOpts) {
       )
     }
   }
-  await notifyAdminSms('ADMIN_BOOKING_CONFIRMED', adminBookingData(opts), opts.clubId)
+  notifyAdminSms('ADMIN_BOOKING_CONFIRMED', adminBookingData(opts), { clubId: opts.clubId })
 }
 
 export async function notifyBookingCancelled(opts: BookingNotifyOpts & { reason?: string }) {
@@ -516,7 +516,7 @@ export async function notifyBookingCancelled(opts: BookingNotifyOpts & { reason?
     await safeEmail(opts.email, 'BOOKING_CANCELLED', data)
     await safeSms(opts.phone, 'BOOKING_CANCELLED', data, opts.clubId)
   }
-  await notifyAdminSms('ADMIN_BOOKING_CANCELLED', adminBookingData(opts), opts.clubId)
+  notifyAdminSms('ADMIN_BOOKING_CANCELLED', adminBookingData(opts), { clubId: opts.clubId })
 }
 
 /** Pay-at-club / wallet / online verified — notify linked athlete and/or guest phone. */
@@ -547,10 +547,10 @@ export async function notifyBookingPaid(opts: BookingNotifyOpts) {
     await safeEmail(opts.email, smsTemplate, data)
     smsSent = await safeSms(opts.phone, smsTemplate, data, opts.clubId)
   }
-  await notifyAdminSms(
+  notifyAdminSms(
     zeroAmount ? 'ADMIN_BOOKING_CONFIRMED' : 'ADMIN_BOOKING_PAID',
     adminBookingData(opts),
-    opts.clubId,
+    { clubId: opts.clubId },
   )
   return { smsSent }
 }

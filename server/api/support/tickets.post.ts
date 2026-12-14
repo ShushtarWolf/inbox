@@ -4,6 +4,7 @@ import {
   normalizeTicketBody,
   type SupportTicketSource,
 } from '#shared/supportTicket.ts'
+import { notifyAdminSupportTicket } from '../../utils/adminNotify'
 
 export default defineEventHandler(async (event) => {
   await enforceRateLimit(event, 'support:ticket')
@@ -100,6 +101,12 @@ export default defineEventHandler(async (event) => {
       },
     },
     select: { id: true, status: true, createdAt: true },
+  })
+
+  notifyAdminSupportTicket({
+    ticketId: ticket.id,
+    source,
+    senderName: displayName,
   })
 
   return { ok: true, ticket }

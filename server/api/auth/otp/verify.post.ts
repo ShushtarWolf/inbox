@@ -16,7 +16,7 @@ import {
   ownerSetupHandoff,
 } from '../../../utils/ownerOnboarding'
 import { createPendingOwnerApplication } from '../../../utils/ownerSignupApplication'
-import { notifyAdminClubApplication } from '../../../utils/adminNotify'
+import { notifyAdminClubApplication, notifyAdminCoachApplication } from '../../../utils/adminNotify'
 import { ownerPostLoginRedirect, toSessionUser } from '../../../utils/auth'
 import { isUniqueConstraintError } from '../../../utils/prismaErrors'
 import { resolveUserDisplayName, userNameFieldsFromParts } from '../../../utils/userNameRecord'
@@ -184,12 +184,10 @@ export default defineEventHandler(async (event) => {
     })
 
     await setUserSession(event, { user: toSessionUser(result.user) })
-    await notifyAdminClubApplication({
+    notifyAdminClubApplication({
       clubName: clubNameFa,
       city,
       contactName: contactDisplayName,
-      contactPhone: consumed.phone,
-      contactEmail: result.user.email,
       sportSlug: sportKey === 'tennis' ? 'tennis' : 'padel',
       clubId: result.club.id,
     })
@@ -275,10 +273,9 @@ export default defineEventHandler(async (event) => {
       return { user, coach }
     })
 
-    await notifyAdminCoachApplication({
+    notifyAdminCoachApplication({
       coachName: contactDisplayName,
       city: result.coach.city,
-      phone: result.user.phone,
       email: result.user.email,
     })
 

@@ -38,7 +38,7 @@ vi.mock('./wallet', () => ({
 }))
 
 vi.mock('./adminNotify', () => ({
-  notifyAdminSms: vi.fn().mockResolvedValue(undefined),
+  notifyAdminMoneyOps: vi.fn(),
 }))
 
 vi.mock('./splitPayWallet', () => ({

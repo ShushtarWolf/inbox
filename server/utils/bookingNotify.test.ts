@@ -228,7 +228,8 @@ describe('bookingNotify SMS', () => {
 
   it('alerts platform admin even when guest SMS is skipped', async () => {
     delete process.env.ADMIN_ALERT_SMS
-    process.env.ADMIN_ALERT_PHONE = '09124777927'
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
     resolveSmsProvider.mockReturnValue('live')
     sendNotification.mockResolvedValue({ sent: true })
 
@@ -236,16 +237,20 @@ describe('bookingNotify SMS', () => {
     await notifyBookingPaid({ ...baseOpts, phone: null, skipGuest: true })
     await notifyBookingCancelled({ ...baseOpts, phone: null, skipGuest: true })
 
+    await vi.waitFor(() => {
+      const adminCalls = sendNotification.mock.calls
+        .filter((call) => call[0]?.channel === 'sms' && String(call[0].template).startsWith('ADMIN_'))
+      expect(adminCalls.length).toBeGreaterThanOrEqual(3)
+    })
     const adminCalls = sendNotification.mock.calls
       .filter((call) => call[0]?.channel === 'sms' && String(call[0].template).startsWith('ADMIN_'))
-    expect(adminCalls).toHaveLength(3)
     expect(adminCalls.map((call) => call[0].template)).toEqual([
       'ADMIN_BOOKING_CONFIRMED',
       'ADMIN_BOOKING_PAID',
       'ADMIN_BOOKING_CANCELLED',
     ])
     for (const call of adminCalls) {
-      expect(call[0].to).toBe('09124777927')
+      expect(call[0].to).toBe('09121112233')
     }
   })
 

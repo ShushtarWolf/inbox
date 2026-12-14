@@ -13,8 +13,11 @@ vi.mock('#shared/sms.ts', () => ({
 
 import {
   adminAlertPhone,
+  adminAlertPhones,
+  isAdminAlertSmsEnabled,
   notifyAdminClubApplication,
   notifyAdminSms,
+  notifyAdminSupportTicket,
   notifyAdminWithdrawRequest,
   withdrawFinanceAlertPhones,
 } from './adminNotify'
@@ -23,70 +26,92 @@ describe('adminNotify', () => {
   beforeEach(() => {
     sendNotification.mockResolvedValue({ sent: true })
     resolveSmsProvider.mockReturnValue('live')
+    delete process.env.ADMIN_ALERT_SMS_ENABLED
     delete process.env.ADMIN_ALERT_SMS
     delete process.env.ADMIN_ALERT_PHONE
-    delete process.env.NUXT_PUBLIC_CONTACT_MOBILE
     delete process.env.WITHDRAW_FINANCE_ALERT_PHONE
     delete process.env.FINANCE_ALERT_PHONE
+    delete process.env.ADMIN_ALERT_SMS_THROTTLE_SEC
   })
 
   afterEach(() => {
     vi.clearAllMocks()
-    delete process.env.ADMIN_ALERT_SMS
-    delete process.env.ADMIN_ALERT_PHONE
-    delete process.env.NUXT_PUBLIC_CONTACT_MOBILE
-    delete process.env.WITHDRAW_FINANCE_ALERT_PHONE
-    delete process.env.FINANCE_ALERT_PHONE
   })
 
-  it('defaults admin phone to 09124777927', () => {
-    expect(adminAlertPhone()).toBe('09124777927')
-  })
-
-  it('respects ADMIN_ALERT_PHONE override', () => {
-    process.env.ADMIN_ALERT_PHONE = '09121112233'
-    expect(adminAlertPhone()).toBe('09121112233')
-  })
-
-  it('disables when ADMIN_ALERT_SMS=false', () => {
-    process.env.ADMIN_ALERT_SMS = 'false'
+  it('is disabled by default until ADMIN_ALERT_SMS_ENABLED=true', () => {
+    expect(isAdminAlertSmsEnabled()).toBe(false)
+    expect(adminAlertPhones()).toEqual([])
     expect(adminAlertPhone()).toBeNull()
   })
 
-  it('sends admin SMS soft-fail', async () => {
-    await notifyAdminSms('ADMIN_CLUB_APPLICATION', { clubName: 'تست' })
-    expect(sendNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        channel: 'sms',
-        to: '09124777927',
-        template: 'ADMIN_CLUB_APPLICATION',
-      }),
-    )
+  it('parses comma-separated ADMIN_ALERT_PHONE', () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233, 09124445566'
+    expect(adminAlertPhones()).toEqual(['09121112233', '09124445566'])
   })
 
-  it('skips send when disabled', async () => {
+  it('disables when ADMIN_ALERT_SMS=false (legacy)', () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
     process.env.ADMIN_ALERT_SMS = 'false'
-    await notifyAdminClubApplication({ clubName: 'تست', city: 'تهران' })
-    expect(sendNotification).not.toHaveBeenCalled()
+    expect(adminAlertPhones()).toEqual([])
   })
 
-  it('sends withdraw request alert to finance phones', async () => {
-    process.env.WITHDRAW_FINANCE_ALERT_PHONE = '09123334455'
-    expect(withdrawFinanceAlertPhones()).toEqual(['09123334455'])
-    await notifyAdminWithdrawRequest({
-      kind: 'coach',
-      amount: 250000,
-      sheba: 'IR00',
-      userName: 'بهناز تعبدی',
-      userPhone: '09122900854',
-      requestId: 'w1',
+  it('skips send when phone list empty', async () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    notifyAdminClubApplication({ clubName: 'تست', city: 'تهران' })
+    await vi.waitFor(() => {
+      expect(sendNotification).not.toHaveBeenCalled()
+    })
+  })
+
+  it('queues admin SMS to all configured phones', async () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233,09124445566'
+    notifyAdminSms('ADMIN_CLUB_APPLICATION', { clubName: 'تست' })
+    await vi.waitFor(() => {
+      expect(sendNotification).toHaveBeenCalledTimes(2)
     })
     expect(sendNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: '09123334455',
-        template: 'ADMIN_WITHDRAW_REQUEST',
-        data: expect.objectContaining({ kind: 'coach', amount: 250000 }),
+        channel: 'sms',
+        to: '09121112233',
+        template: 'ADMIN_CLUB_APPLICATION',
+        data: expect.objectContaining({
+          adminUrl: expect.stringContaining('/admin/applications'),
+        }),
       }),
     )
+  })
+
+  it('throttles duplicate dedupe keys', async () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
+    notifyAdminSupportTicket({ ticketId: 't1', source: 'ATHLETE', senderName: 'علی' })
+    notifyAdminSupportTicket({ ticketId: 't1', source: 'ATHLETE', senderName: 'علی' })
+    await vi.waitFor(() => {
+      expect(sendNotification).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('routes withdraw alerts to platform admin phones only', async () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
+    process.env.WITHDRAW_FINANCE_ALERT_PHONE = '09129998877'
+    expect(withdrawFinanceAlertPhones()).toEqual(['09121112233'])
+    notifyAdminWithdrawRequest({
+      kind: 'coach',
+      amount: 250000,
+      userName: 'بهناز',
+      requestId: 'w1',
+    })
+    await vi.waitFor(() => {
+      expect(sendNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: '09121112233',
+          template: 'ADMIN_WITHDRAW_REQUEST',
+        }),
+      )
+    })
   })
 })

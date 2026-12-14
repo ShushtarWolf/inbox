@@ -19,6 +19,40 @@ function parseAlertPhoneList(raw: string): string[] {
   return out
 }
 
+export function maskAlertPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  if (digits.length < 6) return '***'
+  return `${digits.slice(0, 4)}***${digits.slice(-2)}`
+}
+
+/** Default off until `ADMIN_ALERT_SMS_ENABLED=true`. Legacy `ADMIN_ALERT_SMS=false` disables. */
+export function isAdminAlertSmsEnabled(): boolean {
+  if (process.env.ADMIN_ALERT_SMS === 'false') return false
+  return process.env.ADMIN_ALERT_SMS_ENABLED === 'true'
+}
+
+/**
+ * Platform admin alert mobiles (comma-separated `ADMIN_ALERT_PHONE` only).
+ * Empty / unset → no sends (silent skip).
+ */
+export function adminAlertPhones(): string[] {
+  if (!isAdminAlertSmsEnabled()) return []
+  const raw = (process.env.ADMIN_ALERT_PHONE || '').trim()
+  if (!raw) return []
+  return parseAlertPhoneList(raw)
+}
+
+/** @deprecated use adminAlertPhones — single phone helper for tests */
+export function adminAlertPhone(): string | null {
+  const phones = adminAlertPhones()
+  return phones[0] ?? null
+}
+
+/** @deprecated withdraw alerts use the same admin list (platform admin only). */
+export function withdrawFinanceAlertPhones(): string[] {
+  return adminAlertPhones()
+}
+
 export type AdminSmsTemplate =
   | 'ADMIN_BOOKING_CONFIRMED'
   | 'ADMIN_BOOKING_PAID'
@@ -27,150 +61,245 @@ export type AdminSmsTemplate =
   | 'ADMIN_CLUB_APPLICATION'
   | 'ADMIN_COACH_APPLICATION'
   | 'ADMIN_WALLET_TOPUP'
+  | 'ADMIN_SUPPORT_TICKET'
+  | 'ADMIN_SUPPORT_TICKET_REPLY'
+  | 'ADMIN_SHEBA_CHANGE'
+  | 'ADMIN_MONEY_OPS'
 
-/**
- * Platform admin alert mobile.
- * Default: 09124777927 (same as public contact).
- * Override: ADMIN_ALERT_PHONE. Disable: ADMIN_ALERT_SMS=false or empty ADMIN_ALERT_PHONE.
- */
-export function adminAlertPhone(): string | null {
-  if (process.env.ADMIN_ALERT_SMS === 'false') return null
-  const raw = (
-    process.env.ADMIN_ALERT_PHONE
-    ?? process.env.NUXT_PUBLIC_CONTACT_MOBILE
-    ?? '09124777927'
-  ).trim()
-  if (!raw) return null
-  return normalizeIranPhone(raw)
+const ADMIN_PANEL_PATH: Record<AdminSmsTemplate, string> = {
+  ADMIN_BOOKING_CONFIRMED: '/admin/bookings',
+  ADMIN_BOOKING_PAID: '/admin/bookings',
+  ADMIN_BOOKING_CANCELLED: '/admin/bookings',
+  ADMIN_WITHDRAW_REQUEST: '/admin/withdrawals',
+  ADMIN_CLUB_APPLICATION: '/admin/applications',
+  ADMIN_COACH_APPLICATION: '/admin/coach-applications',
+  ADMIN_WALLET_TOPUP: '/admin/accounting',
+  ADMIN_SUPPORT_TICKET: '/admin/tickets',
+  ADMIN_SUPPORT_TICKET_REPLY: '/admin/tickets',
+  ADMIN_SHEBA_CHANGE: '/admin/sheba-requests',
+  ADMIN_MONEY_OPS: '/admin/accounting',
 }
 
-/**
- * Finance / family ops (فامیل) — manual SHEBA payouts for coach, athlete, and club withdraws.
- * `WITHDRAW_FINANCE_ALERT_PHONE` (comma-separated). Falls back to `ADMIN_ALERT_PHONE` when unset.
- */
-export function withdrawFinanceAlertPhones(): string[] {
-  if (process.env.ADMIN_ALERT_SMS === 'false') return []
-  const dedicated = (
-    process.env.WITHDRAW_FINANCE_ALERT_PHONE
-    ?? process.env.FINANCE_ALERT_PHONE
-    ?? ''
-  ).trim()
-  if (dedicated) return parseAlertPhoneList(dedicated)
-  const fallback = adminAlertPhone()
-  return fallback ? [fallback] : []
+export function adminPanelUrl(path: string, query?: Record<string, string>) {
+  const base = (process.env.NUXT_PUBLIC_SITE_URL || 'https://inboxs.ir').replace(/\/$/, '')
+  const q = query && Object.keys(query).length
+    ? `?${new URLSearchParams(query).toString()}`
+    : ''
+  return `${base}${path}${q}`
 }
 
-/** Soft-fail SMS to platform admin — never breaks product flows. */
-export async function notifyAdminSms(
+const recentAlerts = new Map<string, number>()
+
+function throttleMs() {
+  const sec = Number(process.env.ADMIN_ALERT_SMS_THROTTLE_SEC || 120)
+  return Number.isFinite(sec) && sec > 0 ? sec * 1000 : 120_000
+}
+
+function shouldThrottle(dedupeKey: string): boolean {
+  const now = Date.now()
+  const window = throttleMs()
+  const last = recentAlerts.get(dedupeKey)
+  if (last != null && now - last < window) return true
+  recentAlerts.set(dedupeKey, now)
+  if (recentAlerts.size > 500) {
+    for (const [key, at] of recentAlerts) {
+      if (now - at > window * 2) recentAlerts.delete(key)
+    }
+  }
+  return false
+}
+
+function defaultAdminUrl(template: AdminSmsTemplate, data: Record<string, unknown>) {
+  const path = ADMIN_PANEL_PATH[template]
+  if (template === 'ADMIN_SUPPORT_TICKET' || template === 'ADMIN_SUPPORT_TICKET_REPLY') {
+    const ticketId = String(data.ticketId || '').trim()
+    if (ticketId) return adminPanelUrl(path, { highlight: ticketId })
+  }
+  if (template === 'ADMIN_SHEBA_CHANGE' && data.requestId) {
+    return adminPanelUrl(path)
+  }
+  return adminPanelUrl(path)
+}
+
+async function deliverAdminSms(
   template: AdminSmsTemplate,
   data: Record<string, unknown>,
   clubId?: string,
 ) {
-  const phone = adminAlertPhone()
-  if (!phone) return
-  try {
-    const mode = resolveSmsProvider()
-    const body = renderSmsTemplate(template as NotifyTemplate, data)
-    console.log('[adminNotify:sms]', mode, template, phone, body)
-    await sendNotification({
-      channel: 'sms',
-      to: phone,
-      template: template as NotifyTemplate,
-      data,
-      clubId,
-    })
-  } catch (err) {
-    console.error('[adminNotify:sms]', template, err)
+  const phones = adminAlertPhones()
+  if (!phones.length) return
+
+  const adminUrl = String(data.adminUrl || defaultAdminUrl(template, data))
+  const payload = { ...data, adminUrl }
+  const mode = resolveSmsProvider()
+  const body = renderSmsTemplate(template as NotifyTemplate, payload)
+
+  for (const phone of phones) {
+    try {
+      console.log('[adminNotify:sms]', mode, template, maskAlertPhone(phone), body)
+      await sendNotification({
+        channel: 'sms',
+        to: phone,
+        template: template as NotifyTemplate,
+        data: payload,
+        clubId,
+      })
+    }
+    catch (err) {
+      console.error('[adminNotify:sms]', template, maskAlertPhone(phone), err)
+    }
   }
 }
 
-export async function notifyAdminClubApplication(opts: {
+/** Fire-and-forget admin SMS — never throws; skips when unset/disabled/throttled. */
+export function notifyAdminSms(
+  template: AdminSmsTemplate,
+  data: Record<string, unknown>,
+  opts?: { clubId?: string; dedupeKey?: string },
+) {
+  if (!isAdminAlertSmsEnabled()) return
+  if (!adminAlertPhones().length) return
+  const dedupeKey = opts?.dedupeKey || `${template}:${String(data.requestId || data.ticketId || '')}`
+  if (shouldThrottle(dedupeKey)) return
+
+  void deliverAdminSms(template, data, opts?.clubId).catch((err) => {
+    console.error('[adminNotify:sms:async]', template, err)
+  })
+}
+
+export function notifyAdminClubApplication(opts: {
   clubName: string
   city?: string | null
   contactName?: string | null
-  contactPhone?: string | null
-  contactEmail?: string | null
   sportSlug?: string | null
   clubId?: string | null
 }) {
-  await notifyAdminSms(
+  notifyAdminSms(
     'ADMIN_CLUB_APPLICATION',
     {
       clubName: opts.clubName,
       city: opts.city || '',
       contactName: opts.contactName || '',
-      contactPhone: opts.contactPhone || '',
-      contactEmail: opts.contactEmail || '',
       sportSlug: opts.sportSlug || '',
     },
-    opts.clubId || undefined,
+    { clubId: opts.clubId || undefined, dedupeKey: `club-app:${opts.clubId || opts.clubName}` },
   )
 }
 
-export async function notifyAdminCoachApplication(opts: {
+export function notifyAdminCoachApplication(opts: {
   coachName: string
   city?: string | null
-  phone?: string | null
   email?: string | null
 }) {
-  await notifyAdminSms('ADMIN_COACH_APPLICATION', {
-    coachName: opts.coachName,
-    city: opts.city || '',
-    phone: opts.phone || '',
-    email: opts.email || '',
-  })
+  notifyAdminSms(
+    'ADMIN_COACH_APPLICATION',
+    {
+      coachName: opts.coachName,
+      city: opts.city || '',
+    },
+    { dedupeKey: `coach-app:${opts.coachName}:${opts.city || ''}` },
+  )
 }
 
-export async function notifyAdminWithdrawRequest(opts: {
-  kind: 'club' | 'athlete' | 'coach'
+export function notifyAdminWithdrawRequest(opts: {
+  kind: 'club' | 'athlete' | 'coach' | string
   amount: number
   sheba?: string | null
   clubName?: string | null
   clubId?: string | null
   userName?: string | null
-  userPhone?: string | null
   requestId?: string | null
 }) {
-  const phones = withdrawFinanceAlertPhones()
-  if (!phones.length) return
-  const mode = resolveSmsProvider()
-  const data = {
-    kind: opts.kind,
-    amount: opts.amount,
-    sheba: opts.sheba || '',
-    clubName: opts.clubName || '',
-    userName: opts.userName || '',
-    userPhone: opts.userPhone || '',
-    requestId: opts.requestId || '',
-  }
-  const body = renderSmsTemplate('ADMIN_WITHDRAW_REQUEST', data)
-  for (const phone of phones) {
-    console.log('[adminNotify:withdraw]', mode, opts.kind, phone, body)
-    try {
-      await sendNotification({
-        channel: 'sms',
-        to: phone,
-        template: 'ADMIN_WITHDRAW_REQUEST',
-        data,
-        clubId: opts.clubId || undefined,
-      })
-    }
-    catch (err) {
-      console.error('[adminNotify:withdraw]', opts.requestId, phone, err)
-    }
-  }
+  notifyAdminSms(
+    'ADMIN_WITHDRAW_REQUEST',
+    {
+      kind: opts.kind,
+      amount: opts.amount,
+      sheba: opts.sheba || '',
+      clubName: opts.clubName || '',
+      userName: opts.userName || '',
+      requestId: opts.requestId || '',
+    },
+    {
+      clubId: opts.clubId || undefined,
+      dedupeKey: `withdraw:${opts.requestId || opts.kind}:${opts.amount}`,
+    },
+  )
 }
 
-export async function notifyAdminWalletTopUp(opts: {
+export function notifyAdminWalletTopUp(opts: {
   amount: number
   userName?: string | null
-  userPhone?: string | null
   paymentId?: string | null
 }) {
-  await notifyAdminSms('ADMIN_WALLET_TOPUP', {
-    amount: opts.amount,
-    userName: opts.userName || '',
-    userPhone: opts.userPhone || '',
-    paymentId: opts.paymentId || '',
-  })
+  notifyAdminSms(
+    'ADMIN_WALLET_TOPUP',
+    {
+      amount: opts.amount,
+      userName: opts.userName || '',
+      paymentId: opts.paymentId || '',
+    },
+    { dedupeKey: `topup:${opts.paymentId || opts.amount}` },
+  )
+}
+
+export function notifyAdminSupportTicket(opts: {
+  ticketId: string
+  source: string
+  senderName?: string | null
+}) {
+  notifyAdminSms(
+    'ADMIN_SUPPORT_TICKET',
+    {
+      ticketId: opts.ticketId,
+      source: opts.source,
+      senderName: opts.senderName || '',
+    },
+    { dedupeKey: `ticket-new:${opts.ticketId}` },
+  )
+}
+
+export function notifyAdminSupportTicketReply(opts: {
+  ticketId: string
+  senderName?: string | null
+}) {
+  notifyAdminSms(
+    'ADMIN_SUPPORT_TICKET_REPLY',
+    {
+      ticketId: opts.ticketId,
+      senderName: opts.senderName || '',
+    },
+    { dedupeKey: `ticket-reply:${opts.ticketId}` },
+  )
+}
+
+export function notifyAdminShebaChange(opts: {
+  requestId: string
+  subject: 'CLUB' | 'USER'
+  subjectName?: string | null
+}) {
+  notifyAdminSms(
+    'ADMIN_SHEBA_CHANGE',
+    {
+      requestId: opts.requestId,
+      subject: opts.subject,
+      subjectName: opts.subjectName || '',
+    },
+    { dedupeKey: `sheba:${opts.requestId}` },
+  )
+}
+
+export function notifyAdminMoneyOps(opts: {
+  label: string
+  detail?: string
+  dedupeKey: string
+}) {
+  notifyAdminSms(
+    'ADMIN_MONEY_OPS',
+    {
+      label: opts.label,
+      detail: opts.detail || '',
+    },
+    { dedupeKey: opts.dedupeKey },
+  )
 }

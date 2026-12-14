@@ -66,12 +66,10 @@ export default defineEventHandler(async (event) => {
     }),
   )
 
-  await notifyAdminClubApplication({
+  notifyAdminClubApplication({
     clubName: clubNameFa,
     city,
     contactName,
-    contactPhone: dbUser.phone,
-    contactEmail: dbUser.email,
     sportSlug: result.sportKey === 'tennis' ? 'tennis' : 'padel',
     clubId: result.club.id,
   })

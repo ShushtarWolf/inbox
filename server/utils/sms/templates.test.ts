@@ -352,7 +352,7 @@ describe('SMS templates', () => {
         startTime: '10:00',
         courtName: 'زمین ۱',
       }),
-    ).toContain('رزرو جدید')
+    ).toContain('رزرو جدید — ادمین')
     expect(
       renderSmsTemplate('ADMIN_BOOKING_PAID', {
         clubName: 'بهناز',
@@ -377,24 +377,22 @@ describe('SMS templates', () => {
         amount: 1000000,
         sheba: 'IR123456789012345678901234',
       }),
-    ).toContain('برداشت باشگاه')
-    expect(
-      renderSmsTemplate('ADMIN_WITHDRAW_REQUEST', {
-        kind: 'coach',
-        userName: 'بهناز تعبدی',
-        userPhone: '09122900854',
-        amount: 500000,
-        sheba: 'IR123456789012345678901234',
-      }),
-    ).toContain('برداشت مربی')
+    ).toContain('درخواست برداشت باشگاه')
     expect(
       renderSmsTemplate('ADMIN_WITHDRAW_REQUEST', {
         kind: 'coach',
         userName: 'بهناز تعبدی',
         amount: 500000,
-        sheba: 'IR123456789012345678901234',
+        adminUrl: 'https://inboxs.ir/admin/withdrawals',
       }),
-    ).toContain('اقدام در ادمین')
+    ).toContain('درخواست برداشت مربی')
+    expect(
+      renderSmsTemplate('ADMIN_SUPPORT_TICKET', {
+        senderName: 'علی',
+        source: 'ATHLETE',
+        adminUrl: 'https://inboxs.ir/admin/tickets',
+      }),
+    ).toContain('تیکت پشتیبانی جدید')
     const paid = renderSmsTemplate('WITHDRAW_PAID', {
       clubName: 'بهناز',
       amount: 1000000,
@@ -409,14 +407,14 @@ describe('SMS templates', () => {
         clubName: 'باشگاه نو',
         city: 'تهران',
         contactName: 'سیامک',
-        contactPhone: '09124777927',
+        adminUrl: 'https://inboxs.ir/admin/applications',
       }),
-    ).toContain('درخواست باشگاه')
+    ).toContain('درخواست تأیید باشگاه')
     expect(
       renderSmsTemplate('ADMIN_WALLET_TOPUP', {
         userName: 'ورزشکار',
-        userPhone: '09121234567',
         amount: 200000,
+        adminUrl: 'https://inboxs.ir/admin/accounting',
       }),
     ).toContain('شارژ کیف پول')
   })
