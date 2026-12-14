@@ -4,6 +4,7 @@ import {
   dayOfWeekFromWeekdayKey,
   weekdayKeyFromDayOfWeek,
 } from '#shared/recurringSessions.ts'
+import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
 
 definePageMeta({ layout: 'dashboard-coach', middleware: ['auth', 'role'], role: 'COACH' , ssr: false})
 
@@ -13,6 +14,7 @@ const { formatTimeRange } = useFormatters()
 const { data, pending, error, refresh } = await useAuthedFetch<{
   bioFa?: string | null
   bioEn?: string | null
+  city?: string | null
   sessionPrice: number
   photo?: string | null
   approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -29,6 +31,7 @@ function weekdayLabel(dayOfWeek: number) {
 
 const bioFa = ref('')
 const bioEn = ref('')
+const city = ref('')
 const price = ref(0)
 const photo = ref('')
 const credentialsText = ref('')
@@ -43,6 +46,7 @@ watch(data, (d) => {
   if (d) {
     bioFa.value = d.bioFa || ''
     bioEn.value = d.bioEn || ''
+    city.value = d.city || ''
     price.value = d.sessionPrice
     photo.value = d.photo || ''
     credentialsText.value = (() => {
@@ -81,6 +85,7 @@ async function save() {
     body: {
       bioFa: bioFa.value,
       bioEn: bioEn.value,
+      city: city.value.trim() || null,
       sessionPrice: price.value,
       photo: photo.value || null,
       credentials,
@@ -139,6 +144,18 @@ async function removeGalleryImage(id: string) {
             <AppImageUpload crop :model-value="photo" :label="$t('coach.photoUrl')" @update:model-value="onPhotoChange" />
             <p v-if="savingPhoto" class="text-xs text-brand-gray-600">{{ $t('upload.uploading') }}</p>
 
+            <AppFormField :label="$t('admin.city')">
+              <select v-model="city" class="neo-select">
+                <option value="">{{ $t('coach.cityUnset') }}</option>
+                <option
+                  v-for="opt in IRAN_CITY_OPTIONS"
+                  :key="opt.key"
+                  :value="opt.value"
+                >
+                  {{ $t(`clubs.cityOptions.${opt.key}`) }}
+                </option>
+              </select>
+            </AppFormField>
             <AppFormField :label="$t('coach.bioFa')">
               <textarea v-model="bioFa" class="neo-textarea" rows="3" />
             </AppFormField>

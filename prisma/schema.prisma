@@ -823,7 +823,7 @@ model Coach {
   id           String  @id @default(cuid())
   nameFa       String
   nameEn       String
-  city         String
+  city         String?
   rating       Float   @default(4.8)
   sessionPrice Int     @default(400000)
   photo        String?

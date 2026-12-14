@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCoachCardMeta } from '#shared/coachDisplay.ts'
+import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
 import { translateCoachSpecialty } from '#shared/coachSpecialty.ts'
 
 const route = useRoute()
@@ -27,11 +29,7 @@ const { data: coaches, pending, error } = await useFetch('/api/coaches', {
   })),
 })
 
-const cityOptions = [
-  { value: 'تهران', key: 'tehran' },
-  { value: 'اصفهان', key: 'isfahan' },
-  { value: 'شیراز', key: 'shiraz' },
-] as const
+const cityOptions = IRAN_CITY_OPTIONS
 const specialtyOptions = ['Padel basics', 'Match tactics', 'Match prep', 'Serve', 'Women coaching', 'Backhand'] as const
 
 const knownCities = new Set<string>(cityOptions.map((city) => city.value))
@@ -58,11 +56,13 @@ function formatSpecialties(values?: string[]) {
 }
 
 function coachMeta(c: { city?: string; rating?: number | null; reviewCount?: number }) {
-  const city = c.city || 'تهران'
-  if (c.reviewCount && c.rating != null) {
-    return `${city} · ${formatNumber(c.rating)} ★`
-  }
-  return `${city} · ${t('coaches.noReviewsYet')}`
+  return formatCoachCardMeta({
+    city: c.city,
+    rating: c.rating,
+    reviewCount: c.reviewCount,
+    formatRating: (rating) => formatNumber(rating),
+    noReviewsLabel: t('coaches.noReviewsYet'),
+  })
 }
 
 async function setCity(value: string) {

@@ -1,4 +1,5 @@
 import { canAddRole } from '#shared/roles.ts'
+import { normalizeCoachCity } from '#shared/iranCityOptions.ts'
 import { parseGender } from '#shared/gender.ts'
 import { toSessionUser, touchLastLogin } from '../../utils/auth'
 import { resolveUserDisplayName, userNameFieldsFromParts } from '../../utils/userNameRecord'
@@ -26,6 +27,7 @@ export default defineEventHandler(async (event) => {
     experienceYears?: number
     avatarUrl?: string
     credentialUrls?: string[]
+    city?: string
     returnTo?: string
   }>(event)
 
@@ -106,7 +108,7 @@ export default defineEventHandler(async (event) => {
       data: {
         nameFa: displayName,
         nameEn: displayName,
-        city: club?.city || 'تهران',
+        city: normalizeCoachCity(body.city) ?? normalizeCoachCity(club?.city),
         sportId: sport.id,
         // Coaches are independent — no club affiliation at signup.
         clubId: null,

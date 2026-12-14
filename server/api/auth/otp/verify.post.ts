@@ -245,11 +245,14 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 409, statusMessage: 'Coach profile already exists' })
       }
 
+      const coachCityRaw = consumed.payload.city
+      const coachCity = typeof coachCityRaw === 'string' ? coachCityRaw.trim() || null : null
+
       const coach = await tx.coach.create({
         data: {
           nameFa: contactDisplayName,
           nameEn: contactDisplayName,
-          city: 'تهران',
+          city: coachCity,
           sportId: sport.id,
           userId: user.id,
           sessionPrice,
