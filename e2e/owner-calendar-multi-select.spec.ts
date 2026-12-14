@@ -1,23 +1,12 @@
-import { test, expect, type Page } from '@playwright/test'
-
-async function loginOwnerPassword(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-  await page.goto('/owner/calendar')
-  await page.waitForURL(/\/owner/)
-}
+import { test, expect } from '@playwright/test'
+import { loginOwnerPassword } from './helpers/owner-panel.ts'
 
 /**
- * IB-56: owner day calendar must allow multi-selecting consecutive FREE/past hours on mobile.
+ * IB-56: owner day calendar must allow multi-selecting consecutive FREE/past hours (phone + desktop).
  */
 test.describe('owner calendar multi-select', () => {
-  test.use({ viewport: { width: 390, height: 844 } })
-
   test.beforeEach(async ({ page }) => {
     await loginOwnerPassword(page)
-    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
   })
 
   test('two taps add two slots without replacing the first selection', async ({ page }) => {
@@ -62,7 +51,7 @@ test.describe('owner calendar multi-select', () => {
     await expect(page.locator('.canva-selection-bar')).toContainText('(2)', { timeout: 5_000 })
   })
 
-  test('selection bar stays fixed above bottom chrome while scrolling the grid', async ({ page }) => {
+  test('selection bar stays pinned while scrolling the grid', async ({ page }) => {
     const selectable = page.locator('button.canva-cal-grid-cell:has(.canva-cal-grid-check)')
     const count = await selectable.count()
     test.skip(count < 1, 'no selectable cells')
