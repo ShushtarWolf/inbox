@@ -1,5 +1,8 @@
-import { financeIncomeAmount } from './bookingPayment.ts'
-import { countsTowardCollectedRevenue } from './ownerRevenue.ts'
+import {
+  financeBookingLedgerIncome,
+  type FinanceLedgerBookingIncomeOpts,
+  type FinanceLedgerBookingPeer,
+} from './financeSeriesLedgerIncome.ts'
 
 export type FinanceLedgerIncomePayment = {
   amount: number
@@ -7,6 +10,8 @@ export type FinanceLedgerIncomePayment = {
   status?: string | null
   metadataJson?: string | null
 }
+
+export type { FinanceLedgerBookingIncomeOpts, FinanceLedgerBookingPeer }
 
 /**
  * Income column for owner finance ledger (list, Excel, detail sheet).
@@ -19,23 +24,16 @@ export function financeLedgerIncomeAmount(
   bookingStatus: string,
   payment: FinanceLedgerIncomePayment | null | undefined,
   listPrice: number,
-  opts?: { deskHold?: boolean; clubDeskHold?: boolean },
+  opts?: FinanceLedgerBookingIncomeOpts & { bookingId?: string },
 ): number {
-  if (bookingStatus === 'CANCELLED') {
-    if (!payment || payment.status !== 'PAID') return 0
-    if (!countsTowardCollectedRevenue({
-      amount: payment.amount,
-      method: payment.method,
-      status: payment.status,
-      bookingStatus: 'CANCELLED',
-      metadataJson: payment.metadataJson,
-    })) {
-      return 0
-    }
-    return payment.amount
+  if (opts?.bookingId || opts?.peers?.length) {
+    return financeBookingLedgerIncome(
+      opts.bookingId || '',
+      bookingStatus,
+      payment,
+      listPrice,
+      opts,
+    )
   }
-  // A declined gateway row still stores the checkout intent. That is not income,
-  // including while the 15-minute seat hold is still open.
-  if (payment?.status === 'FAILED') return 0
-  return financeIncomeAmount(payment, listPrice, opts)
+  return financeBookingLedgerIncome('', bookingStatus, payment, listPrice, opts)
 }

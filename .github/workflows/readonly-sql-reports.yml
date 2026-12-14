@@ -19,6 +19,7 @@ on:
           - ib14-orphan-payment-classify
           - ib67-owner-student-card-sms
           - ib92-rabiei-account-lookup
+          - ib95-radman-series-cancel-lookup
           - trace-recent-cancel-ipg-refund
 
 concurrency:
@@ -109,8 +110,15 @@ jobs:
               add_if_on_main ib92-rabiei-account-lookup
               add_if_on_main trace-recent-cancel-ipg-refund
               ;;
-            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify|ib67-owner-student-card-sms|ib92-rabiei-account-lookup|trace-recent-cancel-ipg-refund)
+            sms-delivery-gap|trace-wallet-cancel-lost-refund|list-suspect-court-time-bands|cancel-wallet-shortfalls|ib47-season-residual-shortfall|ib13-cancel-refund-classify|ib14-orphan-payment-classify|            ib67-owner-student-card-sms|ib92-rabiei-account-lookup|trace-recent-cancel-ipg-refund)
               add_if_on_main "$REPORT"
+              ;;
+            ib95-radman-series-cancel-lookup)
+              if [ -f scripts/sql/ib95-radman-series-cancel-lookup.sql ]; then
+                FILES+=("scripts/sql/ib95-radman-series-cancel-lookup.sql")
+              else
+                add_if_on_main "$REPORT"
+              fi
               ;;
             *)
               echo "::error::Unknown report: $REPORT"
