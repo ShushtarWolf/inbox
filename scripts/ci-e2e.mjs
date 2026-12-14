@@ -26,7 +26,8 @@ function productionE2eServerEnv() {
   return {
     // Match .github/workflows/ci.yml defaults for local `npm run test:e2e:ci`.
     ALLOW_DEMO_AUTH: process.env.ALLOW_DEMO_AUTH ?? 'true',
-    RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '100',
+    // Owner dual-viewport suite logs in dozens of times per worker; 100 was tight on long runs.
+    RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '200',
     OTP_PHONE_SEND_MAX: process.env.OTP_PHONE_SEND_MAX ?? '100',
     OTP_PHONE_VERIFY_MAX: process.env.OTP_PHONE_VERIFY_MAX ?? '100',
     OTP_RESEND_COOLDOWN_MS: process.env.OTP_RESEND_COOLDOWN_MS ?? '0',
@@ -38,6 +39,8 @@ function productionE2eServerEnv() {
     // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
     PILOT_NO_COACH: process.env.PILOT_NO_COACH ?? 'false',
     NUXT_PUBLIC_PILOT_NO_COACH: process.env.NUXT_PUBLIC_PILOT_NO_COACH ?? 'false',
+    // WebKit drops Secure session cookies on http://127.0.0.1 (owner-panel-phone + ios-safari-taps).
+    NUXT_SESSION_COOKIE_SECURE: process.env.NUXT_SESSION_COOKIE_SECURE ?? 'false',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),
@@ -79,7 +82,7 @@ async function main() {
     console.log('[ci-e2e] server healthy')
     const result = spawnSync('npx', ['playwright', 'test'], {
       stdio: 'inherit',
-      env: { ...process.env, BASE_URL: base },
+      env: { ...process.env, CI: 'true', BASE_URL: base },
     })
     if (result.status !== 0) throw new Error(`playwright failed with exit ${result.status}`)
     console.log('[ci-e2e] all checks passed')

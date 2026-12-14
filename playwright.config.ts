@@ -1,7 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
+import { ownerPanelSpecRegex } from './e2e/owner-panel-specs.ts'
 
 /** Local macOS 12 cannot install Playwright WebKit — force Chromium+iPhone for smoke. */
 const iosTapUseChromium = process.env.IOS_TAP_BROWSER === 'chromium'
+
+const ownerPanelMatch = ownerPanelSpecRegex()
+const iosSafariTaps = /ios-safari-taps\.spec\.ts/
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,8 +23,27 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Phone-chrome / iOS tap guards are WebKit-only (Desktop Chrome hides max-[430px] UI).
-      testIgnore: /ios-safari-taps\.spec\.ts/,
+      testIgnore: [ownerPanelMatch, iosSafariTaps],
+    },
+    {
+      name: 'owner-panel-phone',
+      testMatch: ownerPanelMatch,
+      use: {
+        ...devices['iPhone 13'],
+        viewport: { width: 390, height: 844 },
+        ...(iosTapUseChromium ? { browserName: 'chromium' as const } : {}),
+      },
+    },
+    {
+      name: 'owner-panel-desktop',
+      testMatch: ownerPanelMatch,
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 1366, height: 768 },
+        deviceScaleFactor: 1,
+        isMobile: false,
+        hasTouch: false,
+      },
     },
     {
       name: 'webkit-mobile',
@@ -28,7 +51,7 @@ export default defineConfig({
         ...devices['iPhone 13'],
         ...(iosTapUseChromium ? { browserName: 'chromium' as const } : {}),
       },
-      testMatch: /ios-safari-taps\.spec\.ts/,
+      testMatch: iosSafariTaps,
     },
   ],
 })

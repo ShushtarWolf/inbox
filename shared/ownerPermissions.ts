@@ -33,6 +33,7 @@ export const OWNER_NAV_PERMISSIONS: Record<string, OwnerPermission | 'finance'> 
   '/owner/finance/report': 'finance',
   '/owner/equipments': 'calendar',
   '/owner/packages': 'calendar',
+  '/owner/reserve/package': 'calendar',
   '/owner/discounts': 'settings',
   '/owner/reviews': 'settings',
   '/owner/competitions': 'calendar',

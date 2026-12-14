@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { filterOwnerMoreTilePaths } from './ownerMoreNav.ts'
+import {
+  filterOwnerDesktopNavPaths,
+  filterOwnerMoreTilePaths,
+  filterOwnerPrimaryNavPaths,
+  ownerMobileNavPaths,
+  ownerNavDefsForPaths,
+} from './ownerMoreNav.ts'
 
 const flagsOn = {
   packagesEnabled: true,
@@ -38,5 +44,35 @@ describe('filterOwnerMoreTilePaths', () => {
 
   it('returns nothing when membership is missing', () => {
     expect(filterOwnerMoreTilePaths(undefined, flagsOn)).toEqual([])
+  })
+})
+
+describe('owner desktop vs mobile nav parity', () => {
+  const ownerMembership = {
+    role: 'OWNER',
+    permissionsJson: '["calendar","settings","crm"]',
+    club: { slug: 'qa' },
+  } as const
+
+  it('desktop sidebar paths match mobile bottom nav plus more sheet', () => {
+    const desktop = filterOwnerDesktopNavPaths(ownerMembership, flagsOn)
+    const mobile = ownerMobileNavPaths(ownerMembership, flagsOn)
+    expect(desktop).toEqual(mobile)
+    expect(desktop).toContain('/owner/reserve/package')
+  })
+
+  it('primary plus more paths are unique and ordered', () => {
+    const primary = filterOwnerPrimaryNavPaths(ownerMembership, flagsOn)
+    const more = filterOwnerMoreTilePaths(ownerMembership, flagsOn)
+    const desktop = filterOwnerDesktopNavPaths(ownerMembership, flagsOn)
+    expect(desktop).toEqual([...primary, ...more])
+  })
+
+  it('desktop and mobile use the same icon and label keys per path', () => {
+    const paths = filterOwnerDesktopNavPaths(ownerMembership, flagsOn)
+    const defs = ownerNavDefsForPaths(paths)
+    expect(defs.find((d) => d.path === '/owner/reserve/package')?.icon).toBe('event_available')
+    expect(defs.find((d) => d.path === '/owner/support')?.icon).toBe('headset_mic')
+    expect(defs.find((d) => d.path === '/owner/workers')?.icon).toBe('id_card')
   })
 })
