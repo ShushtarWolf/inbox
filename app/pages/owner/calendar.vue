@@ -48,6 +48,7 @@ import {
   mergeGuestMobileFromDom,
   applyGuestMobileInput,
 } from '#shared/ownerDeskGuestForm.ts'
+import { resolveOwnerDeskGuestSearchSurface } from '#shared/ownerDeskGuestPanel.ts'
 import { exactMobileGuestSearchPick } from '#shared/ownerGuestSearchQuery.ts'
 import { resolveSeasonGuestFields } from '#shared/seasonFormHydrate.ts'
 import { shouldExitBookedSelectForFreeSlot } from '#shared/ownerCalendarSelection.ts'
@@ -301,6 +302,9 @@ const form = reactive({
 const guestNameInput = ref<HTMLInputElement | null>(null)
 const guestFamilyInput = ref<HTMLInputElement | null>(null)
 const guestMobileInput = ref<HTMLInputElement | null>(null)
+const blockGuestNameInput = ref<HTMLInputElement | null>(null)
+const blockGuestFamilyInput = ref<HTMLInputElement | null>(null)
+const blockGuestMobileInput = ref<HTMLInputElement | null>(null)
 
 const deskPaymentHint = ref('')
 /** Suppress payment-form sync while confirmDeskPay applies mode + calls the API. */
@@ -1268,11 +1272,25 @@ function onGuestNameFieldInput() {
   scheduleGuestSearch(formatGuestDisplayName(form.guestName, form.guestFamily), 'name')
 }
 
+function activeGuestDeskInputElements() {
+  const surface = resolveOwnerDeskGuestSearchSurface(activePanel.value)
+  if (surface === 'blockSlot') {
+    return {
+      guestName: blockGuestNameInput.value,
+      guestFamily: blockGuestFamilyInput.value,
+      guestMobile: blockGuestMobileInput.value,
+    }
+  }
+  return {
+    guestName: guestNameInput.value,
+    guestFamily: guestFamilyInput.value,
+    guestMobile: guestMobileInput.value,
+  }
+}
+
 function syncGuestFieldsFromDom() {
   if (!import.meta.client) return
-  const nameEl = guestNameInput.value
-  const familyEl = guestFamilyInput.value
-  const mobileEl = guestMobileInput.value
+  const { guestName: nameEl, guestFamily: familyEl, guestMobile: mobileEl } = activeGuestDeskInputElements()
   if (nameEl?.value.trim()) form.guestName = nameEl.value
   if (familyEl?.value.trim()) form.guestFamily = familyEl.value
   if (mobileEl) {
@@ -1296,11 +1314,7 @@ function syncGuestInputsFromModel() {
       guestFamily: form.guestFamily,
       guestMobile: form.guestMobile,
     },
-    {
-      guestName: guestNameInput.value,
-      guestFamily: guestFamilyInput.value,
-      guestMobile: guestMobileInput.value,
-    },
+    activeGuestDeskInputElements(),
   )
 }
 
@@ -6319,16 +6333,33 @@ onMounted(() => {
               </p>
               <div class="venus-form-grid">
                 <AppFormField :label="t('owner.guestName')" field-id="owner-block-guest-name">
-                  <input
-                    id="owner-block-guest-name"
-                    v-model="form.guestName"
-                    class="neo-input"
-                    autocomplete="given-name"
-                  >
+                  <div class="relative">
+                    <input
+                      id="owner-block-guest-name"
+                      ref="blockGuestNameInput"
+                      v-model="form.guestName"
+                      class="neo-input"
+                      autocomplete="given-name"
+                      :aria-expanded="guestSearchOpen && guestSearchSource === 'name'"
+                      aria-autocomplete="list"
+                      aria-controls="owner-block-guest-suggestions-name"
+                      @input="onGuestNameFieldInput"
+                      @focus="onGuestNameFieldInput"
+                      @blur="closeGuestSearchSoon"
+                    >
+                    <OwnerGuestSearchDropdown
+                      list-id="owner-block-guest-suggestions-name"
+                      :open="guestSearchOpen && guestSearchSource === 'name'"
+                      :pending="guestSearchPending"
+                      :suggestions="guestSuggestions"
+                      @select="selectGuestSuggestion"
+                    />
+                  </div>
                 </AppFormField>
                 <AppFormField :label="t('owner.guestFamily')" field-id="owner-block-guest-family">
                   <input
                     id="owner-block-guest-family"
+                    ref="blockGuestFamilyInput"
                     v-model="form.guestFamily"
                     class="neo-input"
                     autocomplete="family-name"
@@ -6336,14 +6367,30 @@ onMounted(() => {
                 </AppFormField>
               </div>
               <AppFormField :label="t('owner.guestMobile')" field-id="owner-block-guest-mobile">
-                <input
-                  id="owner-block-guest-mobile"
-                  v-model="form.guestMobile"
-                  dir="ltr"
-                  class="neo-input tabular-nums"
-                  autocomplete="tel"
-                  inputmode="tel"
-                >
+                <div class="relative">
+                  <input
+                    id="owner-block-guest-mobile"
+                    ref="blockGuestMobileInput"
+                    v-model="form.guestMobile"
+                    dir="ltr"
+                    class="neo-input tabular-nums"
+                    autocomplete="tel"
+                    inputmode="tel"
+                    :aria-expanded="guestSearchOpen && guestSearchSource === 'mobile'"
+                    aria-autocomplete="list"
+                    aria-controls="owner-block-guest-suggestions-mobile"
+                    @input="onGuestMobileInput"
+                    @focus="onGuestMobileInput"
+                    @blur="closeGuestSearchSoon"
+                  >
+                  <OwnerGuestSearchDropdown
+                    list-id="owner-block-guest-suggestions-mobile"
+                    :open="guestSearchOpen && guestSearchSource === 'mobile'"
+                    :pending="guestSearchPending"
+                    :suggestions="guestSuggestions"
+                    @select="selectGuestSuggestion"
+                  />
+                </div>
               </AppFormField>
               <AppFormField :label="t('owner.comments')" field-id="owner-block-comments">
                 <textarea id="owner-block-comments" v-model="form.comments" class="neo-textarea" rows="3" />
