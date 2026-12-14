@@ -226,6 +226,23 @@ describe('bookingNotify SMS', () => {
     delete process.env.KAVENEGAR_TEMPLATE_NOTIFY
   })
 
+  it('sends separate admin booking alerts per bookingId within throttle window', async () => {
+    delete process.env.ADMIN_ALERT_SMS
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
+    resolveSmsProvider.mockReturnValue('live')
+    sendNotification.mockResolvedValue({ sent: true })
+
+    await notifyBookingConfirmed({ ...baseOpts, bookingId: 'booking-a', skipGuest: true })
+    await notifyBookingConfirmed({ ...baseOpts, bookingId: 'booking-b', skipGuest: true })
+
+    await vi.waitFor(() => {
+      const adminCalls = sendNotification.mock.calls
+        .filter((call) => call[0]?.template === 'ADMIN_BOOKING_CONFIRMED')
+      expect(adminCalls).toHaveLength(2)
+    })
+  })
+
   it('alerts platform admin even when guest SMS is skipped', async () => {
     delete process.env.ADMIN_ALERT_SMS
     process.env.ADMIN_ALERT_SMS_ENABLED = 'true'

@@ -90,6 +90,29 @@ export function adminPanelUrl(path: string, query?: Record<string, string>) {
 
 const recentAlerts = new Map<string, number>()
 
+let loggedSkipDisabled = false
+let loggedSkipNoPhone = false
+
+function logAdminAlertConfigSkipOnce(reason: 'disabled' | 'no_phone') {
+  if (reason === 'disabled') {
+    if (loggedSkipDisabled) return
+    loggedSkipDisabled = true
+    console.info(
+      '[adminNotify:skip] Admin alert SMS disabled — set ADMIN_ALERT_SMS_ENABLED=true (and not ADMIN_ALERT_SMS=false)',
+    )
+    return
+  }
+  if (loggedSkipNoPhone) return
+  loggedSkipNoPhone = true
+  console.info('[adminNotify:skip] Admin alert SMS has no recipients — set ADMIN_ALERT_PHONE')
+}
+
+/** Test-only reset for once-per-process skip logs. */
+export function resetAdminAlertSkipLogsForTests() {
+  loggedSkipDisabled = false
+  loggedSkipNoPhone = false
+}
+
 function throttleMs() {
   const sec = Number(process.env.ADMIN_ALERT_SMS_THROTTLE_SEC || 120)
   return Number.isFinite(sec) && sec > 0 ? sec * 1000 : 120_000
@@ -157,9 +180,16 @@ export function notifyAdminSms(
   data: Record<string, unknown>,
   opts?: { clubId?: string; dedupeKey?: string },
 ) {
-  if (!isAdminAlertSmsEnabled()) return
-  if (!adminAlertPhones().length) return
-  const dedupeKey = opts?.dedupeKey || `${template}:${String(data.requestId || data.ticketId || '')}`
+  if (!isAdminAlertSmsEnabled()) {
+    logAdminAlertConfigSkipOnce('disabled')
+    return
+  }
+  if (!adminAlertPhones().length) {
+    logAdminAlertConfigSkipOnce('no_phone')
+    return
+  }
+  const dedupeKey = opts?.dedupeKey
+    || `${template}:${String(data.bookingId || data.requestId || data.ticketId || '')}`
   if (shouldThrottle(dedupeKey)) return
 
   void deliverAdminSms(template, data, opts?.clubId).catch((err) => {
