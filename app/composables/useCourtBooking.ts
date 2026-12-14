@@ -175,6 +175,7 @@ export function useCourtBooking() {
             : undefined,
           discountCode: opts.discountCode || undefined,
           payAtClub: opts.payAtClub === true ? true : undefined,
+          marketingLinkId: readStoredMarketingLinkId() || undefined,
         },
       })
 
