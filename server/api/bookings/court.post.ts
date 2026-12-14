@@ -44,6 +44,7 @@ import { assertExternalBookingAllowedIfEnabled } from '../../utils/externalBooki
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { bookingTrackingCode } from '../../utils/receipt'
 import { assertClubAcceptsTransactions } from '../../utils/listOnlyClubGate'
+import { resolveMarketingLinkIdForClub } from '../../utils/clubMarketingLink'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
@@ -55,6 +56,7 @@ export default defineEventHandler(async (event) => {
     equipmentQuantities?: Record<string, number>
     discountCode?: string
     payAtClub?: boolean
+    marketingLinkId?: string
   }>(event)
   assertAthleteDidNotConfirmCash(body)
   const wantsPayAtClub = parseAthletePayAtClubChoice(body)
@@ -89,6 +91,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Club not found' })
   }
   assertClubAcceptsTransactions(club)
+  const clubMarketingLinkId = await resolveMarketingLinkIdForClub(event, clubId, body.marketingLinkId)
   for (const slot of slots) {
     if (slot.court.clubId !== clubId) {
       throw createError({ statusCode: 400, statusMessage: 'Slots must belong to the same club' })
@@ -239,6 +242,7 @@ export default defineEventHandler(async (event) => {
             paymentStatus: paymentFields.paymentStatus,
             source: 'PLATFORM',
             status: holdDisplay.bookingStatus,
+            ...(clubMarketingLinkId && isPrimary ? { clubMarketingLinkId } : {}),
           },
         })
         bookingIds.push(booking.id)

@@ -20,18 +20,32 @@ async function waitForHealth(timeoutMs = 120_000) {
   throw new Error(`Server did not become healthy at ${base}/api/health within ${timeoutMs}ms`)
 }
 
+function productionE2eServerEnv() {
+  const session = process.env.NUXT_SESSION_PASSWORD || ''
+  const needsSession = !session || session.includes('change-me')
+  return {
+    // Match .github/workflows/ci.yml defaults for local `npm run test:e2e:ci`.
+    ALLOW_DEMO_AUTH: process.env.ALLOW_DEMO_AUTH ?? 'true',
+    RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? '100',
+    OTP_PHONE_SEND_MAX: process.env.OTP_PHONE_SEND_MAX ?? '100',
+    OTP_PHONE_VERIFY_MAX: process.env.OTP_PHONE_VERIFY_MAX ?? '100',
+    OTP_RESEND_COOLDOWN_MS: process.env.OTP_RESEND_COOLDOWN_MS ?? '0',
+    ...(needsSession
+      ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
+      : {}),
+  }
+}
+
 function startServer() {
   const child = spawn('node', ['.output/server/index.mjs'], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
+      ...productionE2eServerEnv(),
       PORT: port,
       HOST: '127.0.0.1',
       NITRO_HOST: '127.0.0.1',
       NITRO_PORT: port,
-      // Serial CI specs reuse one seeded athlete phone. `0` is a real cooldown
-      // (the old `|| 60_000` parser treated it as unset). Production stays at 60s.
-      OTP_RESEND_COOLDOWN_MS: '0',
     },
   })
   child.stdout.on('data', (chunk) => process.stdout.write(`[server] ${chunk}`))
@@ -40,6 +54,9 @@ function startServer() {
 }
 
 async function main() {
+  // Avoid stale listeners from a previous local run on the same port.
+  spawnSync('fuser', ['-k', `${port}/tcp`], { stdio: 'ignore' })
+  await delay(500)
   const server = startServer()
   let exitCode = 0
 

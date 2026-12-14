@@ -323,6 +323,13 @@ function walletTxLabel(type: string) {
           <p v-if="unlistedError" class="mt-2 text-xs font-bold text-red-700">{{ unlistedError }}</p>
         </div>
 
+        <ClubMarketingLinksPanel
+          v-if="club"
+          mode="admin"
+          :club-id="club.id"
+          class="tail-card"
+        />
+
         <div class="tail-card">
           <h2 class="tail-section-title mb-2">{{ t('admin.commissionTitle') }}</h2>
           <p class="text-xs text-brand-gray-600">

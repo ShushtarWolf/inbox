@@ -908,6 +908,8 @@ const courtFormTitle = computed(() => {
           </div>
         </div>
 
+        <ClubMarketingLinksPanel mode="owner" class="mt-0" />
+
         <!-- مدت سانس‌ها -->
         <div class="canva-panel space-y-3">
           <div>
