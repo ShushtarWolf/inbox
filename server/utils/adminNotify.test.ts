@@ -19,6 +19,7 @@ import {
   notifyAdminSms,
   notifyAdminSupportTicket,
   notifyAdminWithdrawRequest,
+  resetAdminAlertSkipLogsForTests,
   scheduleAdminShebaChangeAlert,
   withdrawFinanceAlertPhones,
 } from './adminNotify'
@@ -34,6 +35,7 @@ describe('adminNotify', () => {
   beforeEach(() => {
     sendNotification.mockResolvedValue({ sent: true })
     resolveSmsProvider.mockReturnValue('live')
+    resetAdminAlertSkipLogsForTests()
     delete process.env.ADMIN_ALERT_SMS_ENABLED
     delete process.env.ADMIN_ALERT_SMS
     delete process.env.ADMIN_ALERT_PHONE
@@ -67,9 +69,33 @@ describe('adminNotify', () => {
 
   it('skips send when phone list empty', async () => {
     process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     notifyAdminClubApplication({ clubName: 'تست', city: 'تهران' })
+    notifyAdminClubApplication({ clubName: 'تست ۲', city: 'تهران' })
     await vi.waitFor(() => {
       expect(sendNotification).not.toHaveBeenCalled()
+    })
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info.mock.calls[0]![0]).toContain('ADMIN_ALERT_PHONE')
+    info.mockRestore()
+  })
+
+  it('logs once when ADMIN_ALERT_SMS_ENABLED is off', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    notifyAdminSms('ADMIN_BOOKING_CONFIRMED', { bookingId: 'b1' })
+    notifyAdminSms('ADMIN_BOOKING_CONFIRMED', { bookingId: 'b2' })
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info.mock.calls[0]![0]).toContain('ADMIN_ALERT_SMS_ENABLED')
+    info.mockRestore()
+  })
+
+  it('does not collapse booking admin alerts when bookingId differs', async () => {
+    process.env.ADMIN_ALERT_SMS_ENABLED = 'true'
+    process.env.ADMIN_ALERT_PHONE = '09121112233'
+    notifyAdminSms('ADMIN_BOOKING_CONFIRMED', { bookingId: 'b1' })
+    notifyAdminSms('ADMIN_BOOKING_CONFIRMED', { bookingId: 'b2' })
+    await vi.waitFor(() => {
+      expect(sendNotification).toHaveBeenCalledTimes(2)
     })
   })
 

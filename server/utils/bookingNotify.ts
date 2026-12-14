@@ -447,6 +447,17 @@ function adminBookingData(opts: BookingNotifyOpts) {
   }
 }
 
+function bookingAdminNotifyOpts(
+  opts: BookingNotifyOpts,
+  event: 'confirmed' | 'paid' | 'cancelled',
+) {
+  const bookingId = String(opts.bookingId || '').trim()
+  return {
+    clubId: opts.clubId,
+    dedupeKey: bookingId ? `booking-admin:${bookingId}:${event}` : undefined,
+  }
+}
+
 /** Complimentary / 0-toman checkouts use confirmation copy, not the payment-receipt SMS. */
 export function isZeroAmountBookingNotify(opts: { amountPaid?: number | null }) {
   return typeof opts.amountPaid === 'number' && opts.amountPaid <= 0
@@ -490,7 +501,11 @@ export async function notifyBookingConfirmed(opts: BookingNotifyOpts) {
       )
     }
   }
-  notifyAdminSms('ADMIN_BOOKING_CONFIRMED', adminBookingData(opts), { clubId: opts.clubId })
+  notifyAdminSms(
+    'ADMIN_BOOKING_CONFIRMED',
+    adminBookingData(opts),
+    bookingAdminNotifyOpts(opts, 'confirmed'),
+  )
 }
 
 export async function notifyBookingCancelled(opts: BookingNotifyOpts & { reason?: string }) {
@@ -516,7 +531,11 @@ export async function notifyBookingCancelled(opts: BookingNotifyOpts & { reason?
     await safeEmail(opts.email, 'BOOKING_CANCELLED', data)
     await safeSms(opts.phone, 'BOOKING_CANCELLED', data, opts.clubId)
   }
-  notifyAdminSms('ADMIN_BOOKING_CANCELLED', adminBookingData(opts), { clubId: opts.clubId })
+  notifyAdminSms(
+    'ADMIN_BOOKING_CANCELLED',
+    adminBookingData(opts),
+    bookingAdminNotifyOpts(opts, 'cancelled'),
+  )
 }
 
 /** Pay-at-club / wallet / online verified — notify linked athlete and/or guest phone. */
@@ -550,7 +569,7 @@ export async function notifyBookingPaid(opts: BookingNotifyOpts) {
   notifyAdminSms(
     zeroAmount ? 'ADMIN_BOOKING_CONFIRMED' : 'ADMIN_BOOKING_PAID',
     adminBookingData(opts),
-    { clubId: opts.clubId },
+    bookingAdminNotifyOpts(opts, zeroAmount ? 'confirmed' : 'paid'),
   )
   return { smsSent }
 }
