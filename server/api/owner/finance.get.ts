@@ -157,7 +157,14 @@ export default defineEventHandler(async (event) => {
     return item.payment?.status || item.paymentStatus || 'PAY_AT_CLUB'
   }
 
+  const financeLedgerPeers = listBookings.map((row) => ({
+    id: row.id,
+    status: row.status,
+    payment: row.payment,
+  }))
+
   function amountOfBooking(booking: {
+    id: string
     status?: string
     source?: string | null
     packageDraftId?: string | null
@@ -170,6 +177,8 @@ export default defineEventHandler(async (event) => {
     const holdOpts = {
       deskHold: booking.slot.displayStatus === 'BLOCKED',
       clubDeskHold,
+      bookingId: booking.id,
+      peers: financeLedgerPeers,
     }
     return financeLedgerIncomeAmount(booking.status || '', booking.payment, booking.slot.price, holdOpts)
   }
@@ -431,8 +440,9 @@ export default defineEventHandler(async (event) => {
         ],
       },
       select: {
+        id: true,
         paymentStatus: true,
-        payment: { select: { amount: true, status: true } },
+        payment: { select: { amount: true, status: true, method: true, metadataJson: true } },
         slot: { select: { price: true, displayStatus: true } },
       },
     }),

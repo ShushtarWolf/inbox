@@ -2,6 +2,8 @@
 import { isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, PERSIAN_MONTHS } from '#shared/jalali.ts'
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
+import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
+import { financeBookingLedgerIncome } from '#shared/financeSeriesLedgerIncome.ts'
 import { addDaysToIsoDate, isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { countFutureFreeOverviewSlots } from '#shared/ownerCalendarOverview.ts'
 import {
@@ -1085,12 +1087,42 @@ function slotPaymentStatus(slot: OwnerCalendarSlot | null | undefined) {
   return booking.payment?.status || booking.paymentStatus || null
 }
 
+function seriesLedgerPeersFor(slot: OwnerCalendarSlot | null | undefined) {
+  const booking = activeBooking(slot)
+  if (!booking?.id) return []
+  const meta = parseSeriesPaymentMeta(booking.payment?.metadataJson)
+  const primaryId = meta.coveredByBookingId?.trim()
+    || meta.groupPrimaryBookingId?.trim()
+    || booking.id
+  const slots = (data.value?.slots || []) as OwnerCalendarSlot[]
+  const peers = []
+  for (const candidate of slots) {
+    const row = activeBooking(candidate)
+    if (!row?.id) continue
+    const rowMeta = parseSeriesPaymentMeta(row.payment?.metadataJson)
+    const rowPrimary = rowMeta.coveredByBookingId?.trim()
+      || rowMeta.groupPrimaryBookingId?.trim()
+      || row.id
+    if (row.id === primaryId || rowPrimary === primaryId || rowMeta.coveredByBookingId === primaryId) {
+      peers.push({ id: row.id, status: row.status, payment: row.payment ?? null })
+    }
+  }
+  return peers.length ? peers : [{ id: booking.id, status: booking.status, payment: booking.payment ?? null }]
+}
+
 function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {
   const booking = activeBooking(slot)
-  if (!booking) return slot?.price ?? 0
-  const paid = Number(booking.payment?.amount)
-  if (paid > 0) return paid
-  return slot?.price ?? 0
+  if (!booking?.id) return 0
+  return financeBookingLedgerIncome(
+    booking.id,
+    booking.status || '',
+    booking.payment ?? null,
+    slot?.price ?? 0,
+    {
+      deskHold: slot?.displayStatus === 'BLOCKED',
+      peers: seriesLedgerPeersFor(slot),
+    },
+  )
 }
 
 function slotMeta(slot: OwnerCalendarSlot | null | undefined) {
