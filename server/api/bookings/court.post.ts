@@ -26,9 +26,11 @@ import {
 import { assertAthletePayAtClubUnderLimit } from '../../utils/athletePayAtClub'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import {
+  equipmentItemsForBookingSlot,
+  equipmentNonCourtPartForSlot,
   loadEquipmentForBooking,
   parseEquipmentSelections,
-  sumEquipmentPrices,
+  sumEquipmentPricesForSessions,
   syncBookingEquipments,
 } from '../../utils/bookingTotal'
 import {
@@ -125,14 +127,16 @@ export default defineEventHandler(async (event) => {
 
   const equipmentSelections = parseEquipmentSelections(body.equipmentIds, body.equipmentQuantities)
   const primarySlot = orderedSlots[0]!
-  const equipmentItems = await loadEquipmentForBooking(clubId, equipmentSelections, {
-    date: primarySlot.date,
-    startTime: primarySlot.startTime,
-  })
+  const equipmentSlotContexts = orderedSlots.map((slot) => ({
+    date: slot.date,
+    startTime: slot.startTime,
+  }))
+  const equipmentItems = await loadEquipmentForBooking(clubId, equipmentSelections, equipmentSlotContexts)
   if (equipmentSelections.length && equipmentItems.length !== equipmentSelections.length) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid equipment' })
   }
-  const equipmentTotal = sumEquipmentPrices(equipmentItems)
+  const sessionCount = orderedSlots.length
+  const equipmentTotal = sumEquipmentPricesForSessions(equipmentItems, sessionCount)
   const nonCourtSubtotal = equipmentTotal
 
   const slotAmounts = orderedSlots.map((slot) => {
@@ -205,7 +209,7 @@ export default defineEventHandler(async (event) => {
         }
         else {
           const courtPart = slotAmounts[i]!
-          const nonCourtPart = isPrimary ? equipmentTotal : 0
+          const nonCourtPart = equipmentNonCourtPartForSlot(equipmentItems, i)
           const cut = Math.min(courtPart, remainingDiscount)
           remainingDiscount -= cut
           amount = (courtPart - cut) + nonCourtPart
@@ -254,7 +258,7 @@ export default defineEventHandler(async (event) => {
         // Online multi: store per-court sessionPrice (equipment on primary) so receipt
         // lines and cancel pro-rata do not use primary-total / sibling-0 amounts.
         const sessionPrice = groupOnPrimary
-          ? (isPrimary ? slotAmounts[i]! + equipmentTotal : slotAmounts[i]!)
+          ? slotAmounts[i]! + equipmentNonCourtPartForSlot(equipmentItems, i)
           : null
         const basePaymentMeta = {
           ...(discountMeta || {}),
@@ -271,8 +275,9 @@ export default defineEventHandler(async (event) => {
           },
         })
 
-        if (isPrimary && equipmentItems.length) {
-          await syncBookingEquipments(tx, booking.id, equipmentItems)
+        const slotEquipmentItems = equipmentItemsForBookingSlot(equipmentItems, i)
+        if (slotEquipmentItems.length) {
+          await syncBookingEquipments(tx, booking.id, slotEquipmentItems)
         }
 
         await tx.reservationEvent.create({

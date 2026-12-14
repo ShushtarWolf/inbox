@@ -32,6 +32,9 @@ function productionE2eServerEnv() {
     OTP_RESEND_COOLDOWN_MS: process.env.OTP_RESEND_COOLDOWN_MS ?? '0',
     RECURRING_RESERVE_ENABLED: process.env.RECURRING_RESERVE_ENABLED ?? 'true',
     NUXT_PUBLIC_RECURRING_RESERVE_ENABLED: process.env.NUXT_PUBLIC_RECURRING_RESERVE_ENABLED ?? 'true',
+    // CI job sets PAYMENTS_MODE=pay_at_club for unit tests; Playwright server needs test|live for athlete court e2e.
+    PAYMENTS_MODE: 'test',
+    NUXT_PUBLIC_PAYMENTS_MODE: 'test',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),

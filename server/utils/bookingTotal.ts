@@ -1,8 +1,8 @@
 import type { Equipment, Prisma } from '@prisma/client'
 import { isSellEquipmentCategory } from '#shared/equipmentAvailability.ts'
 import {
-  availableEquipmentAtTime,
   availableSellEquipment,
+  minAvailableEquipmentAcrossTimes,
   type EquipmentSlotContext,
 } from './equipmentAvailability'
 
@@ -31,6 +31,37 @@ export function sumEquipmentPrices(items: EquipmentBookingItem[]): number {
   return items.reduce((sum, item) => sum + equipmentLineTotal(item), 0)
 }
 
+/** RENTAL/SERVICE (and free CLUB) bill each booked session; SELL bills once per checkout. */
+export function isEquipmentPricedPerSession(category?: string | null): boolean {
+  return !isSellEquipmentCategory(category)
+}
+
+export function sumEquipmentPricesForSessions(
+  items: EquipmentBookingItem[],
+  sessionCount: number,
+): number {
+  const sessions = Math.max(1, Math.round(Number(sessionCount) || 0) || 1)
+  return items.reduce((sum, item) => {
+    const line = equipmentLineTotal(item)
+    return sum + (isEquipmentPricedPerSession(item.category) ? line * sessions : line)
+  }, 0)
+}
+
+/** Equipment lines stored on a specific slot booking inside a multi-slot group. */
+export function equipmentItemsForBookingSlot(
+  items: EquipmentBookingItem[],
+  slotIndex: number,
+): EquipmentBookingItem[] {
+  return items.filter((item) => isEquipmentPricedPerSession(item.category) || slotIndex === 0)
+}
+
+export function equipmentNonCourtPartForSlot(
+  items: EquipmentBookingItem[],
+  slotIndex: number,
+): number {
+  return sumEquipmentPrices(equipmentItemsForBookingSlot(items, slotIndex))
+}
+
 export function calculateSessionTotal(opts: {
   courtPrice: number
   equipmentPrices?: number[]
@@ -57,9 +88,12 @@ export function parseEquipmentSelections(
 export async function loadEquipmentForBooking(
   clubId: string,
   selections: EquipmentSelectionInput[],
-  slotContext?: EquipmentSlotContext,
+  slotContext?: EquipmentSlotContext | EquipmentSlotContext[],
 ): Promise<EquipmentBookingItem[]> {
   if (!selections.length) return []
+  const slotContexts = slotContext
+    ? (Array.isArray(slotContext) ? slotContext : [slotContext])
+    : []
   const rows = await prisma.equipment.findMany({
     where: { clubId, id: { in: selections.map((s) => s.id) } },
     select: { id: true, price: true, category: true, quantity: true },
@@ -71,23 +105,26 @@ export async function loadEquipmentForBooking(
     if (!row) continue
     const stock = Math.max(0, row.quantity ?? 1)
     let maxQty = stock
+    const excludeBookingId = slotContexts.find((ctx) => ctx.excludeBookingId)?.excludeBookingId
     if (isSellEquipmentCategory(row.category)) {
       // SELL: permanent inventory — depletes across all bookings, not per session.
       maxQty = await availableSellEquipment({
         clubId,
         equipmentId: row.id,
         totalStock: stock,
-        excludeBookingId: slotContext?.excludeBookingId,
+        excludeBookingId,
       })
     }
-    else if (slotContext) {
-      maxQty = await availableEquipmentAtTime({
+    else if (slotContexts.length) {
+      const startTimes = slotContexts.map((ctx) => ctx.startTime)
+      const date = slotContexts[0]!.date
+      maxQty = await minAvailableEquipmentAcrossTimes({
         clubId,
         equipmentId: row.id,
-        date: slotContext.date,
-        startTime: slotContext.startTime,
+        date,
+        startTimes,
         totalStock: stock,
-        excludeBookingId: slotContext.excludeBookingId,
+        excludeBookingId,
         category: row.category,
       })
     }

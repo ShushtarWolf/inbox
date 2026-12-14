@@ -100,12 +100,15 @@ vi.mock('../../utils/discountCodes', () => ({
   redeemDiscountCode: vi.fn(),
   discountPaymentMetadata: vi.fn(),
 }))
-vi.mock('../../utils/bookingTotal', () => ({
-  parseEquipmentSelections: () => [],
-  loadEquipmentForBooking: async () => [],
-  sumEquipmentPrices: () => 0,
-  syncBookingEquipments: vi.fn(),
-}))
+vi.mock('../../utils/bookingTotal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/bookingTotal')>()
+  return {
+    ...actual,
+    parseEquipmentSelections: () => [],
+    loadEquipmentForBooking: async () => [],
+    syncBookingEquipments: vi.fn(),
+  }
+})
 
 const tx = {
   slot: {
