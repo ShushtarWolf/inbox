@@ -2,6 +2,7 @@ import {
   classifyBlockCandidate,
   classifyUnblockCandidate,
   expandWeeklyAnchorOccurrences,
+  sortSlotRefsByDateTime,
   type BlockConflictRef,
   type BlockSlotRef,
   type UnblockConflictRef,
@@ -120,9 +121,9 @@ export async function previewWeeklyBlock(opts: {
   }
 
   return {
-    willBlock,
+    willBlock: sortSlotRefsByDateTime(willBlock),
     willBlockCount: willBlock.length,
-    conflicts,
+    conflicts: sortSlotRefsByDateTime(conflicts),
     skippedCount: conflicts.length,
     weeks,
     anchorCount: anchors.length,
@@ -177,9 +178,9 @@ export async function previewWeeklyUnblock(opts: {
   }
 
   return {
-    willUnblock,
+    willUnblock: sortSlotRefsByDateTime(willUnblock),
     willUnblockCount: willUnblock.length,
-    conflicts,
+    conflicts: sortSlotRefsByDateTime(conflicts),
     skippedCount: conflicts.length,
     weeks,
     anchorCount: anchors.length,
