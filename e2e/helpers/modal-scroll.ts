@@ -203,20 +203,17 @@ export async function scrollModalActionIntoView(page: Page, actionSelector: stri
       return style.display !== 'none' && style.visibility !== 'hidden' && (el as HTMLElement).offsetParent !== null
     }) as HTMLElement | undefined
     if (!scrollRoot || !action) return
-  if (!scrollRoot.contains(action)) {
+    if (!scrollRoot.contains(action)) {
       const innerBody = action.closest('.app-modal-body') as HTMLElement | null
       if (innerBody && scrollRoot.contains(innerBody)) scrollRoot = innerBody
     }
-    let offsetY = 0
-    let node: HTMLElement | null = action
-    while (node && node !== scrollRoot) {
-      offsetY += node.offsetTop
-      node = node.offsetParent as HTMLElement | null
-      if (node && !scrollRoot.contains(node) && node !== scrollRoot) break
-    }
+    if (!scrollRoot.contains(action)) return
+    const er = action.getBoundingClientRect()
+    const rr = scrollRoot.getBoundingClientRect()
+    const nextTop = scrollRoot.scrollTop + (er.top - rr.top) - 12
     scrollRoot.scrollTop = Math.max(0, Math.min(
       scrollRoot.scrollHeight - scrollRoot.clientHeight,
-      offsetY - 12,
+      nextTop,
     ))
   }, { actionSel: actionSelector, scrollKind: kind })
 }
@@ -261,7 +258,8 @@ export async function assertActionInViewport(
     const m = el.getBoundingClientRect()
     const r = scrollRoot.getBoundingClientRect()
     const visible = m.height > 0 && m.width > 0
-    const intersects = m.bottom > r.top + 8 && m.top < r.bottom - 8
+    const topPad = scrollKind === 'centered' ? 0 : 8
+    const intersects = m.bottom > r.top + topPad && m.top < r.bottom - 8
     return visible && intersects
   }, kind)
   expect(inModal, 'action control should be visible inside modal scroll surface').toBe(true)

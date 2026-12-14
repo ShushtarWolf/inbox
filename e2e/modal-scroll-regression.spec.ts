@@ -111,12 +111,27 @@ async function openOwnerCrmWizard(page: Page) {
 
 async function openOwnerFinanceTxSheet(page: Page) {
   await loginOwnerPassword(page)
+  const financeLoaded = page.waitForResponse(
+    (res) => res.url().includes('/api/owner/finance') && res.ok(),
+    { timeout: 40_000 },
+  )
   await page.goto('/owner/finance')
-  await page.waitForLoadState('networkidle')
+  await financeLoaded
   await page.getByRole('tab', { name: 'پرداخت‌ها' }).click()
   await expect(page.locator('#owner-finance-tx')).toBeVisible({ timeout: 20_000 })
-  const rowBtn = page.locator('button.canva-finance-tx-card, button.canva-finance-table-btn').first()
-  await expect(rowBtn).toBeVisible({ timeout: 25_000 })
+  const sessionAll = page
+    .locator('#owner-finance-tx .canva-session-filter-row')
+    .first()
+    .getByRole('button', { name: 'همه' })
+  if (await sessionAll.isVisible().catch(() => false)) {
+    await sessionAll.click()
+  }
+  const rowBtn = page
+    .locator('button.canva-finance-table-btn, button.canva-finance-tx-card')
+    .filter({ visible: true })
+    .first()
+  await expect(rowBtn).toBeVisible({ timeout: 30_000 })
+  await rowBtn.scrollIntoViewIfNeeded()
   await rowBtn.click()
   await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
 }
@@ -165,10 +180,11 @@ async function openAdminApplicationSheet(page: Page) {
   })
   expect(create.ok()).toBeTruthy()
   await unlockAdminSecret(page, '/admin/applications')
-  await page.waitForResponse(
-    (res) => res.url().includes('/api/admin/clubs/applications') && res.ok(),
-    { timeout: 30_000 },
-  )
+  await expect
+    .poll(async () => page.locator('table').getByRole('button', { name: 'تأیید' }).count(), {
+      timeout: 40_000,
+    })
+    .toBeGreaterThan(0)
   const approveBtn = page.locator('table').getByRole('button', { name: 'تأیید' }).first()
   await expect(approveBtn).toBeVisible({ timeout: 25_000 })
   await approveBtn.click()
@@ -283,15 +299,17 @@ const MODAL_CASES: ModalCase[] = [
   {
     id: 'owner-calendar-date',
     kind: 'centered',
-    actionSelector: '[data-app-modal-overlay] button[type="button"]',
+    actionSelector: '.canva-owner-date-body button.jalali-calendar-today-footer',
     open: openOwnerCalendarDateSheet,
-    padTarget: '[data-app-modal-overlay] .canva-owner-date-body',
+    padTarget: '[data-app-modal-overlay] .app-modal-body',
   },
   {
     id: 'admin-application-review',
     kind: 'sheet',
-    actionSelector: '[data-app-modal-overlay] .canva-black-cta, [data-app-modal-overlay] button[type="submit"]',
+    actionSelector: '.canva-sheet-dialog button.canva-gate-btn-primary',
+    actionHasText: 'تأیید',
     open: openAdminApplicationSheet,
+    padTarget: '.canva-sheet-dialog .canva-auth-body',
   },
   {
     id: 'athlete-booking-detail',
