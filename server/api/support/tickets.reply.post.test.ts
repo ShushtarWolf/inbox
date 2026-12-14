@@ -5,7 +5,7 @@ const notifyAdminSupportTicketReply = vi.fn()
 vi.mock('../../../utils/rateLimit', () => ({
   enforceRateLimit: async () => {},
 }))
-vi.mock('../../../utils/adminNotify', () => ({
+vi.mock('../../utils/adminNotify', () => ({
   notifyAdminSupportTicketReply: (...args: unknown[]) => notifyAdminSupportTicketReply(...args),
 }))
 

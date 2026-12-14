@@ -1,5 +1,5 @@
 import { normalizeTicketBody } from '#shared/supportTicket.ts'
-import { notifyAdminSupportTicketReply } from '../../../utils/adminNotify'
+import { notifyAdminSupportTicketReply } from '../../../../utils/adminNotify'
 
 export default defineEventHandler(async (event) => {
   await enforceRateLimit(event, 'support:ticket')
