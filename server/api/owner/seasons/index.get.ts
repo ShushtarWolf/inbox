@@ -1,3 +1,7 @@
+import {
+  guestSearchDbContainsNeedles,
+  guestSearchPhoneContainsNeedles,
+} from '#shared/guestSearchNormalize.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { resolveSeasonGuestFields } from '#shared/seasonFormHydrate.ts'
 import {
@@ -11,16 +15,20 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const limit = parseOwnerSeasonListLimit(query.limit)
   const guestQuery = typeof query.q === 'string' ? query.q.trim() : ''
+  const textNeedles = guestQuery ? guestSearchDbContainsNeedles(guestQuery) : []
+  const phoneNeedles = guestQuery ? guestSearchPhoneContainsNeedles(guestQuery) : []
 
   const where = {
     clubId: club.id,
-    ...(guestQuery
+    ...(guestQuery && (textNeedles.length || phoneNeedles.length)
       ? {
           OR: [
-            { guestName: { contains: guestQuery } },
-            { guestFamily: { contains: guestQuery } },
-            { guestMobile: { contains: guestQuery } },
-            { comments: { contains: guestQuery } },
+            ...textNeedles.flatMap((needle) => [
+              { guestName: { contains: needle, mode: 'insensitive' as const } },
+              { guestFamily: { contains: needle, mode: 'insensitive' as const } },
+              { comments: { contains: needle, mode: 'insensitive' as const } },
+            ]),
+            ...phoneNeedles.map((needle) => ({ guestMobile: { contains: needle } })),
           ],
         }
       : {}),

@@ -92,6 +92,8 @@ describe('selectFinanceTransactions', () => {
     expect(selectFinanceTransactions(rows, { payment: 'unpaid' }).map((tx) => tx.guestName)).toEqual(['سارا'])
     expect(selectFinanceTransactions(rows, { guest: 'سارا' }).map((tx) => tx.guestName)).toEqual(['سارا'])
     expect(selectFinanceTransactions(rows, { guest: '۰۹۱۲۰۰۰۰۰۰۱' }).map((tx) => tx.guestName)).toEqual(['علی'])
+    expect(selectFinanceTransactions(rows, { guest: 'علي' }).map((tx) => tx.guestName)).toEqual(['علی'])
+    expect(selectFinanceTransactions(rows, { guest: '00989120000001' }).map((tx) => tx.guestName)).toEqual(['علی'])
   })
 
   it('excludes package seats from coach/free session chips', () => {
