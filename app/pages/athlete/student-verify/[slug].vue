@@ -51,6 +51,12 @@ const applicationStatus = computed(() => {
   return eligibility.value?.applicationByProgramId?.[prog.id]?.status || null
 })
 
+const applicationRejectReason = computed(() => {
+  const prog = studentProgram.value
+  if (!prog) return null
+  return eligibility.value?.applicationByProgramId?.[prog.id]?.rejectReason ?? null
+})
+
 const backTo = computed(() =>
   slug.value === PILOT_CLUB_SLUG
     ? `/clubs/${slug.value}`
@@ -133,6 +139,7 @@ async function onSubmitted() {
           :program-id="studentProgram.id"
           :program-percent="studentProgram.percent"
           :initial-status="applicationStatus"
+          :initial-reject-reason="applicationRejectReason"
           :disabled="!studentProgram"
           :back-to="localePath(backTo)"
           @submitted="onSubmitted"

@@ -4,6 +4,8 @@ const props = defineProps<{
   programPercent: number
   disabled?: boolean
   initialStatus?: string | null
+  /** Owner rejection note — shown when initialStatus is REJECTED. */
+  initialRejectReason?: string | null
   backTo?: string
 }>()
 
@@ -145,9 +147,22 @@ async function submit() {
     <p v-else-if="initialStatus === 'APPROVED'" class="text-sm font-bold text-emerald-800" role="status">
       {{ t('studentVerify.status.approved', { percent: formatNumber(programPercent) }) }}
     </p>
-    <p v-else-if="initialStatus === 'REJECTED'" class="text-sm text-brand-primary" role="status">
-      {{ t('studentVerify.status.rejected') }}
-    </p>
+    <div
+      v-else-if="initialStatus === 'REJECTED'"
+      class="space-y-1 text-start"
+      role="status"
+      data-testid="student-verify-rejected"
+    >
+      <p class="text-sm text-brand-primary">{{ t('studentVerify.status.rejected') }}</p>
+      <p
+        v-if="initialRejectReason?.trim()"
+        class="text-xs text-brand-gray-600"
+        data-testid="student-verify-reject-reason"
+      >
+        <span class="font-bold text-brand-navy">{{ t('studentVerify.rejectReasonLabel') }}</span>
+        {{ initialRejectReason.trim() }}
+      </p>
+    </div>
 
     <p v-if="formError" class="venus-alert-error" role="alert">{{ formError }}</p>
 
