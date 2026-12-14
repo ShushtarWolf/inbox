@@ -1,5 +1,9 @@
 import { isPaidPaymentStatus } from './bookingPayment.ts'
 import { normalizeDiscountCode } from './discountCode.ts'
+import {
+  guestSearchTextIncludes,
+  guestSearchPhoneContainsNeedles,
+} from './guestSearchNormalize.ts'
 
 export type FinanceSessionFilter = 'all' | 'free' | 'coach'
 
@@ -181,12 +185,11 @@ function discountMatches(tx: FinanceTxTimes, raw: string) {
 function guestMatches(tx: FinanceTxTimes, raw: string) {
   const query = raw.trim()
   if (!query) return true
-  const name = (tx.guestName || '').toLocaleLowerCase('fa')
-  if (name.includes(query.toLocaleLowerCase('fa'))) return true
-  const qDigits = latinDigits(query).replace(/\D/g, '')
-  if (!qDigits) return false
+  if (guestSearchTextIncludes(tx.guestName || '', query)) return true
+  const phoneNeedles = guestSearchPhoneContainsNeedles(latinDigits(query))
+  if (!phoneNeedles.length) return false
   const phone = latinDigits(tx.guestMobile || '').replace(/\D/g, '')
-  return phone.includes(qDigits)
+  return phoneNeedles.some((needle) => phone.includes(needle))
 }
 
 function datePart(value: string | null | undefined) {

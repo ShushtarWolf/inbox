@@ -31,6 +31,7 @@ describe('ownerGuestSearchPhoneHint', () => {
     expect(ownerGuestSearchPhoneHint('09022900854')).toBe('09022900854')
     expect(ownerGuestSearchPhoneHint('+989022900854')).toBe('09022900854')
     expect(ownerGuestSearchPhoneHint('9022900854')).toBe('09022900854')
+    expect(ownerGuestSearchPhoneHint('00989022900854')).toBe('09022900854')
   })
 
   it('keeps partial digit runs for contains search', () => {
