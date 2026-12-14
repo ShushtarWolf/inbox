@@ -1,4 +1,5 @@
 import { BOOKABLE_EQUIPMENT_CATEGORIES } from '#shared/equipmentAvailability.ts'
+import { clubReviewPublicWhere } from '#shared/clubReview.ts'
 import { parseJsonValue, reviewSummary } from '../../utils/catalog'
 import { parseFacilitiesJson } from '#shared/courtFacilities.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
@@ -27,7 +28,12 @@ export default defineEventHandler(async (event) => {
       receiptPhone: true,
       courts: { include: { sport: true }, orderBy: { nameFa: 'asc' } },
       media: { orderBy: { sortOrder: 'asc' } },
-      reviews: { orderBy: { publishedAt: 'desc' }, take: 6, select: PUBLIC_REVIEW_SELECT },
+      reviews: {
+        where: { hiddenAt: null },
+        orderBy: { publishedAt: 'desc' },
+        take: 6,
+        select: PUBLIC_REVIEW_SELECT,
+      },
       equipment: {
         where: { category: { in: [...BOOKABLE_EQUIPMENT_CATEGORIES] } },
         orderBy: { nameFa: 'asc' },
@@ -71,7 +77,11 @@ export default defineEventHandler(async (event) => {
         take: 8,
       })
 
-  const summary = reviewSummary(club.reviews)
+  const summaryRows = await prisma.review.findMany({
+    where: clubReviewPublicWhere(club.id),
+    select: { rating: true, isVerified: true },
+  })
+  const summary = reviewSummary(summaryRows)
   const liveRange = clubCatalogPriceRange(club.courts)
   const { receiptPhone, credentialsJson: _credentialsJson, ...publicClub } = club
   const listSport = listOnlyMeta.listSportSlug || listOnlySportSlug(club.credentialsJson)

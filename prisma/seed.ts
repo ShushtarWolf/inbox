@@ -705,6 +705,27 @@ async function main() {
     ],
   })
 
+  const athleteReviewSlot = await prisma.slot.create({
+    data: {
+      courtId: demoCourt.id,
+      date: addDaysToIsoDate(today, -14),
+      startTime: '11:00',
+      endTime: '12:00',
+      price: demoCourt.price,
+      displayStatus: 'PUBLIC',
+    },
+  })
+  await prisma.booking.create({
+    data: {
+      slotId: athleteReviewSlot.id,
+      userId: athlete.id,
+      status: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      paymentMethod: 'IPG',
+      source: 'PLATFORM',
+    },
+  })
+
   await prisma.review.createMany({
     data: [
       {

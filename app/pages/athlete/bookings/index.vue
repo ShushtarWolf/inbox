@@ -7,6 +7,7 @@ import { PERSIAN_MONTHS, isoToJalaali, jalaaliDaysInMonth, jalaaliToIso } from '
 import { canCancelReservation } from '#shared/cancelPolicy.ts'
 import { athleteCancelConfirmKey, athleteCancelErrorNoticeKey, athleteCancelNoticeKey, isCashPaidBooking } from '#shared/cancelNotice.ts'
 import { canManageReservation } from '#shared/localDate.ts'
+import { isBookingEligibleForClubReview } from '#shared/clubReview.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 import { isHoldExpiredPaymentFailure, readPaymentFailReason } from '#shared/onlinePaymentHold.ts'
 import {
@@ -27,6 +28,8 @@ interface CourtBooking {
   paymentMethod?: string | null
   seasonBookingId?: string | null
   seasonSessionCount?: number | null
+  noShowAt?: string | null
+  review?: { id: string } | null
   bookingEquipments?: Array<{
     priceAtBooking?: number
     quantity?: number
@@ -126,6 +129,8 @@ type HistoryItem = {
   equipmentLines: string[]
   seasonLabel: string
   raw: CourtBooking | null
+  reviewEligible?: boolean
+  hasReview?: boolean
 }
 
 const { t } = useI18n()
@@ -168,6 +173,8 @@ const detailKey = ref<string | null>(null)
 const confirmingCancel = ref(false)
 const cancelPending = ref(false)
 const noticeBody = ref('')
+const reviewSheetOpen = ref(false)
+const reviewTarget = ref<{ bookingId: string; clubName: string; clubSlug: string } | null>(null)
 
 const PERSIAN_WEEKDAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] as const
 const viewYear = ref(1404)
@@ -530,6 +537,22 @@ function paymentOf(row: { payment?: { status?: string } | null; paymentStatus?: 
   return row.payment?.status || row.paymentStatus || null
 }
 
+function openReviewSheet(item: HistoryItem) {
+  if (!item.reviewEligible || item.kind !== 'court') return
+  reviewTarget.value = {
+    bookingId: item.id,
+    clubName: item.title,
+    clubSlug: item.slug || '',
+  }
+  reviewSheetOpen.value = true
+}
+
+async function onReviewSubmitted() {
+  reviewSheetOpen.value = false
+  reviewTarget.value = null
+  await refresh()
+}
+
 function monthKeyJalali(iso: string) {
   const j = isoToJalaali(iso)
   return `${j.jy}-${String(j.jm).padStart(2, '0')}`
@@ -589,6 +612,13 @@ const historyItems = computed((): HistoryItem[] => {
       seasonLabel: b.seasonBookingId && b.seasonSessionCount && b.seasonSessionCount > 1
         ? t('booking.seasonSeriesLabel', { count: formatNumber(b.seasonSessionCount) })
         : '',
+      hasReview: Boolean(b.review?.id),
+      reviewEligible: isBookingEligibleForClubReview({
+        status: effectiveStatus,
+        noShowAt: b.noShowAt,
+        review: b.review,
+        slot: b.slot,
+      }),
       raw: b,
     })
   }
@@ -1198,6 +1228,12 @@ function dateLine(item: HistoryItem) {
                 class="canva-history-btn-outline"
                 @click.stop="openDetail(item); confirmingCancel = true"
               >{{ t('athlete.historyCancel') }}</button>
+              <button
+                v-if="item.reviewEligible"
+                type="button"
+                class="canva-gate-btn-secondary"
+                @click.stop="openReviewSheet(item)"
+              >{{ t('reviews.fromHistoryCta') }}</button>
             </span>
           </div>
         </div>
@@ -1367,9 +1403,24 @@ function dateLine(item: HistoryItem) {
             :to="rebookTo(detailItem)"
             class="canva-gate-btn-primary text-center"
           >{{ t('athlete.historyRebook') }}</NuxtLink>
+          <button
+            v-if="detailItem.reviewEligible"
+            type="button"
+            class="canva-gate-btn-secondary"
+            @click="openReviewSheet(detailItem)"
+          >{{ t('reviews.fromHistoryCta') }}</button>
         </div>
       </div>
     </AppModal>
+
+    <ClubReviewSubmitSheet
+      :open="reviewSheetOpen"
+      :club-name="reviewTarget?.clubName || ''"
+      :booking-id="reviewTarget?.bookingId || null"
+      eligibility-code="eligible"
+      @close="reviewSheetOpen = false"
+      @submitted="onReviewSubmitted"
+    />
 
     <AppModal
       :open="Boolean(rescheduleTarget)"

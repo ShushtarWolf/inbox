@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
       slot: { include: { court: { include: { club: true, sport: true } } } },
       coach: true,
       payment: true,
+      review: { select: { id: true } },
       bookingEquipments: { include: { equipment: true } },
     },
     orderBy: { createdAt: 'desc' },

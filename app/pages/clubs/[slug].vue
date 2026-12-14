@@ -141,7 +141,26 @@ if (rawSlug && slug !== rawSlug) {
   )
 }
 
-const { data: club, pending, error } = await useFetch<ClubDetail>(`/api/clubs/${slug}`)
+const { data: club, pending, error, refresh: refreshClub } = await useFetch<ClubDetail>(`/api/clubs/${slug}`)
+
+type ReviewEligibility = { code: string; eligibleBookingId: string | null }
+const reviewEligibility = ref<ReviewEligibility | null>(null)
+
+async function loadReviewEligibility() {
+  if (!club.value) return
+  try {
+    reviewEligibility.value = await $fetch<ReviewEligibility>(`/api/clubs/${slug}/review-eligibility`)
+  }
+  catch {
+    reviewEligibility.value = { code: 'not_athlete', eligibleBookingId: null }
+  }
+}
+
+watch(club, () => { void loadReviewEligibility() }, { immediate: true })
+
+async function onClubReviewsSubmitted() {
+  await Promise.all([refreshClub(), loadReviewEligibility()])
+}
 const showClubPending = useHeldPending(pending, { forceRelease: () => Boolean(error.value) })
 const { isFavorite, toggleFavorite } = useClubFavorites()
 const favorited = computed(() => (club.value?.id ? isFavorite(club.value.id) : false))
@@ -1623,25 +1642,17 @@ async function shareClub() {
           </div>
         </section>
 
-        <!-- 6. Reviews — always present (empty box like Canva) -->
-        <section class="canva-club-detail-section canva-club-detail-reviews">
-          <h2 class="canva-club-detail-section-title">{{ t('clubs.athleteReviews') }}</h2>
-          <div v-if="club.testimonials?.length" class="canva-club-reviews">
-            <article v-for="item in club.testimonials" :key="item.id" class="canva-club-review">
-              <div class="flex items-center justify-between gap-3">
-                <p class="text-sm font-bold text-brand-navy">{{ item.authorName }}</p>
-                <p class="canva-court-card-rating !mt-0 text-brand-navy">
-                  <span class="canva-court-card-star" aria-hidden="true">★</span>
-                  {{ formatNumber(item.rating) }}
-                </p>
-              </div>
-              <p class="mt-1 text-sm text-brand-gray-600">{{ item.body }}</p>
-            </article>
-          </div>
-          <div v-else class="canva-club-reviews-empty">
-            {{ t('clubs.reviewsEmpty') }}
-          </div>
-        </section>
+        <ClubReviewsSection
+          v-if="club"
+          :slug="slug"
+          :club-name="localizedField(club, 'nameFa', 'nameEn')"
+          :review-summary="club.reviewSummary"
+          :initial-reviews="club.testimonials || []"
+          :can-submit="reviewEligibility?.code === 'eligible'"
+          :eligibility-code="reviewEligibility?.code || null"
+          :eligible-booking-id="reviewEligibility?.eligibleBookingId || null"
+          @refreshed="onClubReviewsSubmitted"
+        />
 
         <!-- 7. Crawlable FA citation copy + FAQ (Google + AI assistants) — real fields only -->
         <section

@@ -67,6 +67,7 @@ beforeAll(() => {
   vi.stubGlobal('todayDateStr', () => '2026-11-15')
   vi.stubGlobal('prisma', {
     club: { findMany, findUnique, update },
+    review: { findMany: vi.fn(async () => []) },
     slot: { findMany: vi.fn(async () => []) },
   })
 })

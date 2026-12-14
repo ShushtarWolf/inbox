@@ -49,6 +49,12 @@ const KEY_LIMITS: Record<string, RateLimitKeyConfig> = {
     max: PAY_LINK_MAX,
     statusMessage: 'PAY_LINK_RATE_LIMITED',
   },
+  'reviews:submit': {
+    windowMs: Number(process.env.REVIEW_SUBMIT_WINDOW_MS) || 10 * 60_000,
+    max: Number(process.env.REVIEW_SUBMIT_MAX) || 8,
+    perUser: true,
+    statusMessage: 'REVIEW_SUBMIT_RATE_LIMITED',
+  },
 }
 
 /** OTP send: max requests per phone (default 3 / 10 min). */

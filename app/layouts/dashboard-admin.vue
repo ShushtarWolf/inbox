@@ -28,6 +28,7 @@ const sideNav = computed((): NavItem[] => [
     icon: 'calendar_month',
   },
   { to: localePath('/admin/tickets'), label: t('admin.nav.tickets'), icon: 'support_agent' },
+  { to: localePath('/admin/reviews'), label: t('admin.nav.reviews'), icon: 'rate_review' },
   { to: localePath('/admin/withdrawals'), label: t('admin.nav.withdrawals'), icon: 'account_balance' },
   /** shield_person — in material subset; verified_user ligature was missing from subset (broken tab). */
   { to: localePath('/admin/sheba-requests'), label: t('admin.nav.shebaRequests'), icon: 'shield_person' },

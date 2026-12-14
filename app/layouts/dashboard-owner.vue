@@ -31,6 +31,7 @@ const desktopExtraNavItems = [
   { path: '/owner/equipments', labelKey: 'owner.equipments', icon: 'campaign' },
   { path: '/owner/discounts', labelKey: 'owner.discounts', icon: 'percent' },
   { path: '/owner/competitions', labelKey: 'owner.competitions', icon: 'emoji_events' },
+  { path: '/owner/reviews', labelKey: 'reviews.owner.title', icon: 'rate_review' },
   { path: '/owner/support', labelKey: 'owner.support', icon: 'support_agent' },
   { path: '/owner/workers', labelKey: 'owner.workers', icon: 'badge' },
 ] as const

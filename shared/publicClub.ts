@@ -101,6 +101,8 @@ export const PUBLIC_REVIEW_SELECT = {
   authorName: true,
   isVerified: true,
   publishedAt: true,
+  ownerReply: true,
+  ownerRepliedAt: true,
 } as const
 
 /** Coach fields that stay off public listings (admin workflow + account link). */
