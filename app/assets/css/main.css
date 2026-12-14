@@ -2744,6 +2744,38 @@
       max-height: none;
     }
   }
+  /*
+   * Desktop / wide viewports (IB-89): same single-scroll surface as phone for owner/worker
+   * sheets. IB-82 only scoped scroll to max-width 639px, leaving flat forms (e.g. packages)
+   * clipped under overflow-hidden with no wheel target.
+   */
+  @media (min-width: 640px) {
+    [data-app-modal-overlay]:has(.canva-sheet-dialog:not(:has(.canva-confirm-book))) {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) {
+      @apply block overflow-y-auto overscroll-contain;
+      min-height: 0;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) > div {
+      @apply flex-none overflow-visible;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
+      @apply flex-none overflow-visible;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel {
+      @apply block overflow-visible;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel-body {
+      @apply flex-none overflow-visible;
+    }
+    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-footer {
+      position: static;
+    }
+  }
   @media (max-height: 640px) and (min-width: 640px) and (max-width: 1023px) {
     .canva-sheet-dialog .venus-modal-panel {
       @apply block overflow-y-auto overscroll-contain;

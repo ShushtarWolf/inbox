@@ -245,10 +245,11 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
     }
   }
 
-  if (phoneSheet && sheetDialog) {
-    const root = mobileSheetScrollRoot(sheetDialog)
+  const athleteCheckoutSheet = Boolean(sheetDialog?.querySelector('.canva-confirm-book'))
+  if (sheetDialog && !athleteCheckoutSheet) {
+    const root = phoneSheet ? mobileSheetScrollRoot(sheetDialog) : sheetDialog
     const { overflowY } = getComputedStyle(root)
-    if (overflowY === 'auto' || overflowY === 'scroll' || keyboardOpen) {
+    if (overflowY === 'auto' || overflowY === 'scroll' || (phoneSheet && keyboardOpen)) {
       return root
     }
   }
