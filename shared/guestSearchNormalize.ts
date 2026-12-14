@@ -24,12 +24,18 @@ function stripJoinersAndCollapseSpaces(value: string) {
     .trim()
 }
 
+function mapChars(value: string, table: Record<string, string>) {
+  let out = ''
+  for (const ch of value) out += table[ch] ?? ch
+  return out
+}
+
 function toCanonicalChars(value: string) {
-  return value.replace(/[\u064A\u0643\u0629\u0623\u0625\u0622\u0671]/g, (ch) => ARABIC_TO_CANONICAL[ch] ?? ch)
+  return mapChars(value, ARABIC_TO_CANONICAL)
 }
 
 function toArabicStorageChars(value: string) {
-  return value.replace(/[\u06CC\u06A9]/g, (ch) => CANONICAL_TO_ARABIC[ch] ?? ch)
+  return mapChars(value, CANONICAL_TO_ARABIC)
 }
 
 /**
@@ -59,16 +65,13 @@ export function guestSearchDbContainsNeedles(raw: string): string[] {
   return [...new Set([trimmed, canonical, arabic].filter((s) => s.length >= 2))]
 }
 
-function stripPhoneDecorators(value: string) {
-  return toAsciiDigits(value).replace(/[\s\u200c\u200d\-().]/g, '')
-}
-
 /**
  * Normalize typed phone search text (desk / API `field=mobile`).
  * Handles Persian & Arabic-Indic digits and 0098 / +98 / 98 / 9xxxxxxxxx prefixes.
  */
 export function normalizeGuestSearchPhoneQuery(raw: string): string {
-  let q = stripPhoneDecorators(String(raw ?? ''))
+  let q = stripJoinersAndCollapseSpaces(toAsciiDigits(String(raw ?? '')))
+  q = q.replace(/[\s()\-]/g, '')
   if (q.startsWith('+98')) q = `0${q.slice(3)}`
   else if (q.startsWith('0098') && q.length > 4) q = `0${q.slice(4)}`
   else if (q.startsWith('98') && q.length >= 12) q = `0${q.slice(2)}`
