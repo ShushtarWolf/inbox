@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildHourlyOptions } from '#shared/courtFacilities.ts'
 import { IRAN_WEEKDAY_ORDER, type DayTimeRange } from '#shared/recurringSessions.ts'
 import { formatGuestDisplayName } from '#shared/guestName.ts'
 import {
@@ -50,6 +51,14 @@ interface CourtRow {
   id: string
   nameFa: string
   nameEn: string
+  openHour?: number | null
+  closeHour?: number | null
+}
+
+interface OwnerClubSchedule {
+  openHour?: number
+  closeHour?: number
+  defaultSessionDurationMinutes?: number
 }
 
 interface CoachRow {
@@ -94,6 +103,9 @@ const { data, pending, error, refresh } = await useAuthedFetch<PackageRow[]>('/a
 })
 /** Form-only deps — do not block the packages list LCP. */
 const { data: courtsData, refresh: refreshCourts } = useAuthedFetch<CourtRow[]>('/api/owner/courts', {
+  immediate: false,
+})
+const { data: ownerSettingsData, refresh: refreshOwnerSettings } = useAuthedFetch<{ club: OwnerClubSchedule }>('/api/owner/settings', {
   immediate: false,
 })
 const {
@@ -141,6 +153,14 @@ const preview = ref<{
 } | null>(null)
 
 const courts = computed(() => courtsData.value || [])
+const packageTimeOptions = computed(() => {
+  const club = ownerSettingsData.value?.club
+  const court = courts.value.find((item) => item.id === form.courtId)
+  const open = court?.openHour ?? club?.openHour ?? 7
+  const close = court?.closeHour ?? club?.closeHour ?? 24
+  const step = club?.defaultSessionDurationMinutes ?? 60
+  return buildHourlyOptions(open, close, step, true)
+})
 /** Approved marketplace coaches — any can be tagged on a package (no club money link). */
 const coaches = computed(() => coachesData.value || [])
 const packages = computed(() => data.value || [])
@@ -278,7 +298,7 @@ function resetForm() {
 async function openCreate() {
   resetForm()
   showForm.value = true
-  await Promise.all([refreshCourts(), refreshCoaches()])
+  await Promise.all([refreshCourts(), refreshCoaches(), refreshOwnerSettings()])
   if (!form.courtId && courts.value[0]?.id) {
     form.courtId = courts.value[0].id
   }
@@ -662,14 +682,12 @@ const selectedCoach = computed(() => {
             </button>
           </div>
         </div>
-        <div v-for="day in form.days" :key="day" class="grid grid-cols-2 gap-2">
-          <AppFormField :label="`${t(`owner.weekdays.${day}`)} — ${t('owner.seasonPage.startTime')}`">
-            <input v-model="form.dayTimes[day]!.start" type="time" class="canva-input w-full" >
-          </AppFormField>
-          <AppFormField :label="t('owner.seasonPage.endTime')">
-            <input v-model="form.dayTimes[day]!.end" type="time" class="canva-input w-full" >
-          </AppFormField>
-        </div>
+        <OwnerDayTimeSchedules
+          v-model:day-times="form.dayTimes"
+          :days="form.days"
+          :options="packageTimeOptions"
+          compact
+        />
 
         <div class="space-y-2 border-t border-brand-gray-100 pt-3">
           <div class="flex items-center justify-between gap-2">
