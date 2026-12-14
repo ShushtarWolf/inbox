@@ -145,7 +145,7 @@ async function removeGalleryImage(id: string) {
             <p v-if="savingPhoto" class="text-xs text-brand-gray-600">{{ $t('upload.uploading') }}</p>
 
             <AppFormField :label="$t('admin.city')">
-              <select v-model="city" class="neo-select">
+              <select id="coach-profile-city" v-model="city" class="neo-select">
                 <option value="">{{ $t('coach.cityUnset') }}</option>
                 <option
                   v-for="opt in IRAN_CITY_OPTIONS"
