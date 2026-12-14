@@ -205,6 +205,68 @@ test.describe('mobile sheet scroll (IB-82)', () => {
     await expect(discount).toBeVisible()
   })
 
+  test('desktop owner sheet dialog scrolls flat form content (IB-89)', async ({ page }) => {
+    await loginOwnerPassword(page)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/owner/equipments')
+    await page.waitForURL(/\/owner\/equipments/)
+    await page.waitForLoadState('networkidle')
+    await page.locator('button.canva-equip-add').first().click()
+    await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
+
+    await page.evaluate(() => {
+      const inner = document.querySelector('.canva-sheet-dialog .app-modal-body-sheet') as HTMLElement | null
+      if (!inner || inner.querySelector('[data-test-tall-pad]')) return
+      const pad = document.createElement('div')
+      pad.setAttribute('data-test-tall-pad', '1')
+      pad.style.height = `${Math.round(window.innerHeight * 1.2)}px`
+      pad.style.flexShrink = '0'
+      inner.appendChild(pad)
+    })
+
+    const beforeScroll = await page.evaluate(() => {
+      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      const marker = document.querySelector('[data-test-tall-pad]') as HTMLElement | null
+      const dialogRect = dialog?.getBoundingClientRect()
+      const markerRect = marker?.getBoundingClientRect()
+      return {
+        dialogOverflow: dialog ? getComputedStyle(dialog).overflowY : '',
+        scrollable: dialog ? dialog.scrollHeight > dialog.clientHeight + 4 : false,
+        markerBelowFold: markerRect && dialogRect ? markerRect.bottom > dialogRect.bottom - 4 : false,
+      }
+    })
+
+    expect(beforeScroll.dialogOverflow).toMatch(/auto|scroll/)
+    expect(beforeScroll.scrollable).toBe(true)
+    expect(beforeScroll.markerBelowFold).toBe(true)
+
+    await page.evaluate(() => {
+      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      if (dialog) dialog.scrollTop = dialog.scrollHeight
+    })
+    await page.waitForTimeout(100)
+
+    const afterScroll = await page.evaluate(() => {
+      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      const marker = document.querySelector('[data-test-tall-pad]') as HTMLElement | null
+      const dialogRect = dialog?.getBoundingClientRect()
+      const markerRect = marker?.getBoundingClientRect()
+      const atScrollEnd = dialog
+        ? dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 4
+        : false
+      return {
+        dialogScrollTop: dialog?.scrollTop ?? 0,
+        atScrollEnd,
+        markerReachable: Boolean(
+          markerRect && dialogRect && markerRect.bottom <= dialogRect.bottom + 2,
+        ),
+      }
+    })
+    expect(afterScroll.dialogScrollTop).toBeGreaterThan(8)
+    expect(afterScroll.atScrollEnd).toBe(true)
+    expect(afterScroll.markerReachable).toBe(true)
+  })
+
   test('canva-input class is at least 16px on phone (iOS zoom guard)', async ({ page }) => {
     await loginOwnerPassword(page)
     await page.setViewportSize({ width: 390, height: 844 })

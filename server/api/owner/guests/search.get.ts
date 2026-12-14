@@ -1,19 +1,17 @@
 import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { buildGuestSearchHit, type GuestSearchHit } from '#shared/guestSearch.ts'
 import {
-  normalizeOwnerGuestSearchQuery,
-  ownerGuestSearchPhoneHint,
-  parseOwnerGuestSearchField,
-  type OwnerGuestSearchField,
-} from '#shared/ownerGuestSearchQuery.ts'
+  guestSearchDbContainsNeedles,
+  guestSearchPhoneContainsNeedles,
+  guestSearchPhoneExactHint,
+  guestSearchTextIncludes,
+  normalizeGuestSearchPhoneQuery,
+} from '#shared/guestSearchNormalize.ts'
+import { parseOwnerGuestSearchField, type OwnerGuestSearchField } from '#shared/ownerGuestSearchQuery.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { splitStoredFullName, userToGuestNamePair } from '#shared/userName.ts'
 
 type GuestHit = GuestSearchHit
-
-function includesInsensitive(haystack: string, needle: string) {
-  return haystack.toLowerCase().includes(needle.toLowerCase())
-}
 
 function guestKey(mobile: string, name: string) {
   const phone = normalizeIranPhone(mobile) || mobile.trim()
@@ -65,51 +63,87 @@ function bookingGuestParts(booking: {
   return { guestName: split.name, guestFamily: split.nameFamily }
 }
 
-export default defineEventHandler(async (event) => {
-  const { club } = await requireOwnerClub(event, 'calendar')
-  const query = getQuery(event)
-  const q = normalizeOwnerGuestSearchQuery(String(query.q || ''))
-  if (q.length < 2) return { guests: [] as GuestHit[] }
+function prismaContainsNeedles(needles: string[], field: string) {
+  return needles.flatMap((needle) => ({ [field]: { contains: needle, mode: 'insensitive' as const } }))
+}
 
-  const field: OwnerGuestSearchField = parseOwnerGuestSearchField(String(query.field || ''))
-
-  const phoneHint = ownerGuestSearchPhoneHint(q)
-  const limit = 12
-
-  const bookingWhere = (() => {
-    const base = { slot: { court: { clubId: club.id } } }
-    if (field === 'mobile') {
-      return {
-        ...base,
-        OR: [
-          { guestMobile: { contains: phoneHint || q } },
-          { user: { phone: { contains: phoneHint || q } } },
-        ],
-      }
+function bookingWhereForField(clubId: string, field: OwnerGuestSearchField, needles: string[]) {
+  const base = { slot: { court: { clubId } } }
+  if (field === 'mobile') {
+    return {
+      ...base,
+      OR: needles.flatMap((needle) => [
+        { guestMobile: { contains: needle } },
+        { user: { phone: { contains: needle } } },
+      ]),
     }
-    if (field === 'family') {
-      return {
-        ...base,
-        OR: [
-          { guestFamily: { contains: q, mode: 'insensitive' } },
-          { user: { nameFamily: { contains: q, mode: 'insensitive' } } },
-        ],
-      }
-    }
+  }
+  if (field === 'family') {
     return {
       ...base,
       OR: [
-        { guestName: { contains: q, mode: 'insensitive' } },
-        { user: { name: { contains: q, mode: 'insensitive' } } },
+        ...prismaContainsNeedles(needles, 'guestFamily'),
+        ...needles.flatMap((needle) => ({ user: { nameFamily: { contains: needle, mode: 'insensitive' as const } } })),
       ],
     }
-  })()
+  }
+  return {
+    ...base,
+    OR: [
+      ...prismaContainsNeedles(needles, 'guestName'),
+      ...needles.flatMap((needle) => ({ user: { name: { contains: needle, mode: 'insensitive' as const } } })),
+    ],
+  }
+}
 
-  const contactWhere = field === 'mobile'
-    ? { clubId: club.id, mobile: { contains: phoneHint || q } }
-    : { clubId: club.id, name: { contains: q, mode: 'insensitive' as const } }
+function contactWhereForField(clubId: string, field: OwnerGuestSearchField, needles: string[]) {
+  if (field === 'mobile') {
+    return {
+      clubId,
+      OR: needles.map((needle) => ({ mobile: { contains: needle } })),
+    }
+  }
+  return {
+    clubId,
+    OR: prismaContainsNeedles(needles, 'name'),
+  }
+}
 
-  // Club-scoped only: contacts + past bookings at this club (no global User directory).
+function fieldMatches(
+  field: OwnerGuestSearchField,
+  parts: { guestName: string; guestFamily: string },
+  mobile: string,
+  qCompare: string,
+  phoneNeedles: string[],
+) {
+  if (field === 'mobile') {
+    const phoneDigits = normalizeGuestSearchPhoneQuery(mobile).replace(/\D/g, '')
+    if (!phoneDigits) return false
+    return phoneNeedles.some((needle) => phoneDigits.includes(needle))
+  }
+  if (field === 'family') return guestSearchTextIncludes(parts.guestFamily, qCompare)
+  return guestSearchTextIncludes(parts.guestName, qCompare)
+}
+
+export default defineEventHandler(async (event) => {
+  const { club } = await requireOwnerClub(event, 'calendar')
+  const query = getQuery(event)
+  const rawQ = String(query.q || '').trim()
+  if (rawQ.length < 2) return { guests: [] as GuestHit[] }
+
+  const field: OwnerGuestSearchField = parseOwnerGuestSearchField(String(query.field || ''))
+  const qCompare = field === 'mobile' ? normalizeGuestSearchPhoneQuery(rawQ) : rawQ
+  const textNeedles = field === 'mobile' ? [] : guestSearchDbContainsNeedles(rawQ)
+  const phoneNeedles = field === 'mobile' ? guestSearchPhoneContainsNeedles(rawQ) : []
+  const needles = field === 'mobile' ? phoneNeedles : textNeedles
+  if (!needles.length) return { guests: [] as GuestHit[] }
+
+  const phoneExact = field === 'mobile' ? guestSearchPhoneExactHint(rawQ) : ''
+  const limit = 12
+
+  const contactWhere = contactWhereForField(club.id, field, needles)
+  const bookingWhere = bookingWhereForField(club.id, field, needles)
+
   const [contacts, bookings] = await Promise.all([
     prisma.contact.findMany({
       where: contactWhere,
@@ -134,11 +168,11 @@ export default defineEventHandler(async (event) => {
 
   for (const contact of contacts) {
     const split = splitStoredFullName(contact.name || '')
-    if (field === 'name' && !includesInsensitive(split.name, q)) continue
-    if (field === 'family' && !includesInsensitive(split.nameFamily, q)) continue
+    const parts = { guestName: split.name, guestFamily: split.nameFamily }
+    if (!fieldMatches(field, parts, contact.mobile || '', qCompare, phoneNeedles)) continue
     pushUnique(map, buildGuestSearchHit({
-      guestName: split.name,
-      guestFamily: split.nameFamily,
+      guestName: parts.guestName,
+      guestFamily: parts.guestFamily,
       mobile: contact.mobile || '',
       source: 'contact',
     }))
@@ -147,6 +181,7 @@ export default defineEventHandler(async (event) => {
   for (const booking of bookings) {
     const parts = bookingGuestParts(booking)
     const mobile = booking.guestMobile || booking.user?.phone || ''
+    if (!fieldMatches(field, parts, mobile, qCompare, phoneNeedles)) continue
     pushUnique(map, buildGuestSearchHit({
       guestName: parts.guestName,
       guestFamily: parts.guestFamily,
@@ -155,17 +190,17 @@ export default defineEventHandler(async (event) => {
     }))
   }
 
-  if (field === 'mobile' && phoneHint.length >= 10) {
+  if (field === 'mobile' && phoneExact.length >= 10) {
     const registered = await prisma.user.findUnique({
-      where: { phone: phoneHint },
+      where: { phone: phoneExact },
       select: { name: true, nameFamily: true, phone: true },
     })
     if (registered) {
-      const parts = userToGuestNamePair(registered)
+      const userParts = userToGuestNamePair(registered)
       pushUnique(map, buildGuestSearchHit({
-        guestName: parts.guestName,
-        guestFamily: parts.guestFamily,
-        mobile: registered.phone || phoneHint,
+        guestName: userParts.guestName,
+        guestFamily: userParts.guestFamily,
+        mobile: registered.phone || phoneExact,
         source: 'user',
       }))
     }
