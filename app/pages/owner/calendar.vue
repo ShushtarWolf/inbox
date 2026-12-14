@@ -5665,6 +5665,25 @@ onMounted(() => {
                 <AppIcon name="add" size="sm" />
                 {{ t('owner.selectionBar.addMoreSlots') }}
               </button>
+              <button
+                v-if="canShowSeasonReserve()"
+                type="button"
+                class="canva-reserve-head-link"
+                data-owner-reserve-season
+                :disabled="saving"
+                @click="openSeasonReserveButton"
+              >
+                {{ t('owner.seasonReserve') }}
+              </button>
+              <button
+                v-if="canShowPackageReserve()"
+                type="button"
+                class="canva-reserve-head-link"
+                :disabled="saving"
+                @click="openPackageForm"
+              >
+                {{ t('owner.packageReserve') }}
+              </button>
               <button type="button" class="canva-reserve-head-link" @click="openBlockFromReserve">
                 <AppIcon name="block" size="sm" />
                 {{ t('owner.blockThisHour') }}
@@ -5882,25 +5901,6 @@ onMounted(() => {
             >
               <textarea id="owner-reserve-comments-note" v-model="form.comments" class="neo-textarea" rows="2" />
             </AppFormField>
-            <div
-              v-if="isNewReservation() && (canShowSeasonReserve() || canShowPackageReserve())"
-              class="canva-reserve-head-links"
-            >
-              <button
-                v-if="canShowSeasonReserve()"
-                type="button"
-                class="canva-reserve-head-link"
-                :disabled="saving"
-                @click="openSeasonReserveButton"
-              >{{ t('owner.seasonReserve') }}</button>
-              <button
-                v-if="canShowPackageReserve()"
-                type="button"
-                class="canva-reserve-head-link"
-                :disabled="saving"
-                @click="openPackageForm"
-              >{{ t('owner.packageReserve') }}</button>
-            </div>
             <OwnerBookingPriceSummary
               :court-price="courtPrice"
               :equipment-price="reserveEquipmentPrice"

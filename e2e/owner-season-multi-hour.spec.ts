@@ -125,6 +125,14 @@ async function openCalendarOnDate(page: Page, date: string) {
   await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
 }
 
+async function waitForReserveModalSettled(page: Page) {
+  const overlay = page.locator('[data-app-modal-overlay]')
+  await expect(overlay).toBeVisible({ timeout: 15_000 })
+  await overlay.locator('.venus-modal-panel, .canva-sheet-dialog').first().waitFor({ state: 'visible' })
+  // Modal enter + phone safe-area settle (see ios-safari hit-testing / venus-modal transitions).
+  await page.waitForTimeout(280)
+}
+
 async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
   const countLabel = `(${slots.length})`
   for (let i = 0; i < slots.length; i += 1) {
@@ -138,9 +146,9 @@ async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
   await expect(page.locator('.canva-selection-bar')).toContainText(countLabel, { timeout: 10_000 })
 
   await page.locator('.canva-selection-bar-btn-primary').click()
-  await expect(page.locator('[data-app-modal-overlay]')).toBeVisible({ timeout: 10_000 })
+  await waitForReserveModalSettled(page)
 
-  const seasonLink = page.locator('.canva-reserve-head-link', { hasText: 'رزرو فصلی' })
+  const seasonLink = page.locator('[data-owner-reserve-season]')
   await expect(seasonLink).toBeVisible({ timeout: 10_000 })
   await seasonLink.click()
   await page.waitForURL(/\/owner\/reserve\/season/, { timeout: 15_000 })
@@ -159,9 +167,11 @@ for (const viewport of VIEWPORTS) {
 
     for (const n of CONSECUTIVE_N) {
       test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
+        test.setTimeout(60_000)
         await loginOwnerPassword(page)
         const run = await findConsecutiveFreeRun(page, n)
-        test.skip(!run, `no ${n} consecutive FREE slots in fixture calendar`)
+        expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s)`).toBeTruthy()
+        if (!run) return
 
         const first = run.slots[0]!
         const last = run.slots[run.slots.length - 1]!
