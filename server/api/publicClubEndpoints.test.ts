@@ -105,6 +105,9 @@ const coachRow = {
 
 const prismaFake = {
   club: { findUnique: vi.fn(async (args: { select?: Record<string, unknown>; include?: Record<string, unknown> }) => project(fullClub, args)) },
+  review: {
+    findMany: vi.fn(async () => relations.reviews.map((r) => ({ rating: r.rating, isVerified: r.isVerified }))),
+  },
   slot: { findMany: vi.fn(async () => []) },
   coach: { findMany: vi.fn(async (args: { include: Record<string, unknown> }) => [project(coachRow, { include: args.include })]) },
   packageDraft: {

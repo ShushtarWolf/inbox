@@ -933,6 +933,9 @@ model Review {
   authorName  String
   isVerified  Boolean          @default(false)
   publishedAt DateTime         @default(now())
+  hiddenAt    DateTime?
+  ownerReply  String?
+  ownerRepliedAt DateTime?
 
   authorUserId String?
   authorUser   User?  @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
@@ -942,6 +945,8 @@ model Review {
   coach        Coach? @relation(fields: [coachId], references: [id], onDelete: Cascade)
   bookingId    String? @unique
   booking      Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([clubId, hiddenAt, publishedAt])
 }
 
 model Notification {

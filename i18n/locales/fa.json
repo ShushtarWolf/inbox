@@ -1326,6 +1326,7 @@
       "overview": "نمای کلی",
       "calendar": "تقویم",
       "tickets": "تیکت‌ها",
+      "reviews": "نظرات",
       "clubs": "باشگاه‌ها",
       "users": "کاربران",
       "bookings": "رزروها",
@@ -1691,10 +1692,39 @@
   },
   "reviews": {
     "submitTitle": "امتیاز به باشگاه",
+    "submitCta": "ثبت نظر شما",
     "ratingLabel": "امتیاز (۱ تا ۵)",
+    "bodyOptionalLabel": "متن نظر (اختیاری)",
     "bodyPlaceholder": "تجربه خود را بنویسید…",
     "submit": "ثبت نظر",
-    "thanks": "از نظر شما متشکریم!"
+    "thanks": "از نظر شما متشکریم!",
+    "countLabel": "{count} نظر",
+    "loadMore": "نظرهای بیشتر",
+    "ownerReplyLabel": "پاسخ باشگاه",
+    "fromHistoryCta": "امتیاز به این باشگاه",
+    "eligibility": {
+      "not_athlete": "برای ثبت نظر با حساب ورزشکار وارد شوید.",
+      "no_past_visit": "بعد از یک رزرو انجام‌شده در این باشگاه می‌توانید نظر بدهید.",
+      "already_reviewed": "برای رزروهای قبلی خود در این باشگاه قبلاً نظر ثبت کرده‌اید.",
+      "booking_not_eligible": "این رزرو هنوز واجد ثبت نظر نیست.",
+      "wrong_club": "این رزرو مربوط به باشگاه دیگری است."
+    },
+    "owner": {
+      "title": "نظر ورزشکاران",
+      "subtitle": "نظرهای منتشرشده و پاسخ عمومی شما",
+      "replyCta": "ثبت پاسخ",
+      "replyPlaceholder": "پاسخ باشگاه را بنویسید…",
+      "replyDone": "پاسخ ثبت شد",
+      "empty": "هنوز نظری ثبت نشده است."
+    },
+    "admin": {
+      "title": "مدیریت نظرات",
+      "subtitle": "مخفی یا نمایش مجدد نظرهای باشگاه",
+      "hide": "مخفی کردن",
+      "unhide": "نمایش مجدد",
+      "hiddenBadge": "مخفی",
+      "filterHidden": "فقط مخفی‌شده"
+    }
   },
   "footer": {
     "instagramAriaLabel": "اینستاگرام اینباکس"
