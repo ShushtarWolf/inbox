@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { NavItem } from '#shared/nav.ts'
-import { canAccessOwnerNav, parsePermissions } from '#shared/ownerPermissions.ts'
+import {
+  filterOwnerDesktopNavPaths,
+  filterOwnerPrimaryNavPaths,
+  ownerNavDefsForPaths,
+  type OwnerNavFlags,
+} from '#shared/ownerMoreNav.ts'
 import { pickDefaultOwnerClubId } from '#shared/ownerClubSelection.ts'
 
 const { activeMembership } = useActiveOwnerMembership()
@@ -10,7 +15,7 @@ const localePath = useLocalePath()
 const route = useRoute()
 const router = useRouter()
 const { user, fetch: fetchAuth } = useAuth()
-const { competitionsEnabled, competitionsVisibleForClub, ownerStaffEnabled, packagesEnabled } = usePilotFlags()
+const { competitionsVisibleForClub, ownerStaffEnabled, packagesEnabled } = usePilotFlags()
 const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
 const ownerClubVersion = ref(0)
 const moreOpen = ref(false)
@@ -18,44 +23,24 @@ const moreOpen = ref(false)
 provide('ownerClubVersion', ownerClubVersion)
 provide('ownerMoreOpen', moreOpen)
 
-/** Primary Canva bottom-nav tabs. «بیشتر» opens a sheet grid (not /owner hub). */
-const primaryNavItems = [
-  { path: '/owner/calendar', labelKey: 'owner.calendarShort', icon: 'calendar_month' },
-  { path: '/owner/finance', labelKey: 'owner.finance', icon: 'attach_money' },
-  { path: '/owner/settings', labelKey: 'owner.settings', icon: 'person' },
-] as const
+const ownerNavFlags = computed((): OwnerNavFlags => ({
+  packagesEnabled: packagesEnabled.value,
+  ownerStaffEnabled: ownerStaffEnabled.value,
+  competitionsVisible: competitionsVisibleForClub(activeMembership.value?.club?.slug),
+}))
 
-const desktopExtraNavItems = [
-  { path: '/owner/crm', labelKey: 'owner.crm', icon: 'contacts' },
-  { path: '/owner/packages', labelKey: 'owner.packages', icon: 'inventory_2' },
-  { path: '/owner/equipments', labelKey: 'owner.equipments', icon: 'campaign' },
-  { path: '/owner/discounts', labelKey: 'owner.discounts', icon: 'percent' },
-  { path: '/owner/competitions', labelKey: 'owner.competitions', icon: 'emoji_events' },
-  { path: '/owner/reviews', labelKey: 'reviews.owner.title', icon: 'rate_review' },
-  { path: '/owner/support', labelKey: 'owner.support', icon: 'support_agent' },
-  { path: '/owner/workers', labelKey: 'owner.workers', icon: 'badge' },
-] as const
-
-function filterNav<T extends { path: string }>(items: readonly T[]) {
-  const membership = activeMembership.value
-  const role = membership?.role
-  const permissions = parsePermissions(membership?.permissionsJson)
-  const isOwner = role === 'OWNER'
-
-  return items.filter((item) => {
-    if (item.path === '/owner/workers' && (!isOwner || !ownerStaffEnabled.value)) return false
-    if (item.path === '/owner/packages' && !packagesEnabled.value) return false
-    if (item.path === '/owner/competitions' && !competitionsVisibleForClub(activeMembership.value?.club?.slug)) return false
-    return canAccessOwnerNav(item.path, permissions, isOwner)
-  })
-}
-
-const bottomNav = computed((): NavItem[] => {
-  const items: NavItem[] = filterNav(primaryNavItems).map((item) => ({
+function navItemsFromPaths(paths: string[]): NavItem[] {
+  return ownerNavDefsForPaths(paths).map((item) => ({
     to: localePath(item.path),
     label: t(item.labelKey),
     icon: item.icon,
   }))
+}
+
+/** Primary Canva bottom-nav tabs. «بیشتر» opens a sheet grid (not /owner hub). */
+const bottomNav = computed((): NavItem[] => {
+  const paths = filterOwnerPrimaryNavPaths(activeMembership.value, ownerNavFlags.value)
+  const items: NavItem[] = navItemsFromPaths(paths)
   items.push({
     to: '#more',
     label: t('owner.more'),
@@ -65,18 +50,10 @@ const bottomNav = computed((): NavItem[] => {
   return items
 })
 
-const sideNav = computed((): NavItem[] => [
-  ...filterNav(primaryNavItems).map((item) => ({
-    to: localePath(item.path),
-    label: t(item.labelKey),
-    icon: item.icon,
-  })),
-  ...filterNav(desktopExtraNavItems).map((item) => ({
-    to: localePath(item.path),
-    label: t(item.labelKey),
-    icon: item.icon,
-  })),
-])
+const sideNav = computed((): NavItem[] => {
+  const paths = filterOwnerDesktopNavPaths(activeMembership.value, ownerNavFlags.value)
+  return navItemsFromPaths(paths)
+})
 
 const memberships = computed(() => user.value?.memberships || [])
 
