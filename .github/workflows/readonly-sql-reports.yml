@@ -20,6 +20,7 @@ on:
           - ib67-owner-student-card-sms
           - ib92-rabiei-account-lookup
           - ib95-radman-series-cancel-lookup
+          - ib101-niloufar-moghim-income-lookup
           - trace-recent-cancel-ipg-refund
 
 concurrency:
@@ -116,6 +117,13 @@ jobs:
             ib95-radman-series-cancel-lookup)
               if [ -f scripts/sql/ib95-radman-series-cancel-lookup.sql ]; then
                 FILES+=("scripts/sql/ib95-radman-series-cancel-lookup.sql")
+              else
+                add_if_on_main "$REPORT"
+              fi
+              ;;
+            ib101-niloufar-moghim-income-lookup)
+              if [ -f scripts/sql/ib101-niloufar-moghim-income-lookup.sql ]; then
+                FILES+=("scripts/sql/ib101-niloufar-moghim-income-lookup.sql")
               else
                 add_if_on_main "$REPORT"
               fi
