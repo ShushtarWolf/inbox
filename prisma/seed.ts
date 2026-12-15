@@ -4,6 +4,8 @@ import { formatHour, hourEnd, todayDateStr } from '../server/utils/slots.ts'
 import { toFaDigits } from '../shared/courtBulk.ts'
 import { addDaysToIsoDate } from '../shared/localDate.ts'
 import { productionDemoSeedMessage, shouldRefuseProductionDemoSeed } from '../shared/seedSafety.ts'
+import { IUST_STUDENT_DISCOUNT_PERCENT } from '../shared/studentVerification.ts'
+import { PILOT_CLUB_SLUG } from '../shared/pilotClub.ts'
 
 const prisma = new PrismaClient()
 
@@ -72,6 +74,23 @@ const CLUBS = [
     priceTo: 720000,
     featured: false,
     amenities: ['Cafe', 'Recovery area', 'Parking'],
+  },
+  {
+    slug: PILOT_CLUB_SLUG,
+    nameFa: 'دانشگاه علم و صنعت',
+    nameEn: 'Iran University of Science and Technology',
+    city: 'تهران',
+    district: 'نارمک',
+    image: '/demo/clubs/azadi-tennis.jpg',
+    sport: 'tennis',
+    lat: 35.7448,
+    lng: 51.5049,
+    priceFrom: 600000,
+    priceTo: 900000,
+    featured: true,
+    amenities: ['Parking', 'Locker room'],
+    seedOwner: true,
+    seedStudentProgram: true,
   },
 ]
 
@@ -224,7 +243,9 @@ async function main() {
         image: c.image,
         priceFrom: c.priceFrom,
         priceTo: c.priceTo,
-        ownerId: c.slug === 'padel-zone-tehran' || c.slug === 'mashhad-tennis-center' ? owner.id : undefined,
+        ownerId: c.slug === 'padel-zone-tehran' || c.slug === 'mashhad-tennis-center' || (c as { seedOwner?: boolean }).seedOwner
+          ? owner.id
+          : undefined,
         openHour: 8,
         closeHour: 22,
         lat: c.lat,
@@ -249,6 +270,23 @@ async function main() {
       },
     })
     clubBySlug[c.slug] = club.id
+
+    if ((c as { seedStudentProgram?: boolean }).seedStudentProgram) {
+      await prisma.discountProgram.create({
+        data: {
+          clubId: club.id,
+          titleFa: 'تخفیف دانشجویی (۵۰٪)',
+          titleEn: 'IUST student discount (50%)',
+          percent: IUST_STUDENT_DISCOUNT_PERCENT,
+          instructionsFa:
+            'برای استفاده از تخفیف ۵۰ درصدی زمین تنیس دانشگاه علم و صنعت، کارت دانشجویی معتبر ارسال کنید.',
+          instructionsEn:
+            'Submit a valid IUST student card for the 50% tennis court discount.',
+          verificationKind: 'STUDENT',
+          active: true,
+        },
+      })
+    }
 
     for (let i = 1; i <= 4; i++) {
       await prisma.court.create({
@@ -278,34 +316,44 @@ async function main() {
   const courts = await prisma.court.findMany({ where: { clubId: ownerClub.id } })
   const today = todayDateStr()
 
-  await prisma.staffMembership.createMany({
-    data: [
-      {
-        userId: owner.id,
-        clubId: ownerClub.id,
-        role: 'OWNER',
-        permissionsJson: json(['calendar', 'finance', 'crm', 'team', 'settings']),
-        active: true,
-        isPrimary: true,
-      },
-      {
-        userId: owner.id,
-        clubId: secondOwnerClub.id,
-        role: 'OWNER',
-        permissionsJson: json(['calendar', 'finance', 'crm', 'team', 'settings']),
-        active: true,
-        isPrimary: false,
-      },
-      {
-        userId: manager.id,
-        clubId: ownerClub.id,
-        role: 'MANAGER',
-        permissionsJson: json(['calendar', 'finance', 'crm', 'team']),
-        active: true,
-        isPrimary: true,
-      },
-    ],
-  })
+  const iustClubId = clubBySlug[PILOT_CLUB_SLUG]
+  const staffRows = [
+    {
+      userId: owner.id,
+      clubId: ownerClub.id,
+      role: 'OWNER' as const,
+      permissionsJson: json(['calendar', 'finance', 'crm', 'team', 'settings']),
+      active: true,
+      isPrimary: true,
+    },
+    {
+      userId: owner.id,
+      clubId: secondOwnerClub.id,
+      role: 'OWNER' as const,
+      permissionsJson: json(['calendar', 'finance', 'crm', 'team', 'settings']),
+      active: true,
+      isPrimary: false,
+    },
+    {
+      userId: manager.id,
+      clubId: ownerClub.id,
+      role: 'MANAGER' as const,
+      permissionsJson: json(['calendar', 'finance', 'crm', 'team']),
+      active: true,
+      isPrimary: true,
+    },
+  ]
+  if (iustClubId) {
+    staffRows.push({
+      userId: owner.id,
+      clubId: iustClubId,
+      role: 'OWNER' as const,
+      permissionsJson: json(['calendar', 'finance', 'crm', 'team', 'settings']),
+      active: true,
+      isPrimary: false,
+    })
+  }
+  await prisma.staffMembership.createMany({ data: staffRows })
 
   let si = 0
   for (const court of courts) {
@@ -788,6 +836,35 @@ async function main() {
       },
     ],
   })
+
+  if (iustClubId) {
+    const iustProgram = await prisma.discountProgram.findFirst({
+      where: { clubId: iustClubId, verificationKind: 'STUDENT' },
+    })
+    if (iustProgram) {
+      await prisma.discountApplication.upsert({
+        where: {
+          programId_userId: { programId: iustProgram.id, userId: athlete.id },
+        },
+        create: {
+          programId: iustProgram.id,
+          clubId: iustClubId,
+          userId: athlete.id,
+          proofUrlsJson: json(['/demo/clubs/azadi-tennis.jpg']),
+          fullName: 'علی رضایی',
+          studentNumber: '401234567',
+          ownershipConfirmed: true,
+          ownershipConfirmedAt: new Date('2026-03-01T10:00:00.000Z'),
+          status: 'PENDING',
+        },
+        update: {
+          status: 'PENDING',
+          proofUrlsJson: json(['/demo/clubs/azadi-tennis.jpg']),
+          ownershipConfirmed: true,
+        },
+      })
+    }
+  }
 
   const accounts = 'athlete OTP 09121234567 / coach+owner password demo1234 (staff: OTP XOR password)'
   console.log(isProduction

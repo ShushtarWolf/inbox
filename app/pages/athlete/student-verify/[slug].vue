@@ -146,6 +146,7 @@ async function onSubmitted() {
           v-if="studentProgram"
           :program-id="studentProgram.id"
           :program-percent="studentProgram.percent"
+          :club="{ slug: slug, nameFa: clubName }"
           :initial-status="applicationStatus"
           :initial-reject-reason="applicationRejectReason"
           :disabled="!studentProgram"

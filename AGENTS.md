@@ -28,6 +28,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-81 | `owner-desk-pay-confirm.spec.ts` | Modal focus / overlay scroll (phone-heavy) |
 | IB-82 / IB-89 | `owner-sheet-scroll.spec.ts` | Owner equipment sheet scroll |
 | IB-88 | `owner-block-guest-autofill.spec.ts` | `test.fixme` until guest autofill merges |
+| IB-98 | `student-verify-iust-card-label.spec.ts` | IUST student card upload label (phone + desktop via `student-verify-specs.ts`) |
 
 ## Deploy and data
 
