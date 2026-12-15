@@ -2,6 +2,7 @@ import {
   isDiscountMembershipActive,
   membershipDiscountCode,
 } from '#shared/discountMembership.ts'
+import { sortStudentDiscountPrograms } from '#shared/studentCardTier.ts'
 import { parseProofUrls } from '../../utils/discountMemberships'
 
 export default defineEventHandler(async (event) => {
@@ -22,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const userId = session?.user?.id || null
   const now = new Date()
 
-  const programs = await prisma.discountProgram.findMany({
+  const programRows = await prisma.discountProgram.findMany({
     where: { clubId, active: true },
     orderBy: { createdAt: 'desc' },
     select: {
@@ -34,8 +35,10 @@ export default defineEventHandler(async (event) => {
       instructionsEn: true,
       validityMonths: true,
       verificationKind: true,
+      studentCardTier: true,
     },
   })
+  const programs = sortStudentDiscountPrograms(programRows)
 
   if (!userId) {
     return {

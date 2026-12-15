@@ -11,9 +11,13 @@ import { IUST_STUDENT_DISCOUNT_PERCENT } from '../shared/studentVerification.ts'
 
 const db = new PrismaClient()
 
-const TITLE_FA = 'تخفیف دانشجویی (۵۰٪)'
-const INSTRUCTIONS_FA =
-  'برای استفاده از تخفیف ۵۰ درصدی زمین تنیس دانشگاه علم و صنعت، کارت دانشجویی معتبر ارسال کنید.'
+const TITLE_CLUB_FA = 'کارت دانشجویی دانشگاه علم و صنعت'
+const INSTRUCTIONS_CLUB_FA =
+  'برای تخفیف دانشجویی دانشگاه علم و صنعت، کارت دانشجویی معتبر این دانشگاه را ارسال کنید.'
+const TITLE_OTHER_FA = 'کارت دانشجویی سایر دانشگاه‌ها'
+const INSTRUCTIONS_OTHER_FA =
+  'برای تخفیف دانشجویی سایر دانشگاه‌ها، کارت دانشجویی معتبر (غیر از علم و صنعت) ارسال کنید.'
+const OTHER_UNIVERSITIES_PERCENT = 30
 
 async function main() {
   const club = await db.club.findFirst({
@@ -25,44 +29,46 @@ async function main() {
     process.exit(1)
   }
 
-  const existing = await db.discountProgram.findFirst({
-    where: {
-      clubId: club.id,
-      verificationKind: 'STUDENT',
-      active: true,
-    },
-  })
-
-  if (existing) {
-    const updated = await db.discountProgram.update({
-      where: { id: existing.id },
+  async function upsertTier(tier, data) {
+    const existing = await db.discountProgram.findFirst({
+      where: { clubId: club.id, studentCardTier: tier },
+    })
+    if (existing) {
+      const updated = await db.discountProgram.update({
+        where: { id: existing.id },
+        data: { ...data, verificationKind: 'STUDENT', studentCardTier: tier, active: true },
+      })
+      console.log('[ensure-iust-student] Updated', tier, updated.id, club.slug)
+      return updated
+    }
+    const created = await db.discountProgram.create({
       data: {
-        percent: IUST_STUDENT_DISCOUNT_PERCENT,
-        titleFa: TITLE_FA,
-        titleEn: 'IUST student discount (50%)',
-        instructionsFa: INSTRUCTIONS_FA,
-        instructionsEn: INSTRUCTIONS_FA,
+        clubId: club.id,
+        verificationKind: 'STUDENT',
+        studentCardTier: tier,
+        validityMonths: null,
         active: true,
+        ...data,
       },
     })
-    console.log('[ensure-iust-student] Updated program', updated.id, club.slug)
-    return
+    console.log('[ensure-iust-student] Created', tier, created.id, club.slug)
+    return created
   }
 
-  const created = await db.discountProgram.create({
-    data: {
-      clubId: club.id,
-      titleFa: TITLE_FA,
-      titleEn: 'IUST student discount (50%)',
-      percent: IUST_STUDENT_DISCOUNT_PERCENT,
-      instructionsFa: INSTRUCTIONS_FA,
-      instructionsEn: INSTRUCTIONS_FA,
-      verificationKind: 'STUDENT',
-      active: true,
-      validityMonths: null,
-    },
+  await upsertTier('CLUB_UNIVERSITY', {
+    titleFa: TITLE_CLUB_FA,
+    titleEn: 'IUST student card',
+    percent: IUST_STUDENT_DISCOUNT_PERCENT,
+    instructionsFa: INSTRUCTIONS_CLUB_FA,
+    instructionsEn: INSTRUCTIONS_CLUB_FA,
   })
-  console.log('[ensure-iust-student] Created program', created.id, club.slug)
+  await upsertTier('OTHER_UNIVERSITIES', {
+    titleFa: TITLE_OTHER_FA,
+    titleEn: 'Other universities student card',
+    percent: OTHER_UNIVERSITIES_PERCENT,
+    instructionsFa: INSTRUCTIONS_OTHER_FA,
+    instructionsEn: INSTRUCTIONS_OTHER_FA,
+  })
 }
 
 main()

@@ -1,4 +1,8 @@
 import { clampDiscountPercent } from '#shared/discountCode.ts'
+import {
+  assertStudentCardTierAvailable,
+  parseDiscountProgramKind,
+} from '../../../utils/discountProgramKind'
 
 function parseValidityMonths(raw: number | null | undefined): number | null {
   if (raw == null || raw === undefined) return null
@@ -17,6 +21,8 @@ export default defineEventHandler(async (event) => {
     instructionsEn?: string | null
     validityMonths?: number | null
     active?: boolean
+    verificationKind?: string | null
+    studentCardTier?: string | null
   }>(event)
 
   const titleFa = body?.titleFa?.trim() || ''
@@ -29,6 +35,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Percent must be 1–100' })
   }
 
+  const kind = parseDiscountProgramKind(body || {})
+  if (kind.verificationKind === 'STUDENT') {
+    await assertStudentCardTierAvailable({
+      clubId: club.id,
+      studentCardTier: kind.studentCardTier!,
+    })
+  }
+
   return prisma.discountProgram.create({
     data: {
       clubId: club.id,
@@ -39,6 +53,8 @@ export default defineEventHandler(async (event) => {
       instructionsEn: body?.instructionsEn?.trim() || null,
       validityMonths: parseValidityMonths(body?.validityMonths),
       active: body?.active !== false,
+      verificationKind: kind.verificationKind,
+      studentCardTier: kind.studentCardTier,
     },
   })
 })
