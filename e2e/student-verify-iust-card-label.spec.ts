@@ -4,6 +4,7 @@ import { waitForOwnerAuthHydrated } from './helpers/owner-panel.ts'
 import { PILOT_CLUB_SLUG } from '../shared/pilotClub.ts'
 import { studentCardImageLabelFa } from '../shared/studentCardCopy.ts'
 import { studentCardRequestTitleFa } from '../shared/studentCardRequestLabel.ts'
+import { ownerStudentCardRequestSummaryFa } from '../shared/ownerStudentDiscountDisplay.ts'
 import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -34,10 +35,16 @@ const mockPendingOwnerApp = {
     titleEn: null,
     percent: 50,
     verificationKind: 'STUDENT',
+    studentCardTier: 'CLUB_UNIVERSITY',
   },
 }
 
 const MOCK_PROGRAM_TITLE = mockPendingOwnerApp.program.titleFa
+const MOCK_OWNER_PROGRAM_LINE = ownerStudentCardRequestSummaryFa(
+  mockPendingOwnerApp.program,
+  MOCK_CLUB_NAME,
+  (n) => (n === 50 ? '۵۰' : String(n)),
+)
 
 function clearAthleteOtpRateLimitCache() {
   const base = join(process.cwd(), '.nuxt/cache/rate/auth')
@@ -181,7 +188,7 @@ test.describe('IB-98 IUST student card upload label', () => {
     await expect(page.getByTestId('owner-student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
       timeout: 15_000,
     })
-    await expect(page.getByTestId('owner-student-card-program-line')).toContainText(MOCK_PROGRAM_TITLE, {
+    await expect(page.getByTestId('owner-student-card-program-line')).toContainText(MOCK_OWNER_PROGRAM_LINE, {
       timeout: 15_000,
     })
     await expect(page.getByTestId('student-card-upload-label')).toHaveText(IUST_CARD_LABEL, {
