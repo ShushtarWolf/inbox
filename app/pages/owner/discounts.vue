@@ -12,7 +12,7 @@ definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 
 const { t, locale } = useI18n()
 const { formatNumber, formatPhone, formatTimeLabel } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { activeMembership } = useOwnerClubSwitcher()
+const { activeMembership, selectedClubId } = useOwnerClubSwitcher()
 
 const ownerClubNameFa = computed(() => activeMembership.value?.club?.nameFa || '')
 const ownerClubRef = computed(() => activeMembership.value?.club ?? null)
@@ -126,6 +126,10 @@ async function refreshAll() {
   await Promise.all([refresh(), refreshPrograms(), refreshApps(), refreshMembers()])
 }
 useOwnerClubRefresh(refreshAll)
+
+watch(selectedClubId, (clubId, prev) => {
+  if (clubId && clubId !== prev) void refreshApps()
+})
 
 const showModal = ref(false)
 const editing = ref<DiscountRow | null>(null)
@@ -762,7 +766,12 @@ async function revokeMember(row: MemberRow) {
           v-if="reviewApp.program.verificationKind === 'STUDENT' && reviewApp.proofUrls.length"
           class="space-y-1"
         >
-          <p class="text-xs font-bold text-brand-gray-500">{{ ownerStudentCardImageLabel }}</p>
+          <p
+            class="text-xs font-bold text-brand-gray-500"
+            data-testid="student-card-upload-label"
+          >
+            {{ ownerStudentCardImageLabel }}
+          </p>
           <div class="flex flex-wrap gap-2">
           <button
             v-for="url in reviewApp.proofUrls"

@@ -136,6 +136,7 @@ async function submit() {
       <AppImageUpload
         :model-value="proofUrl"
         :label="cardImageLabel"
+        label-test-id="student-card-upload-label"
         @update:model-value="(url) => { proofUrl = url }"
       />
     </fieldset>
