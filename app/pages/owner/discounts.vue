@@ -5,6 +5,7 @@ import {
   deriveDiscountCodeDisplayStatus,
   type DiscountCodeDisplayStatus,
 } from '#shared/discountCode.ts'
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 import {
   defaultStudentProgramTitleFa,
   studentCardTierLabelFa,
@@ -24,6 +25,10 @@ const { cardImageLabel: ownerStudentCardImageLabel } = useStudentCardCopy(ownerC
 
 function applicationProgramLine(app: ApplicationRow) {
   return localizedField(app.program, 'titleFa', 'titleEn') || app.program.titleFa
+}
+
+function ownerStudentCardRequestTitle() {
+  return studentCardRequestTitleFa(ownerClubNameFa.value)
 }
 
 type Tab = 'codes' | 'programs' | 'requests' | 'members'
@@ -812,7 +817,15 @@ async function revokeMember(row: MemberRow) {
           class="text-sm font-bold text-brand-navy"
           data-testid="owner-student-card-request-title"
         >
+          {{ ownerStudentCardRequestTitle() }}
+        </p>
+        <p
+          v-if="reviewApp.program.verificationKind === 'STUDENT'"
+          class="text-xs text-brand-gray-600"
+          data-testid="owner-student-card-program-line"
+        >
           {{ applicationProgramLine(reviewApp) }}
+          | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>
         <p class="font-bold text-brand-navy">
           {{ reviewApp.fullName || reviewApp.user.name }}
@@ -824,7 +837,10 @@ async function revokeMember(row: MemberRow) {
         <p v-if="reviewApp.user.phone" class="text-xs text-brand-gray-600">
           {{ formatPhone(reviewApp.user.phone) }}
         </p>
-        <p class="text-xs text-brand-gray-600">
+        <p
+          v-else-if="reviewApp.program.verificationKind !== 'STUDENT'"
+          class="text-xs text-brand-gray-600"
+        >
           {{ applicationProgramLine(reviewApp) }}
           | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>

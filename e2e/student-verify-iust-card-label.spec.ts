@@ -3,13 +3,13 @@ import { loginAthleteViaApi, E2E_ATHLETE_PHONE } from './helpers/phone-otp.ts'
 import { waitForOwnerAuthHydrated } from './helpers/owner-panel.ts'
 import { PILOT_CLUB_SLUG } from '../shared/pilotClub.ts'
 import { studentCardImageLabelFa } from '../shared/studentCardCopy.ts'
+import { studentCardRequestTitleFa } from '../shared/studentCardRequestLabel.ts'
 import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 const MOCK_CLUB_NAME = 'دانشگاه علم و صنعت'
 const IUST_CARD_LABEL = studentCardImageLabelFa({ slug: PILOT_CLUB_SLUG })
 const MOCK_REQUEST_TITLE = studentCardRequestTitleFa(MOCK_CLUB_NAME)
-
 const mockOwnerClub = {
   id: 'club-e2e-iust',
   nameFa: MOCK_CLUB_NAME,
@@ -153,7 +153,10 @@ test.describe('IB-98 IUST student card upload label', () => {
     )
     await page.goto(`/athlete/student-verify/${PILOT_CLUB_SLUG}`, { waitUntil: 'domcontentloaded' })
     await Promise.all([clubReady, eligibilityReady])
-    await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_PROGRAM_TITLE, {
+    await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+      timeout: 30_000,
+    })
+    await expect(page.getByTestId('student-card-program-line')).toContainText(MOCK_PROGRAM_TITLE, {
       timeout: 30_000,
     })
     await expect(page.getByTestId('student-card-upload-label')).toHaveText(IUST_CARD_LABEL, {
@@ -175,7 +178,10 @@ test.describe('IB-98 IUST student card upload label', () => {
     const pendingRow = page.getByRole('button', { name: /علی رضایی/ })
     await expect(pendingRow.first()).toBeVisible({ timeout: 30_000 })
     await pendingRow.first().click()
-    await expect(page.getByTestId('owner-student-card-request-title')).toContainText(MOCK_PROGRAM_TITLE, {
+    await expect(page.getByTestId('owner-student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+      timeout: 15_000,
+    })
+    await expect(page.getByTestId('owner-student-card-program-line')).toContainText(MOCK_PROGRAM_TITLE, {
       timeout: 15_000,
     })
     await expect(page.getByTestId('student-card-upload-label')).toHaveText(IUST_CARD_LABEL, {

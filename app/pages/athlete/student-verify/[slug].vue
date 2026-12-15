@@ -92,10 +92,15 @@ const backTo = computed(() =>
     : '/athlete',
 )
 
-const requestPageTitle = computed(() => {
+const requestPageTitle = computed(() =>
+  clubName.value ? studentCardRequestTitleFa(clubName.value) : t('studentVerify.pageTitle'),
+)
+
+const selectedProgramLine = computed(() => {
   const prog = studentProgram.value
-  if (prog?.titleFa) return prog.titleFa
-  return clubName.value ? studentCardRequestTitleFa(clubName.value) : t('studentVerify.pageTitle')
+  if (!prog) return ''
+  const title = localizedField(prog, 'titleFa', 'titleEn') || prog.titleFa
+  return `${title} — ${t('owner.discountsPage.percentLabel', { percent: formatNumber(prog.percent) })}`
 })
 
 const showTierPicker = computed(() => studentPrograms.value.length > 1)
@@ -162,10 +167,14 @@ async function onSubmitted() {
             data-testid="student-card-request-title"
           >
             {{ requestPageTitle }}
-            <span v-if="studentProgram" class="text-brand-primary">
-              — {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(studentProgram.percent) }) }}
-            </span>
           </h2>
+          <p
+            v-if="studentProgram && selectedProgramLine"
+            class="mt-1 text-sm text-brand-gray-600"
+            data-testid="student-card-program-line"
+          >
+            {{ selectedProgramLine }}
+          </p>
           <fieldset
             v-if="showTierPicker"
             class="mt-3 space-y-2 border-0 p-0"
