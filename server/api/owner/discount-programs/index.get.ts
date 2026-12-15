@@ -1,6 +1,8 @@
+import { sortStudentDiscountPrograms } from '#shared/studentCardTier.ts'
+
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'settings')
-  return prisma.discountProgram.findMany({
+  const rows = await prisma.discountProgram.findMany({
     where: { clubId: club.id },
     orderBy: { createdAt: 'desc' },
     include: {
@@ -12,4 +14,5 @@ export default defineEventHandler(async (event) => {
       },
     },
   })
+  return sortStudentDiscountPrograms(rows)
 })

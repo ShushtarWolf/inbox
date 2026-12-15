@@ -53,10 +53,11 @@ test('owner requests list shows student tier program title', async ({ page }) =>
   await page.goto('/owner/discounts?tab=requests', { waitUntil: 'domcontentloaded' })
   await waitForOwnerAuthHydrated(page)
 
-  await expect(page.getByText('کارت دانشجویی سایر دانشگاه‌ها')).toBeVisible()
-  await expect(page.getByText('۳۰٪')).toBeVisible()
+  await expect(page.getByTestId('owner-discount-request-program-line')).toContainText(
+    'کارت دانشجویی — سایر دانشگاه‌ها (۳۰٪)',
+  )
   await page.screenshot({
-    path: `/opt/cursor/artifacts/ib99-owner-request-tier-${test.info().project.name}.png`,
+    path: `/opt/cursor/artifacts/ib100-owner-request-line-${test.info().project.name}.png`,
     fullPage: true,
   })
 })
