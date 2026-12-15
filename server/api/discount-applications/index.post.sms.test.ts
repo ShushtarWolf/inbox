@@ -116,7 +116,11 @@ describe('POST /api/discount-applications owner SMS', () => {
     }))
     const { default: handler } = await import('./index.post.ts')
     await handler({} as never)
-    expect(createInAppNotification).toHaveBeenCalled()
+    expect(createInAppNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'درخواست کارت دانشجویی علم و صنعت',
+      }),
+    )
     expect(notifyOwnerStudentCardSubmitted).toHaveBeenCalledWith(
       expect.objectContaining({
         clubId: 'club-1',

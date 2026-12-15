@@ -79,6 +79,11 @@ function statusFor(programId: string) {
   return eligibility.value?.applicationByProgramId?.[programId]?.status || null
 }
 
+function rejectReasonFor(programId: string) {
+  const reason = eligibility.value?.applicationByProgramId?.[programId]?.rejectReason
+  return reason?.trim() || ''
+}
+
 function openApply(program: Program) {
   if (!user.value) {
     openLogin()
@@ -177,9 +182,19 @@ async function submitApply() {
             <p v-if="statusFor(program.id) === 'PENDING'" class="mt-1 text-xs font-bold text-amber-700">
               {{ t('clubs.discountPending') }}
             </p>
-            <p v-else-if="statusFor(program.id) === 'REJECTED'" class="mt-1 text-xs text-brand-primary">
-              {{ t('clubs.discountRejected') }}
-            </p>
+            <template v-else-if="statusFor(program.id) === 'REJECTED'">
+              <p class="mt-1 text-xs text-brand-primary">
+                {{ t('clubs.discountRejected') }}
+              </p>
+              <p
+                v-if="rejectReasonFor(program.id)"
+                class="mt-1 text-xs text-brand-gray-600"
+                data-testid="club-discount-reject-reason"
+              >
+                <span class="font-bold text-brand-navy">{{ t('studentVerify.rejectReasonLabel') }}</span>
+                {{ rejectReasonFor(program.id) }}
+              </p>
+            </template>
             <p
               v-else-if="membership?.programId === program.id"
               class="mt-1 text-xs font-bold text-emerald-700"

@@ -5,12 +5,23 @@ import {
   deriveDiscountCodeDisplayStatus,
   type DiscountCodeDisplayStatus,
 } from '#shared/discountCode.ts'
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
 
 const { t, locale } = useI18n()
 const { formatNumber, formatPhone, formatTimeLabel } = useFormatters()
 const { localizedField } = useLocalizedField()
+const { activeMembership } = useOwnerClubSwitcher()
+
+const ownerClubNameFa = computed(() => activeMembership.value?.club?.nameFa || '')
+
+function applicationProgramLine(app: ApplicationRow) {
+  if (app.program.verificationKind === 'STUDENT') {
+    return studentCardRequestTitleFa(ownerClubNameFa.value)
+  }
+  return localizedField(app.program, 'titleFa', 'titleEn') || app.program.titleFa
+}
 
 type Tab = 'codes' | 'programs' | 'requests' | 'members'
 const route = useRoute()
@@ -511,7 +522,7 @@ async function revokeMember(row: MemberRow) {
               <span class="min-w-0 text-start">
                 <span class="font-bold text-brand-navy">{{ app.fullName || app.user.name }}</span>
                 <span class="mt-0.5 block text-xs text-brand-gray-600">
-                  {{ localizedField(app.program, 'titleFa', 'titleEn') || app.program.titleFa }}
+                  {{ applicationProgramLine(app) }}
                   | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(app.program.percent) }) }}
                 </span>
                 <span
@@ -714,6 +725,13 @@ async function revokeMember(row: MemberRow) {
       @close="closeReview"
     >
       <div v-if="reviewApp" class="venus-form-stack space-y-3 p-4 text-start">
+        <p
+          v-if="reviewApp.program.verificationKind === 'STUDENT'"
+          class="text-sm font-bold text-brand-navy"
+          data-testid="owner-student-card-request-title"
+        >
+          {{ studentCardRequestTitleFa(ownerClubNameFa) }}
+        </p>
         <p class="font-bold text-brand-navy">
           {{ reviewApp.fullName || reviewApp.user.name }}
         </p>
@@ -725,7 +743,7 @@ async function revokeMember(row: MemberRow) {
           {{ formatPhone(reviewApp.user.phone) }}
         </p>
         <p class="text-xs text-brand-gray-600">
-          {{ localizedField(reviewApp.program, 'titleFa', 'titleEn') || reviewApp.program.titleFa }}
+          {{ applicationProgramLine(reviewApp) }}
           | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>
         <p v-if="reviewApp.note" class="text-sm text-brand-navy">{{ reviewApp.note }}</p>

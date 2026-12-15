@@ -7,5 +7,6 @@ export function inAppNotificationHref(
     return metadata.href
   }
   if (type === 'DISCOUNT_APPLICATION') return '/owner/discounts?tab=requests'
+  if (type === 'DISCOUNT_REJECTED') return '/athlete/profile'
   return null
 }

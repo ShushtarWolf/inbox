@@ -12,6 +12,12 @@ describe('inAppNotificationHref', () => {
     )
   })
 
+  it('links athlete discount rejection to profile (student-card section)', () => {
+    expect(inAppNotificationHref('DISCOUNT_REJECTED', { clubId: 'c1', reason: 'x' })).toBe(
+      '/athlete/profile',
+    )
+  })
+
   it('returns null for unknown types', () => {
     expect(inAppNotificationHref('WAITLIST', null)).toBeNull()
   })

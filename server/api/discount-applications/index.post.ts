@@ -1,3 +1,4 @@
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 import {
   normalizeApplicantFullName,
   normalizeStudentNumber,
@@ -127,7 +128,9 @@ export default defineEventHandler(async (event) => {
     await createInAppNotification({
       userId: program.club.ownerId,
       type: 'DISCOUNT_APPLICATION',
-      title: isStudent ? 'درخواست احراز دانشجویی' : 'درخواست تخفیف جدید',
+      title: isStudent
+        ? studentCardRequestTitleFa(program.club.nameFa || program.club.nameEn)
+        : 'درخواست تخفیف جدید',
       body: `${detail} برای «${program.titleFa}» مدرک فرستاد.`,
       metadata: {
         clubId: program.clubId,

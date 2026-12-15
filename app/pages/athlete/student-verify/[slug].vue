@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 
 definePageMeta({
   layout: 'dashboard-athlete',
@@ -51,10 +52,20 @@ const applicationStatus = computed(() => {
   return eligibility.value?.applicationByProgramId?.[prog.id]?.status || null
 })
 
+const applicationRejectReason = computed(() => {
+  const prog = studentProgram.value
+  if (!prog) return null
+  return eligibility.value?.applicationByProgramId?.[prog.id]?.rejectReason ?? null
+})
+
 const backTo = computed(() =>
   slug.value === PILOT_CLUB_SLUG
     ? `/clubs/${slug.value}`
     : '/athlete',
+)
+
+const requestPageTitle = computed(() =>
+  clubName.value ? studentCardRequestTitleFa(clubName.value) : t('studentVerify.pageTitle'),
 )
 
 async function loadClub() {
@@ -103,7 +114,7 @@ async function onSubmitted() {
   <div class="venus-page-stack">
     <CanvaSubpageHeader
       :to="backTo"
-      :title="t('studentVerify.pageTitle')"
+      :title="requestPageTitle"
       :subtitle="t('studentVerify.pageSubtitle')"
     />
 
@@ -114,8 +125,11 @@ async function onSubmitted() {
       >
         <div>
           <p class="text-xs font-bold text-brand-gray-500">{{ t('studentVerify.sectionActivation') }}</p>
-          <h2 class="mt-1 text-base font-bold text-brand-navy">
-            {{ clubName }}
+          <h2
+            class="mt-1 text-base font-bold text-brand-navy"
+            data-testid="student-card-request-title"
+          >
+            {{ requestPageTitle }}
             <span v-if="studentProgram" class="text-brand-primary">
               — {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(studentProgram.percent) }) }}
             </span>
@@ -133,6 +147,7 @@ async function onSubmitted() {
           :program-id="studentProgram.id"
           :program-percent="studentProgram.percent"
           :initial-status="applicationStatus"
+          :initial-reject-reason="applicationRejectReason"
           :disabled="!studentProgram"
           :back-to="localePath(backTo)"
           @submitted="onSubmitted"
