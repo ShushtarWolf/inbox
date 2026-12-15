@@ -38,6 +38,8 @@ const mockPendingOwnerApp = {
   },
 }
 
+const MOCK_PROGRAM_TITLE = mockPendingOwnerApp.program.titleFa
+
 function clearAthleteOtpRateLimitCache() {
   const base = join(process.cwd(), '.nuxt/cache/rate/auth')
   for (const file of [
@@ -152,7 +154,7 @@ test.describe('IB-98 IUST student card upload label', () => {
     )
     await page.goto(`/athlete/student-verify/${PILOT_CLUB_SLUG}`, { waitUntil: 'domcontentloaded' })
     await Promise.all([clubReady, eligibilityReady])
-    await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+    await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_PROGRAM_TITLE, {
       timeout: 30_000,
     })
     await expect(page.getByTestId('student-card-upload-label')).toHaveText(IUST_CARD_LABEL, {
@@ -174,7 +176,7 @@ test.describe('IB-98 IUST student card upload label', () => {
     const pendingRow = page.getByRole('button', { name: /علی رضایی/ })
     await expect(pendingRow.first()).toBeVisible({ timeout: 30_000 })
     await pendingRow.first().click()
-    await expect(page.getByTestId('owner-student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+    await expect(page.getByTestId('owner-student-card-request-title')).toContainText(MOCK_PROGRAM_TITLE, {
       timeout: 15_000,
     })
     await expect(page.getByTestId('student-card-upload-label')).toHaveText(IUST_CARD_LABEL, {
