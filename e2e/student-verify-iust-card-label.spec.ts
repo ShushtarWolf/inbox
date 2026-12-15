@@ -3,7 +3,6 @@ import { loginAthleteViaApi, E2E_ATHLETE_PHONE } from './helpers/phone-otp.ts'
 import { waitForOwnerAuthHydrated } from './helpers/owner-panel.ts'
 import { PILOT_CLUB_SLUG } from '../shared/pilotClub.ts'
 import { studentCardImageLabelFa } from '../shared/studentCardCopy.ts'
-import { studentCardRequestTitleFa } from '../shared/studentCardRequestLabel.ts'
 import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
