@@ -9,6 +9,8 @@ const viewports = [
   { name: 'desktop', width: 1366, height: 768 },
 ] as const
 
+const MOCK_CLUB_NAME = 'دانشگاه علم و صنعت'
+const MOCK_REQUEST_TITLE = `درخواست کارت دانشجویی ${MOCK_CLUB_NAME}`
 const MOCK_REJECT_REASON = 'مدرک ناخوانا است — e2e'
 
 const mockEligibility = {
@@ -40,7 +42,7 @@ const mockMine = {
       id: 'app-e2e',
       status: 'REJECTED',
       rejectReason: MOCK_REJECT_REASON,
-      clubName: 'دانشگاه علم و صنعت',
+      clubName: MOCK_CLUB_NAME,
       clubSlug: PILOT_CLUB_SLUG,
       programPercent: 50,
       proofUrl: null,
@@ -78,7 +80,7 @@ test('athlete sees owner rejection reason on profile and student-verify (mobile 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'club-e2e', nameFa: 'دانشگاه علم و صنعت', nameEn: null }),
+      body: JSON.stringify({ id: 'club-e2e', nameFa: MOCK_CLUB_NAME, nameEn: null }),
     })
   })
 
@@ -87,9 +89,15 @@ test('athlete sees owner rejection reason on profile and student-verify (mobile 
       await page.setViewportSize({ width: vp.width, height: vp.height })
 
       await page.goto('/athlete/profile', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+        timeout: 30_000,
+      })
       await expect(page.getByText(MOCK_REJECT_REASON)).toBeVisible({ timeout: 30_000 })
 
       await page.goto(`/athlete/student-verify/${PILOT_CLUB_SLUG}`, { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+        timeout: 30_000,
+      })
       await expect(page.getByTestId('student-verify-reject-reason')).toContainText(MOCK_REJECT_REASON, {
         timeout: 30_000,
       })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 
 definePageMeta({
   layout: 'dashboard-athlete',
@@ -63,6 +64,10 @@ const backTo = computed(() =>
     : '/athlete',
 )
 
+const requestPageTitle = computed(() =>
+  clubName.value ? studentCardRequestTitleFa(clubName.value) : t('studentVerify.pageTitle'),
+)
+
 async function loadClub() {
   clubPending.value = true
   clubError.value = null
@@ -109,7 +114,7 @@ async function onSubmitted() {
   <div class="venus-page-stack">
     <CanvaSubpageHeader
       :to="backTo"
-      :title="t('studentVerify.pageTitle')"
+      :title="requestPageTitle"
       :subtitle="t('studentVerify.pageSubtitle')"
     />
 
@@ -120,8 +125,11 @@ async function onSubmitted() {
       >
         <div>
           <p class="text-xs font-bold text-brand-gray-500">{{ t('studentVerify.sectionActivation') }}</p>
-          <h2 class="mt-1 text-base font-bold text-brand-navy">
-            {{ clubName }}
+          <h2
+            class="mt-1 text-base font-bold text-brand-navy"
+            data-testid="student-card-request-title"
+          >
+            {{ requestPageTitle }}
             <span v-if="studentProgram" class="text-brand-primary">
               — {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(studentProgram.percent) }) }}
             </span>

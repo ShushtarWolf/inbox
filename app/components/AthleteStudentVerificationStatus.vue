@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
+
 const localePath = useLocalePath()
 const { t } = useI18n()
 
@@ -53,7 +55,12 @@ defineExpose({ refresh })
           <img :src="row.proofUrl" alt="" class="h-full w-full object-cover">
         </div>
         <div class="min-w-0 flex-1 space-y-1">
-          <p class="text-sm font-bold text-brand-navy">{{ row.clubName }}</p>
+          <p
+            class="text-sm font-bold text-brand-navy"
+            data-testid="student-card-request-title"
+          >
+            {{ studentCardRequestTitleFa(row.clubName) }}
+          </p>
           <span
             class="inline-block px-2 py-0.5 text-xs font-bold"
             :class="statusBadgeClass(row.status)"
