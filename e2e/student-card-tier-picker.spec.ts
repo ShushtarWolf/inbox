@@ -5,11 +5,6 @@ import { studentCardRequestTitleFa } from '../shared/studentCardRequestLabel.ts'
 import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-const viewports = [
-  { name: 'mobile', width: 390, height: 844 },
-  { name: 'desktop', width: 1366, height: 768 },
-] as const
-
 const MOCK_CLUB_NAME = 'دانشگاه علم و صنعت'
 const MOCK_REQUEST_TITLE = studentCardRequestTitleFa(MOCK_CLUB_NAME)
 
@@ -53,6 +48,37 @@ const mockPrograms = [
   },
 ]
 
+/** Wait for club + eligibility before assertions; tolerate Nuxt double-navigation on client entry. */
+async function openStudentVerifyPage(page: import('@playwright/test').Page, slug: string = PILOT_CLUB_SLUG) {
+  const path = `/athlete/student-verify/${slug}`
+  const clubMatcher = (r: { url: () => string; ok: () => boolean }) =>
+    r.url().includes(`/api/clubs/${encodeURIComponent(slug)}`) && r.ok()
+  const eligMatcher = (r: { url: () => string; ok: () => boolean }) =>
+    r.url().includes('/api/discounts/eligibility') && r.ok()
+
+  const navWithApis = () => Promise.all([
+    page.waitForResponse(clubMatcher, { timeout: 45_000 }),
+    page.waitForResponse(eligMatcher, { timeout: 45_000 }),
+    page.goto(path, { waitUntil: 'domcontentloaded' }),
+  ])
+
+  try {
+    await navWithApis()
+  }
+  catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (!message.includes('interrupted by another navigation')) throw err
+    await page.waitForURL(`**${path}**`, { waitUntil: 'domcontentloaded', timeout: 45_000 })
+    const picker = page.getByTestId('student-card-tier-picker')
+    if (await picker.isVisible().catch(() => false)) {
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
+      return
+    }
+    await navWithApis()
+  }
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
+}
+
 test('athlete can pick student card tier when club offers two programs', async ({ page }) => {
   test.setTimeout(120_000)
   clearAthleteOtpRateLimitCache()
@@ -83,27 +109,23 @@ test('athlete can pick student card tier when club offers two programs', async (
 
   await loginAthleteViaApi(page)
 
-  for (const vp of viewports) {
-    await test.step(`viewport ${vp.name}`, async () => {
-      await page.setViewportSize({ width: vp.width, height: vp.height })
-      await page.goto(`/athlete/student-verify/${PILOT_CLUB_SLUG}`, { waitUntil: 'domcontentloaded' })
+  await openStudentVerifyPage(page)
 
-      await expect(page.getByTestId('student-card-tier-picker')).toBeVisible({ timeout: 30_000 })
-      await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
-        timeout: 30_000,
-      })
-      await expect(page.getByTestId('student-tier-CLUB_UNIVERSITY')).toBeVisible()
-      await expect(page.getByTestId('student-tier-OTHER_UNIVERSITIES')).toBeVisible()
+  await expect(page.getByTestId('student-card-tier-picker')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+    timeout: 30_000,
+  })
+  await expect(page.getByTestId('student-tier-CLUB_UNIVERSITY')).toBeVisible()
+  await expect(page.getByTestId('student-tier-OTHER_UNIVERSITIES')).toBeVisible()
 
-      await page.getByTestId('student-tier-OTHER_UNIVERSITIES').check()
-      await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE)
-      await expect(page.getByTestId('student-card-program-line')).toContainText('سایر دانشگاه')
-      await expect(page.getByTestId('student-card-program-line')).toContainText('۳۰')
+  await page.getByTestId('student-tier-OTHER_UNIVERSITIES').check()
+  await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE)
+  await expect(page.getByTestId('student-card-program-line')).toContainText('سایر دانشگاه')
+  await expect(page.getByTestId('student-card-program-line')).toContainText('۳۰')
 
-      await page.screenshot({
-        path: `/opt/cursor/artifacts/ib99-student-tier-picker-${vp.name}.png`,
-        fullPage: true,
-      })
-    })
-  }
+  const project = test.info().project.name
+  await page.screenshot({
+    path: `/opt/cursor/artifacts/ib99-student-tier-picker-${project}.png`,
+    fullPage: true,
+  })
 })
