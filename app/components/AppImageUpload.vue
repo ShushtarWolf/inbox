@@ -2,6 +2,8 @@
 const props = withDefaults(defineProps<{
   modelValue?: string
   label?: string
+  /** Optional e2e / a11y anchor for the label line. */
+  labelTestId?: string
   guest?: boolean
   placeholder?: string
   /** Open Telegram-style circular crop before upload (profile avatars). */
@@ -91,7 +93,13 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-2">
-    <p v-if="label" class="text-sm font-bold">{{ label }}</p>
+    <p
+      v-if="label"
+      class="text-sm font-bold"
+      :data-testid="labelTestId || undefined"
+    >
+      {{ label }}
+    </p>
     <div class="relative flex items-center gap-3">
       <img :src="previewSrc" alt="" class="h-20 w-20 border border-brand-gray-100 object-cover shadow-venus-sm" @error="broken = true">
       <div class="flex flex-col gap-2">

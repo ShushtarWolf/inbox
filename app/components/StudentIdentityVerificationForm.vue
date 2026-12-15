@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { StudentCardClubRef } from '#shared/studentCardCopy.ts'
+
 const props = defineProps<{
   programId: string
   programPercent: number
+  club?: StudentCardClubRef | null
   disabled?: boolean
   initialStatus?: string | null
   /** Owner rejection note — shown when initialStatus is REJECTED. */
@@ -15,6 +18,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { formatNumber } = useFormatters()
+const clubRef = computed(() => props.club ?? null)
+const { cardImageLabel } = useStudentCardCopy(clubRef)
 const { fetchErrorMessage } = useFetchError()
 
 const fullName = ref('')
@@ -130,7 +135,8 @@ async function submit() {
     <fieldset :disabled="blocked || submitting" class="contents">
       <AppImageUpload
         :model-value="proofUrl"
-        :label="t('studentVerify.cardImage')"
+        :label="cardImageLabel"
+        label-test-id="student-card-upload-label"
         @update:model-value="(url) => { proofUrl = url }"
       />
     </fieldset>

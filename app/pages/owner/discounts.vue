@@ -12,9 +12,11 @@ definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 
 const { t, locale } = useI18n()
 const { formatNumber, formatPhone, formatTimeLabel } = useFormatters()
 const { localizedField } = useLocalizedField()
-const { activeMembership } = useOwnerClubSwitcher()
+const { activeMembership, selectedClubId } = useOwnerClubSwitcher()
 
 const ownerClubNameFa = computed(() => activeMembership.value?.club?.nameFa || '')
+const ownerClubRef = computed(() => activeMembership.value?.club ?? null)
+const { cardImageLabel: ownerStudentCardImageLabel } = useStudentCardCopy(ownerClubRef)
 
 function applicationProgramLine(app: ApplicationRow) {
   if (app.program.verificationKind === 'STUDENT') {
@@ -124,6 +126,10 @@ async function refreshAll() {
   await Promise.all([refresh(), refreshPrograms(), refreshApps(), refreshMembers()])
 }
 useOwnerClubRefresh(refreshAll)
+
+watch(selectedClubId, (clubId, prev) => {
+  if (clubId && clubId !== prev) void refreshApps()
+})
 
 const showModal = ref(false)
 const editing = ref<DiscountRow | null>(null)
@@ -756,7 +762,29 @@ async function revokeMember(row: MemberRow) {
             — {{ formatTimeLabel(reviewApp.ownershipConfirmedAt) }}
           </template>
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div
+          v-if="reviewApp.program.verificationKind === 'STUDENT' && reviewApp.proofUrls.length"
+          class="space-y-1"
+        >
+          <p
+            class="text-xs font-bold text-brand-gray-500"
+            data-testid="student-card-upload-label"
+          >
+            {{ ownerStudentCardImageLabel }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+          <button
+            v-for="url in reviewApp.proofUrls"
+            :key="url"
+            type="button"
+            class="border border-[rgba(44,44,42,.08)]"
+            @click="proofPreview = url"
+          >
+            <img :src="url" alt="" class="h-24 w-24 object-cover">
+          </button>
+          </div>
+        </div>
+        <div v-else-if="reviewApp.proofUrls.length" class="flex flex-wrap gap-2">
           <button
             v-for="url in reviewApp.proofUrls"
             :key="url"
