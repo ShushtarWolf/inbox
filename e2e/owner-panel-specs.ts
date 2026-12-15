@@ -3,6 +3,7 @@
  * Keep in sync with AGENTS.md § Owner panel E2E guard.
  */
 export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
+  'owner-calendar-equipment-qty.spec.ts',
   'owner-calendar-mobile-toolbar.spec.ts',
   'owner-calendar-multi-select.spec.ts',
   'owner-desk-pay-confirm.spec.ts',

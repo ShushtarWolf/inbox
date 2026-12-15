@@ -9,6 +9,7 @@ import { financeLedgerIncomeAmount } from '#shared/financeLedgerIncome.ts'
 import { parsePaymentMetadata, readDeskCashReturn } from '#shared/cancelRefund.ts'
 import { resolveFinanceDiscount } from '#shared/financeDiscount.ts'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
+import { summarizeBookingEquipmentText } from '#shared/bookingEquipmentDisplay.ts'
 import { isoToJalaali, jalaaliToIso, toPersianDigits } from '#shared/jalali.ts'
 import { localDateString, localTimeString } from '#shared/localDate.ts'
 import { summarizeCashBook, summarizeOnlineOpen } from '#shared/dualRailBooks.ts'
@@ -557,13 +558,10 @@ export default defineEventHandler(async (event) => {
         }),
         coveredByBookingId: seriesLedger.coveredByBookingId,
         seasonSessionCount,
-        equipmentSummary: booking.bookingEquipments
-          .map((item) => {
-            const qty = Math.max(1, item.quantity || 1)
-            const name = toPersianDigits(item.equipment.nameFa)
-            return qty > 1 ? `${name} ×${toPersianDigits(String(qty))}` : name
-          })
-          .join(', ') || null,
+        equipmentSummary: summarizeBookingEquipmentText(
+          booking.bookingEquipments,
+          (item) => item.equipment.nameFa,
+        ),
         unpaid: booking.status !== 'CANCELLED' && isUnpaidPaymentStatus(paymentStatus),
         ...discountFields(
           amountOfBooking(booking),
