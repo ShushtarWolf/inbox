@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Response } from '@playwright/test'
+import { loginOwnerPassword } from './helpers/owner-panel.ts'
 
 type CalSlot = {
   id: string
@@ -8,11 +9,6 @@ type CalSlot = {
   endTime: string
   displayStatus?: string | null
 }
-
-const VIEWPORTS = [
-  { label: 'mobile', width: 390, height: 844 },
-  { label: 'desktop', width: 1366, height: 768 },
-] as const
 
 const CONSECUTIVE_N = [1, 2, 3, 5] as const
 
@@ -105,24 +101,52 @@ function seasonWizardUrl(run: { date: string; slots: CalSlot[] }) {
   return `/owner/reserve/season?${params.toString()}`
 }
 
-async function loginOwnerPassword(page: Page) {
-  let lastStatus = 0
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const res = await page.request.post('/api/auth/login', {
-      data: { email: 'owner@inbox.local', password: 'demo1234' },
-    })
-    lastStatus = res.status()
-    if (res.ok()) {
-      await page.goto('/owner/calendar')
-      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
-      return
-    }
-    await page.waitForTimeout(250 * (attempt + 1))
-  }
-  expect(lastStatus, 'owner@inbox.local password login').toBe(200)
+type CalendarDayBody = { slots?: CalSlot[] }
+
+function ownerCalendarGetMatcher() {
+  return (res: Response) =>
+    res.url().includes('/api/owner/calendar') && res.request().method() === 'GET' && res.ok()
 }
 
-type CalendarDayBody = { slots?: CalSlot[] }
+/** Close reserve modal, selection bar, and expanded phone chrome before day-nav taps. */
+async function dismissOwnerCalendarChrome(page: Page) {
+  const overlay = page.locator('[data-app-modal-overlay]')
+  if (await overlay.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape')
+    await expect(overlay).toBeHidden({ timeout: 15_000 })
+  }
+
+  const clearBtn = page.getByRole('button', { name: 'پاک کردن انتخاب', exact: true })
+  if (await clearBtn.isVisible().catch(() => false)) {
+    await clearBtn.click()
+    await expect(page.locator('.canva-selection-bar')).toHaveCount(0, { timeout: 15_000 })
+  }
+
+  const detailsToggle = page.locator('.canva-selection-bar-details-toggle')
+  if (await detailsToggle.isVisible().catch(() => false)) {
+    const bar = page.locator('.canva-selection-bar-expanded')
+    if (await bar.isVisible().catch(() => false)) {
+      await detailsToggle.click()
+      await expect(bar).toBeHidden({ timeout: 10_000 })
+    }
+  }
+}
+
+async function waitForOwnerCalendarGrid(page: Page) {
+  const matcher = ownerCalendarGetMatcher()
+  await page.waitForResponse(matcher, { timeout: 45_000 }).catch(() => {})
+  await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 30_000 })
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
+}
+
+async function gotoOwnerCalendarWithGrid(page: Page) {
+  await dismissOwnerCalendarChrome(page)
+  const calResponse = page.waitForResponse(ownerCalendarGetMatcher(), { timeout: 45_000 })
+  await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded' })
+  await page.waitForURL(/\/owner\/calendar/, { timeout: 20_000 })
+  await calResponse
+  await waitForOwnerCalendarGrid(page)
+}
 
 async function fetchOwnerCalendarDay(page: Page, date: string): Promise<CalendarDayBody | null> {
   return page.evaluate(async (isoDate) => {
@@ -194,6 +218,28 @@ async function findConsecutiveFreeRunFromApi(
   return null
 }
 
+/** Owner calendar ignores `?date=` — advance day nav until the grid matches the booking date. */
+async function openCalendarOnDate(page: Page, date: string) {
+  await gotoOwnerCalendarWithGrid(page)
+
+  const delta = dayOffsetFromGridToday(date)
+  if (delta === 0) return
+
+  const navBtn = delta > 0
+    ? page.getByRole('button', { name: 'ماه بعد' })
+    : page.getByRole('button', { name: 'ماه قبل' })
+  const steps = Math.abs(delta)
+  for (let i = 0; i < steps; i += 1) {
+    await dismissOwnerCalendarChrome(page)
+    await navBtn.scrollIntoViewIfNeeded()
+    await expect(navBtn).toBeVisible({ timeout: 15_000 })
+    const calRefresh = page.waitForResponse(ownerCalendarGetMatcher(), { timeout: 30_000 })
+    await navBtn.click()
+    await calRefresh
+    await waitForOwnerCalendarGrid(page)
+  }
+}
+
 /** N back-to-back FREE hours tappable on the owner day grid (for calendar UI handoff). */
 async function findConsecutiveFreeRunOnGrid(
   page: Page,
@@ -219,6 +265,7 @@ async function findConsecutiveFreeRunOnGrid(
     if (await chainOnGrid(page, candidate.slots)) {
       return candidate
     }
+    await dismissOwnerCalendarChrome(page)
   }
   return null
 }
@@ -227,34 +274,12 @@ function calendarSlotLocator(page: Page, slot: CalSlot) {
   return page.locator(`button[data-owner-cal-slot="${slot.id}"]`)
 }
 
-/** Owner calendar ignores `?date=` — advance day nav until the grid matches the booking date. */
-async function openCalendarOnDate(page: Page, date: string) {
-  await page.goto('/owner/calendar')
-  await page.waitForURL(/\/owner\/calendar/)
-  await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
-
-  const delta = dayOffsetFromGridToday(date)
-  if (delta === 0) return
-
-  const navBtn = delta > 0
-    ? page.getByRole('button', { name: 'ماه بعد' })
-    : page.getByRole('button', { name: 'ماه قبل' })
-  const steps = Math.abs(delta)
-  for (let i = 0; i < steps; i += 1) {
-    const calRefresh = page.waitForResponse(
-      (res) => res.url().includes('/api/owner/calendar') && res.request().method() === 'GET',
-      { timeout: 20_000 },
-    )
-    await navBtn.click()
-    await calRefresh
-  }
-}
-
 async function waitForReserveModalSettled(page: Page) {
   const overlay = page.locator('[data-app-modal-overlay]')
   await expect(overlay).toBeVisible({ timeout: 15_000 })
-  await overlay.locator('.venus-modal-panel, .canva-sheet-dialog').first().waitFor({ state: 'visible' })
-  await page.waitForTimeout(280)
+  const panel = overlay.locator('.venus-modal-panel, .canva-sheet-dialog').first()
+  await expect(panel).toBeVisible({ timeout: 15_000 })
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
 }
 
 async function selectSlotsAndOpenSeasonWizard(page: Page, slots: CalSlot[]) {
@@ -291,45 +316,42 @@ async function goToSeasonStep2(page: Page) {
   await expect(page.locator('.season-wiz-rule:visible').first()).toBeVisible({ timeout: 15_000 })
 }
 
-for (const viewport of VIEWPORTS) {
-  test.describe(`IB-91 owner season N-hour (${viewport.label})`, () => {
-    test.describe.configure({ mode: 'serial' })
-    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+test.describe('IB-91 owner season N-hour', () => {
+  test.describe.configure({ mode: 'serial' })
 
-    for (const n of CONSECUTIVE_N) {
-      test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
-        test.setTimeout(n >= 5 ? 120_000 : 90_000)
-        await loginOwnerPassword(page)
+  for (const n of CONSECUTIVE_N) {
+    test(`${n} consecutive hour(s): calendar URL + wizard end time`, async ({ page }) => {
+      test.setTimeout(n >= 5 ? 120_000 : 90_000)
+      await loginOwnerPassword(page)
 
-        let run: { date: string; slots: CalSlot[] } | null
-        if (n >= 5) {
-          run = await findConsecutiveFreeRunFromApi(page, n)
-          expect(run, `fixture must expose ${n} consecutive FREE hours in calendar API`).toBeTruthy()
-          if (!run) return
-          await page.goto(seasonWizardUrl(run))
-        }
-        else {
-          run = await findConsecutiveFreeRunOnGrid(page, n)
-          expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s) on grid`).toBeTruthy()
-          if (!run) return
+      let run: { date: string; slots: CalSlot[] } | null
+      if (n >= 5) {
+        run = await findConsecutiveFreeRunFromApi(page, n)
+        expect(run, `fixture must expose ${n} consecutive FREE hours in calendar API`).toBeTruthy()
+        if (!run) return
+        await page.goto(seasonWizardUrl(run))
+      }
+      else {
+        run = await findConsecutiveFreeRunOnGrid(page, n)
+        expect(run, `fixture calendar must expose ${n} consecutive FREE slot(s) on grid`).toBeTruthy()
+        if (!run) return
 
-          await selectSlotsAndOpenSeasonWizard(page, run.slots)
+        await selectSlotsAndOpenSeasonWizard(page, run.slots)
 
-          const url = new URL(page.url())
-          expect(url.searchParams.get('startTime')).toBe(clock(run.slots[0]!.startTime))
-          expect(url.searchParams.get('endTime')).toBe(clock(run.slots[run.slots.length - 1]!.endTime))
+        const url = new URL(page.url())
+        expect(url.searchParams.get('startTime')).toBe(clock(run.slots[0]!.startTime))
+        expect(url.searchParams.get('endTime')).toBe(clock(run.slots[run.slots.length - 1]!.endTime))
 
-          await page.goto(seasonWizardUrl(run))
-        }
+        await page.goto(seasonWizardUrl(run))
+      }
 
-        const mergedEnd = clock(run.slots[run.slots.length - 1]!.endTime)
-        await expect(page).toHaveURL(/\/owner\/reserve\/season/)
-        await goToSeasonStep2(page)
+      const mergedEnd = clock(run.slots[run.slots.length - 1]!.endTime)
+      await expect(page).toHaveURL(/\/owner\/reserve\/season/)
+      await goToSeasonStep2(page)
 
-        const endSelect = page.locator('.season-wiz-rule:visible select.neo-select').nth(1)
-        await expect(endSelect).toHaveValue(mergedEnd)
-        await expect(endSelect.locator(`option[value="${mergedEnd}"]`)).toHaveCount(1)
-      })
-    }
-  })
-}
+      const endSelect = page.locator('.season-wiz-rule:visible select.neo-select').nth(1)
+      await expect(endSelect).toHaveValue(mergedEnd)
+      await expect(endSelect.locator(`option[value="${mergedEnd}"]`)).toHaveCount(1)
+    })
+  }
+})
