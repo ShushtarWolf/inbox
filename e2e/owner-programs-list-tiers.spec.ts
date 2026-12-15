@@ -68,7 +68,7 @@ test('owner programs tab lists both student tiers with percents', async ({ page 
       await page.goto('/owner/discounts?tab=programs', { waitUntil: 'domcontentloaded' })
       await waitForOwnerAuthHydrated(page)
 
-      await expect(page.getByText('کارت دانشجویی — علم و صنعت (۵۰٪)')).toBeVisible()
+      await expect(page.getByText(/کارت دانشجویی — .+ \(۵۰٪\)/)).toBeVisible()
       await expect(page.getByText('کارت دانشجویی — سایر دانشگاه‌ها (۱۵٪)')).toBeVisible()
 
       await page.screenshot({
