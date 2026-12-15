@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
 import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
+import { sortStudentDiscountPrograms, type StudentCardTier } from '#shared/studentCardTier.ts'
 
 definePageMeta({
   layout: 'dashboard-athlete',
@@ -25,6 +26,7 @@ type Program = {
   instructionsFa: string | null
   instructionsEn: string | null
   verificationKind: string
+  studentCardTier: StudentCardTier | null
 }
 
 type Eligibility = {
@@ -41,9 +43,35 @@ const clubId = ref('')
 const eligibility = ref<Eligibility | null>(null)
 const eligibilityPending = ref(true)
 
-const studentProgram = computed(() =>
-  (eligibility.value?.programs || []).find((p) => p.verificationKind === 'STUDENT') || null,
+const studentPrograms = computed(() =>
+  sortStudentDiscountPrograms(
+    (eligibility.value?.programs || []).filter((p) => p.verificationKind === 'STUDENT'),
+  ),
 )
+
+const selectedProgramId = ref<string>('')
+
+function syncSelectedProgramId() {
+  const programs = studentPrograms.value
+  if (!programs.length) {
+    selectedProgramId.value = ''
+    return
+  }
+  const fromQuery = typeof route.query.programId === 'string' ? route.query.programId : ''
+  if (fromQuery && programs.some((p) => p.id === fromQuery)) {
+    selectedProgramId.value = fromQuery
+    return
+  }
+  if (selectedProgramId.value && programs.some((p) => p.id === selectedProgramId.value)) return
+  selectedProgramId.value = programs[0]!.id
+}
+
+const studentProgram = computed(() =>
+  studentPrograms.value.find((p) => p.id === selectedProgramId.value) || null,
+)
+
+watch(studentPrograms, () => { syncSelectedProgramId() }, { immediate: true })
+watch(() => route.query.programId, () => { syncSelectedProgramId() })
 
 const applicationStatus = computed(() => {
   const prog = studentProgram.value
@@ -67,6 +95,15 @@ const backTo = computed(() =>
 const requestPageTitle = computed(() =>
   clubName.value ? studentCardRequestTitleFa(clubName.value) : t('studentVerify.pageTitle'),
 )
+
+const selectedProgramLine = computed(() => {
+  const prog = studentProgram.value
+  if (!prog) return ''
+  const title = localizedField(prog, 'titleFa', 'titleEn') || prog.titleFa
+  return `${title} — ${t('owner.discountsPage.percentLabel', { percent: formatNumber(prog.percent) })}`
+})
+
+const showTierPicker = computed(() => studentPrograms.value.length > 1)
 
 async function loadClub() {
   clubPending.value = true
@@ -130,10 +167,40 @@ async function onSubmitted() {
             data-testid="student-card-request-title"
           >
             {{ requestPageTitle }}
-            <span v-if="studentProgram" class="text-brand-primary">
-              — {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(studentProgram.percent) }) }}
-            </span>
           </h2>
+          <p
+            v-if="studentProgram && selectedProgramLine"
+            class="mt-1 text-sm text-brand-gray-600"
+            data-testid="student-card-program-line"
+          >
+            {{ selectedProgramLine }}
+          </p>
+          <fieldset
+            v-if="showTierPicker"
+            class="mt-3 space-y-2 border-0 p-0"
+            data-testid="student-card-tier-picker"
+          >
+            <legend class="text-xs font-bold text-brand-gray-500">{{ t('studentVerify.tierLegend') }}</legend>
+            <label
+              v-for="prog in studentPrograms"
+              :key="prog.id"
+              class="flex cursor-pointer items-start gap-2 border border-[rgba(44,44,42,.08)] bg-white p-3 text-sm text-brand-navy"
+            >
+              <input
+                v-model="selectedProgramId"
+                type="radio"
+                class="mt-0.5 size-4 shrink-0 accent-brand-primary"
+                :value="prog.id"
+                :data-testid="`student-tier-${prog.studentCardTier || 'legacy'}`"
+              >
+              <span class="min-w-0 text-start">
+                <span class="font-bold">{{ localizedField(prog, 'titleFa', 'titleEn') || prog.titleFa }}</span>
+                <span class="mt-0.5 block text-xs text-brand-gray-600">
+                  {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(prog.percent) }) }}
+                </span>
+              </span>
+            </label>
+          </fieldset>
           <p
             v-if="studentProgram && localizedField(studentProgram, 'instructionsFa', 'instructionsEn')"
             class="mt-2 text-sm text-brand-gray-600"

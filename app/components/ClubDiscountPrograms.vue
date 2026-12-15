@@ -22,6 +22,7 @@ type Program = {
   instructionsEn: string | null
   validityMonths: number | null
   verificationKind?: string
+  studentCardTier?: string | null
 }
 
 type Eligibility = {
@@ -204,7 +205,7 @@ async function submitApply() {
           </div>
           <NuxtLink
             v-if="program.verificationKind === 'STUDENT' && props.clubSlug"
-            :to="localePath(`/athlete/student-verify/${props.clubSlug}`)"
+            :to="localePath(`/athlete/student-verify/${props.clubSlug}?programId=${program.id}`)"
             class="shrink-0 text-xs font-bold text-brand-primary"
           >
             {{ t('studentVerify.clubCta') }}

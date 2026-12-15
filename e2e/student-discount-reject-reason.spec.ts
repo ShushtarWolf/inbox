@@ -36,6 +36,8 @@ const mockEligibility = {
   },
 }
 
+const MOCK_PROGRAM_TITLE = mockEligibility.programs[0]!.titleFa
+
 const mockMine = {
   items: [
     {
@@ -96,6 +98,9 @@ test('athlete sees owner rejection reason on profile and student-verify (mobile 
 
       await page.goto(`/athlete/student-verify/${PILOT_CLUB_SLUG}`, { waitUntil: 'domcontentloaded' })
       await expect(page.getByTestId('student-card-request-title')).toContainText(MOCK_REQUEST_TITLE, {
+        timeout: 30_000,
+      })
+      await expect(page.getByTestId('student-card-program-line')).toContainText(MOCK_PROGRAM_TITLE, {
         timeout: 30_000,
       })
       await expect(page.getByTestId('student-verify-reject-reason')).toContainText(MOCK_REJECT_REASON, {

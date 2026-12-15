@@ -3,6 +3,7 @@
  */
 export const STUDENT_VERIFY_DUAL_VIEWPORT_SPECS = [
   'student-verify-iust-card-label.spec.ts',
+  'student-card-tier-picker.spec.ts',
 ] as const
 
 export function studentVerifySpecRegex() {

@@ -283,6 +283,20 @@ async function main() {
           instructionsEn:
             'Submit a valid IUST student card for the 50% tennis court discount.',
           verificationKind: 'STUDENT',
+          studentCardTier: 'CLUB_UNIVERSITY',
+          active: true,
+        },
+      })
+      await prisma.discountProgram.create({
+        data: {
+          clubId: club.id,
+          titleFa: 'کارت دانشجویی سایر دانشگاه‌ها',
+          titleEn: 'Other universities student card',
+          percent: 30,
+          instructionsFa: 'کارت دانشجویی معتبر دانشگاه دیگر (غیر از دانشگاه باشگاه) ارسال کنید.',
+          instructionsEn: 'Submit a valid student card from a university other than the club.',
+          verificationKind: 'STUDENT',
+          studentCardTier: 'OTHER_UNIVERSITIES',
           active: true,
         },
       })

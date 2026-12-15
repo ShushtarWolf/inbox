@@ -6,6 +6,11 @@ import {
   type DiscountCodeDisplayStatus,
 } from '#shared/discountCode.ts'
 import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
+import {
+  defaultStudentProgramTitleFa,
+  studentCardTierLabelFa,
+  type StudentCardTier,
+} from '#shared/studentCardTier.ts'
 
 definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 'CLUB_ADMIN', ssr: false })
 
@@ -19,10 +24,11 @@ const ownerClubRef = computed(() => activeMembership.value?.club ?? null)
 const { cardImageLabel: ownerStudentCardImageLabel } = useStudentCardCopy(ownerClubRef)
 
 function applicationProgramLine(app: ApplicationRow) {
-  if (app.program.verificationKind === 'STUDENT') {
-    return studentCardRequestTitleFa(ownerClubNameFa.value)
-  }
   return localizedField(app.program, 'titleFa', 'titleEn') || app.program.titleFa
+}
+
+function ownerStudentCardRequestTitle() {
+  return studentCardRequestTitleFa(ownerClubNameFa.value)
 }
 
 type Tab = 'codes' | 'programs' | 'requests' | 'members'
@@ -58,6 +64,8 @@ interface DiscountRow {
   createdAt: string
 }
 
+type ProgramKindDraft = 'GENERIC' | StudentCardTier
+
 interface ProgramRow {
   id: string
   titleFa: string
@@ -67,6 +75,8 @@ interface ProgramRow {
   instructionsEn: string | null
   validityMonths: number | null
   active: boolean
+  verificationKind: string
+  studentCardTier: StudentCardTier | null
   _count?: { applications: number; memberships: number }
 }
 
@@ -149,8 +159,14 @@ const programPercent = ref(20)
 const programInstructions = ref('')
 const programValidityMonths = ref<number | null>(null)
 const programActive = ref(true)
+const programKind = ref<ProgramKindDraft>('GENERIC')
 const programSaving = ref(false)
 const programError = ref('')
+
+function programKindLabel(row: ProgramRow): string | null {
+  if (row.verificationKind !== 'STUDENT' || !row.studentCardTier) return null
+  return studentCardTierLabelFa(row.studentCardTier, ownerClubNameFa.value)
+}
 
 const reviewApp = ref<ApplicationRow | null>(null)
 const rejectReason = ref('')
@@ -314,6 +330,7 @@ function openAddProgram() {
   programInstructions.value = ''
   programValidityMonths.value = null
   programActive.value = true
+  programKind.value = 'GENERIC'
   programError.value = ''
   showProgramModal.value = true
 }
@@ -325,9 +342,22 @@ function openEditProgram(row: ProgramRow) {
   programInstructions.value = localizedField(row, 'instructionsFa', 'instructionsEn') || ''
   programValidityMonths.value = row.validityMonths
   programActive.value = row.active
+  programKind.value = row.verificationKind === 'STUDENT' && row.studentCardTier
+    ? row.studentCardTier
+    : 'GENERIC'
   programError.value = ''
   showProgramModal.value = true
 }
+
+function applyDefaultProgramTitleForKind() {
+  if (editingProgram.value) return
+  if (programKind.value === 'GENERIC') return
+  programTitle.value = defaultStudentProgramTitleFa(programKind.value, ownerClubNameFa.value)
+}
+
+watch(programKind, () => {
+  applyDefaultProgramTitleForKind()
+})
 
 function closeProgramModal() {
   if (programSaving.value) return
@@ -354,7 +384,7 @@ async function saveProgram() {
     const validityMonths = validityRaw == null || Number(validityRaw) <= 0
       ? null
       : Math.round(Number(validityRaw))
-    const body = {
+    const body: Record<string, unknown> = {
       titleFa: title,
       titleEn: title,
       percent,
@@ -370,6 +400,10 @@ async function saveProgram() {
       })
     }
     else {
+      if (programKind.value !== 'GENERIC') {
+        body.verificationKind = 'STUDENT'
+        body.studentCardTier = programKind.value
+      }
       await $fetch('/api/owner/discount-programs', { method: 'POST', body })
     }
     programSaving.value = false
@@ -503,6 +537,12 @@ async function revokeMember(row: MemberRow) {
                   {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(row.percent) }) }}
                   | {{ t('owner.discountsPage.pendingShort', { n: formatNumber(row._count?.applications || 0) }) }}
                   | {{ t('owner.discountsPage.membersShort', { n: formatNumber(row._count?.memberships || 0) }) }}
+                </span>
+                <span
+                  v-if="programKindLabel(row)"
+                  class="mt-0.5 block text-xs text-brand-gray-500"
+                >
+                  {{ programKindLabel(row) }}
                 </span>
               </span>
               <span
@@ -677,6 +717,47 @@ async function revokeMember(row: MemberRow) {
       @close="closeProgramModal"
     >
       <div class="venus-form-stack p-4">
+        <AppFormField
+          v-if="!editingProgram"
+          :label="t('owner.discountsPage.programKind')"
+        >
+          <fieldset class="space-y-2">
+            <label class="flex items-center gap-2 text-sm text-brand-navy">
+              <input
+                v-model="programKind"
+                type="radio"
+                class="size-4 accent-brand-primary"
+                value="GENERIC"
+              >
+              {{ t('owner.discountsPage.programKindGeneric') }}
+            </label>
+            <label class="flex items-center gap-2 text-sm text-brand-navy">
+              <input
+                v-model="programKind"
+                type="radio"
+                class="size-4 accent-brand-primary"
+                value="CLUB_UNIVERSITY"
+              >
+              {{ t('owner.discountsPage.programKindClubUniversity', { university: ownerClubNameFa || '…' }) }}
+            </label>
+            <label class="flex items-center gap-2 text-sm text-brand-navy">
+              <input
+                v-model="programKind"
+                type="radio"
+                class="size-4 accent-brand-primary"
+                value="OTHER_UNIVERSITIES"
+              >
+              {{ t('owner.discountsPage.programKindOtherUniversities') }}
+            </label>
+          </fieldset>
+        </AppFormField>
+        <p
+          v-else-if="editingProgram.verificationKind === 'STUDENT' && editingProgram.studentCardTier"
+          class="text-xs text-brand-gray-600"
+        >
+          {{ t('owner.discountsPage.programKindLocked') }}:
+          <span class="font-bold text-brand-navy">{{ programKindLabel(editingProgram) }}</span>
+        </p>
         <AppFormField :label="t('owner.discountsPage.programTitle')">
           <input
             v-model="programTitle"
@@ -736,7 +817,15 @@ async function revokeMember(row: MemberRow) {
           class="text-sm font-bold text-brand-navy"
           data-testid="owner-student-card-request-title"
         >
-          {{ studentCardRequestTitleFa(ownerClubNameFa) }}
+          {{ ownerStudentCardRequestTitle() }}
+        </p>
+        <p
+          v-if="reviewApp.program.verificationKind === 'STUDENT'"
+          class="text-xs text-brand-gray-600"
+          data-testid="owner-student-card-program-line"
+        >
+          {{ applicationProgramLine(reviewApp) }}
+          | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>
         <p class="font-bold text-brand-navy">
           {{ reviewApp.fullName || reviewApp.user.name }}
@@ -748,7 +837,10 @@ async function revokeMember(row: MemberRow) {
         <p v-if="reviewApp.user.phone" class="text-xs text-brand-gray-600">
           {{ formatPhone(reviewApp.user.phone) }}
         </p>
-        <p class="text-xs text-brand-gray-600">
+        <p
+          v-else-if="reviewApp.program.verificationKind !== 'STUDENT'"
+          class="text-xs text-brand-gray-600"
+        >
           {{ applicationProgramLine(reviewApp) }}
           | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>
