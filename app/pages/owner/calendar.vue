@@ -3,7 +3,7 @@ import { isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, PERSIAN_MONTHS } from '
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
 import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
-import { financeBookingLedgerIncome } from '#shared/financeSeriesLedgerIncome.ts'
+import { financeCalendarDetailIncome } from '#shared/financeSeriesLedgerIncome.ts'
 import { addDaysToIsoDate, isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { countFutureFreeOverviewSlots } from '#shared/ownerCalendarOverview.ts'
 import {
@@ -1115,7 +1115,7 @@ function seriesLedgerPeersFor(slot: OwnerCalendarSlot | null | undefined) {
 function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {
   const booking = activeBooking(slot)
   if (!booking?.id) return 0
-  return financeBookingLedgerIncome(
+  return financeCalendarDetailIncome(
     booking.id,
     booking.status || '',
     booking.payment ?? null,

@@ -149,3 +149,32 @@ export function financeBookingLedgerIncome(
     paymentStatus: payment?.status,
   })
 }
+
+/**
+ * Owner calendar «رزرو فعلی» income row. Ledger math keeps covered siblings at 0 so finance
+ * totals do not double-count; the detail sheet should still show the checkout collected on the primary.
+ */
+export function financeCalendarDetailIncome(
+  bookingId: string,
+  bookingStatus: string,
+  payment: FinanceLedgerIncomePayment | null | undefined,
+  listPrice: number,
+  opts?: FinanceLedgerBookingIncomeOpts,
+): number {
+  const income = financeBookingLedgerIncome(bookingId, bookingStatus, payment, listPrice, opts)
+  if (income > 0) return income
+  const coveredBy = parseSeriesPaymentMeta(payment?.metadataJson).coveredByBookingId?.trim()
+  if (!coveredBy || payment?.status !== 'PAID') return income
+  const peers = opts?.peers?.length
+    ? opts.peers
+    : [{ id: bookingId, status: bookingStatus, payment }]
+  const primaryPeer = peers.find((row) => row.id === coveredBy)
+  if (!primaryPeer) return income
+  return financeBookingLedgerIncome(
+    primaryPeer.id,
+    primaryPeer.status || '',
+    primaryPeer.payment ?? null,
+    listPrice,
+    opts,
+  )
+}
