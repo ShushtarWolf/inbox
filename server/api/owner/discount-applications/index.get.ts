@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
           titleEn: true,
           percent: true,
           verificationKind: true,
+          studentCardTier: true,
         },
       },
     },

@@ -61,7 +61,12 @@ function registerCoachCityViewportSuite(
     test('coach profile: city selector is visible and usable', async ({ page }) => {
       await skipIfCoachProductFrozen(page)
       await loginCoachPassword(page)
+      const profileLoaded = page.waitForResponse(
+        (r) => r.url().includes('/api/coach/profile') && r.request().method() === 'GET' && r.ok(),
+        { timeout: 30_000 },
+      )
       await page.goto('/coach/profile', { waitUntil: 'domcontentloaded' })
+      await profileLoaded
       const citySelect = page.locator('#coach-profile-city')
       await expect(citySelect).toBeVisible({ timeout: 20_000 })
       await citySelect.selectOption({ value: 'شیراز' })
