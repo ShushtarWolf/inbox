@@ -248,6 +248,7 @@ export function serializeApplicationForOwner(
       titleEn: string | null
       percent: number
       verificationKind: string
+      studentCardTier?: string | null
     }
   },
 ) {
@@ -274,6 +275,7 @@ export function serializeApplicationForOwner(
       titleEn: app.program.titleEn,
       percent: app.program.percent,
       verificationKind: app.program.verificationKind,
+      studentCardTier: app.program.studentCardTier ?? null,
     },
   }
 }

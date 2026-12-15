@@ -4,7 +4,7 @@ type PlainFetch = (
 ) => Promise<unknown>
 
 type AuthedFetchOptions<T> = {
-  key?: string
+  key?: MaybeRefOrGetter<string>
   query?: MaybeRefOrGetter<Record<string, unknown> | undefined>
   immediate?: boolean
   watch?: false | unknown
@@ -37,8 +37,11 @@ export function useAuthedFetch<T>(
     transform,
   } = options
 
-  const resolvedKey = key
-    ?? (typeof url === 'string' ? `authed:${url}` : `authed:${Math.random().toString(36).slice(2)}`)
+  const resolvedKey = computed(() => {
+    const custom = key ? toValue(key) : ''
+    if (custom) return custom
+    return typeof url === 'string' ? `authed:${url}` : `authed:${Math.random().toString(36).slice(2)}`
+  })
 
   const asyncOpts: Record<string, unknown> = {
     server: server ?? false,
@@ -58,6 +61,11 @@ export function useAuthedFetch<T>(
   }
   else if (typeof url === 'function') {
     asyncOpts.watch = [url]
+  }
+
+  if (key && watchSources !== false) {
+    const existing = asyncOpts.watch as unknown[] | undefined
+    asyncOpts.watch = existing ? [...existing, resolvedKey] : [resolvedKey]
   }
 
   return useAsyncData<T>(

@@ -7,6 +7,10 @@ import {
 } from '#shared/discountCode.ts'
 import { studentCardRequestTitleFa } from '#shared/studentCardRequestLabel.ts'
 import {
+  ownerProgramsListPrimaryLine,
+  ownerStudentCardRequestSummaryFa,
+} from '#shared/ownerStudentDiscountDisplay.ts'
+import {
   defaultStudentProgramTitleFa,
   studentCardTierLabelFa,
   type StudentCardTier,
@@ -24,7 +28,25 @@ const ownerClubRef = computed(() => activeMembership.value?.club ?? null)
 const { cardImageLabel: ownerStudentCardImageLabel } = useStudentCardCopy(ownerClubRef)
 
 function applicationProgramLine(app: ApplicationRow) {
-  return localizedField(app.program, 'titleFa', 'titleEn') || app.program.titleFa
+  return ownerStudentCardRequestSummaryFa(
+    {
+      titleFa: app.program.titleFa,
+      titleEn: app.program.titleEn,
+      percent: app.program.percent,
+      verificationKind: app.program.verificationKind,
+      studentCardTier: app.program.studentCardTier,
+    },
+    ownerClubNameFa.value,
+    formatNumber,
+  )
+}
+
+function programsListPrimaryLine(row: ProgramRow) {
+  return ownerProgramsListPrimaryLine(
+    row,
+    ownerClubNameFa.value,
+    formatNumber,
+  )
 }
 
 function ownerStudentCardRequestTitle() {
@@ -98,6 +120,7 @@ interface ApplicationRow {
     titleEn: string | null
     percent: number
     verificationKind: string
+    studentCardTier: StudentCardTier | null
   }
 }
 
@@ -112,33 +135,48 @@ interface MemberRow {
   program: { id: string; titleFa: string; titleEn: string | null; active: boolean }
 }
 
-const { data, pending, error, refresh } = await useAuthedFetch<DiscountRow[]>('/api/owner/discounts')
+const ownerFetchKey = (suffix: string) =>
+  computed(() => `authed:${suffix}:${selectedClubId.value || 'none'}`)
+
+const { data, pending, error, refresh } = await useAuthedFetch<DiscountRow[]>('/api/owner/discounts', {
+  key: ownerFetchKey('owner-discounts'),
+})
 const {
   data: programs,
   pending: programsPending,
   error: programsError,
   refresh: refreshPrograms,
-} = await useAuthedFetch<ProgramRow[]>('/api/owner/discount-programs')
+} = await useAuthedFetch<ProgramRow[]>('/api/owner/discount-programs', {
+  key: ownerFetchKey('owner-discount-programs'),
+})
 const {
   data: applications,
   pending: appsPending,
   error: appsError,
   refresh: refreshApps,
-} = await useAuthedFetch<ApplicationRow[]>('/api/owner/discount-applications?status=PENDING')
+} = await useAuthedFetch<ApplicationRow[]>('/api/owner/discount-applications?status=PENDING', {
+  key: ownerFetchKey('owner-discount-applications-pending'),
+})
 const {
   data: members,
   pending: membersPending,
   error: membersError,
   refresh: refreshMembers,
-} = await useAuthedFetch<MemberRow[]>('/api/owner/discount-memberships')
+} = await useAuthedFetch<MemberRow[]>('/api/owner/discount-memberships', {
+  key: ownerFetchKey('owner-discount-memberships'),
+})
 
 async function refreshAll() {
   await Promise.all([refresh(), refreshPrograms(), refreshApps(), refreshMembers()])
 }
 useOwnerClubRefresh(refreshAll)
 
-watch(selectedClubId, (clubId, prev) => {
-  if (clubId && clubId !== prev) void refreshApps()
+watch(tab, (value) => {
+  if (value === 'programs') void refreshPrograms()
+})
+
+onMounted(() => {
+  void refreshPrograms()
 })
 
 const showModal = ref(false)
@@ -257,6 +295,17 @@ function statusMessageFromError(err: unknown) {
   if (statusMessage === 'Discount code already exists') return t('owner.discountsPage.errorDuplicate')
   if (statusMessage?.includes('3–32') || statusMessage?.includes('3-32')) {
     return t('owner.discountsPage.errorCodeFormat')
+  }
+  if (statusMessage?.includes('Percent')) return t('owner.discountsPage.errorPercent')
+  return t('common.error')
+}
+
+function programErrorFromError(err: unknown) {
+  const statusMessage = typeof err === 'object' && err && 'data' in err
+    ? (err as { data?: { statusMessage?: string } }).data?.statusMessage
+    : undefined
+  if (statusMessage === 'STUDENT_CARD_TIER_ALREADY_EXISTS') {
+    return t('owner.discountsPage.errorStudentTierExists')
   }
   if (statusMessage?.includes('Percent')) return t('owner.discountsPage.errorPercent')
   return t('common.error')
@@ -410,8 +459,8 @@ async function saveProgram() {
     closeProgramModal()
     await refreshPrograms()
   }
-  catch {
-    programError.value = t('common.error')
+  catch (err) {
+    programError.value = programErrorFromError(err)
   }
   finally {
     programSaving.value = false
@@ -532,17 +581,18 @@ async function revokeMember(row: MemberRow) {
           <li v-for="row in programs || []" :key="row.id">
             <button type="button" class="canva-equip-row w-full" @click="openEditProgram(row)">
               <span class="min-w-0 text-start">
-                <span class="font-bold text-brand-navy">{{ localizedField(row, 'titleFa', 'titleEn') || row.titleFa }}</span>
-                <span class="mt-0.5 block text-xs text-brand-gray-600">
-                  {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(row.percent) }) }}
-                  | {{ t('owner.discountsPage.pendingShort', { n: formatNumber(row._count?.applications || 0) }) }}
-                  | {{ t('owner.discountsPage.membersShort', { n: formatNumber(row._count?.memberships || 0) }) }}
-                </span>
+                <span class="font-bold text-brand-navy">{{ programsListPrimaryLine(row) }}</span>
                 <span
-                  v-if="programKindLabel(row)"
+                  v-if="row.verificationKind === 'STUDENT'
+                    && row.studentCardTier
+                    && (localizedField(row, 'titleFa', 'titleEn') || row.titleFa) !== programsListPrimaryLine(row)"
                   class="mt-0.5 block text-xs text-brand-gray-500"
                 >
-                  {{ programKindLabel(row) }}
+                  {{ localizedField(row, 'titleFa', 'titleEn') || row.titleFa }}
+                </span>
+                <span class="mt-0.5 block text-xs text-brand-gray-600">
+                  {{ t('owner.discountsPage.pendingShort', { n: formatNumber(row._count?.applications || 0) }) }}
+                  | {{ t('owner.discountsPage.membersShort', { n: formatNumber(row._count?.memberships || 0) }) }}
                 </span>
               </span>
               <span
@@ -567,9 +617,11 @@ async function revokeMember(row: MemberRow) {
             <button type="button" class="canva-equip-row w-full" @click="openReview(app)">
               <span class="min-w-0 text-start">
                 <span class="font-bold text-brand-navy">{{ app.fullName || app.user.name }}</span>
-                <span class="mt-0.5 block text-xs text-brand-gray-600">
+                <span
+                  class="mt-0.5 block text-xs text-brand-gray-600"
+                  data-testid="owner-discount-request-program-line"
+                >
                   {{ applicationProgramLine(app) }}
-                  | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(app.program.percent) }) }}
                 </span>
                 <span
                   v-if="app.studentNumber"
@@ -825,7 +877,6 @@ async function revokeMember(row: MemberRow) {
           data-testid="owner-student-card-program-line"
         >
           {{ applicationProgramLine(reviewApp) }}
-          | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(reviewApp.program.percent) }) }}
         </p>
         <p class="font-bold text-brand-navy">
           {{ reviewApp.fullName || reviewApp.user.name }}

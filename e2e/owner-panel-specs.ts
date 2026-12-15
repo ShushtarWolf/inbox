@@ -11,6 +11,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-sheet-scroll.spec.ts',
   'owner-modal-hit-testing.spec.ts',
   'owner-student-tier-request-line.spec.ts',
+  'owner-programs-list-tiers.spec.ts',
   /** IB-88 — enable when block/guest autofill lands on main. */
   'owner-block-guest-autofill.spec.ts',
 ] as const
