@@ -20,7 +20,7 @@ ORDER BY u."createdAt" DESC
 LIMIT 20;
 
 WITH club AS (
-  SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1
+  SELECT id FROM "Club" WHERE slug IN ('club-73e479', 'iust-tennis') ORDER BY CASE slug WHEN 'club-73e479' THEN 0 ELSE 1 END LIMIT 1
 )
 SELECT 'SLOT_DAY_GUEST' AS section,
        b.id AS booking_id,
@@ -45,7 +45,7 @@ JOIN "Slot" s ON s.id = b."slotId"
 JOIN "Court" co ON co.id = s."courtId"
 JOIN club c ON co."clubId" = c.id
 LEFT JOIN "Payment" pay ON pay."bookingId" = b.id
-WHERE s.date IN ('2026-12-18'::date, '2025-12-09'::date)
+WHERE s.date IN ('2026-12-18', '2025-12-09')
   AND (
     b."guestFamily" LIKE '%مقیمی%'
     OR b."guestName" LIKE '%نیلوفر%'
@@ -55,7 +55,7 @@ ORDER BY s.date, s."startTime", b."createdAt"
 LIMIT 80;
 
 WITH club AS (
-  SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1
+  SELECT id FROM "Club" WHERE slug IN ('club-73e479', 'iust-tennis') ORDER BY CASE slug WHEN 'club-73e479' THEN 0 ELSE 1 END LIMIT 1
 ),
 target_bookings AS (
   SELECT b.id
@@ -64,17 +64,17 @@ target_bookings AS (
   JOIN "Court" co ON co.id = s."courtId"
   JOIN club c ON co."clubId" = c.id
   WHERE (b."guestFamily" LIKE '%مقیمی%' OR b."guestName" LIKE '%نیلوفر%')
-    AND s.date >= '2026-12-15'::date
-    AND s.date <= '2026-12-22'::date
+    AND s.date >= '2026-12-15'
+    AND s.date <= '2026-12-22'
 )
-SELECT 'WALLET_LEDGER' AS section,
-       wl.id,
-       wl.type,
-       wl.amount,
-       wl."bookingId",
-       left(wl.description, 120) AS descr,
-       (wl."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tehran') AS created_tehran
-FROM "WalletLedger" wl
-WHERE wl."bookingId" IN (SELECT id FROM target_bookings)
-ORDER BY wl."createdAt"
+SELECT 'WALLET_TX' AS section,
+       wt.id,
+       wt.type,
+       wt.amount,
+       wt."bookingId",
+       left(wt.note, 120) AS note,
+       (wt."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tehran') AS created_tehran
+FROM "WalletTransaction" wt
+WHERE wt."bookingId" IN (SELECT id FROM target_bookings)
+ORDER BY wt."createdAt"
 LIMIT 40;
