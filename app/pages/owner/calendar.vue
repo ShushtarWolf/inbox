@@ -65,6 +65,7 @@ import {
   minAvailableEquipmentAcrossTimes,
   normalizeSlotTime,
 } from '#shared/equipmentAvailability.ts'
+import { summarizeBookingEquipmentLines } from '#shared/bookingEquipmentDisplay.ts'
 import {
   WEEKLY_OCCURRENCE_MAX_WEEKS,
   clampWeeklyWeeks,
@@ -1502,6 +1503,14 @@ function equipmentOptionLabel(item: { nameFa: string; nameEn: string; category: 
   const name = localizedField(item, 'nameFa', 'nameEn')
   if (item.category === 'CLUB' || !item.price) return `${name} (${t('owner.free')})`
   return `${name} — ${formatCurrency(item.price)}`
+}
+
+function slotBookingEquipmentLines(slot: OwnerCalendarSlot | null | undefined): string[] {
+  const booking = activeBooking(slot)
+  if (!booking?.bookingEquipments?.length) return []
+  return summarizeBookingEquipmentLines(booking.bookingEquipments, (row) =>
+    row.equipment ? localizedField(row.equipment, 'nameFa', 'nameEn') : '',
+  )
 }
 
 function equipmentQuantitiesPayload(ids: string[] = form.equipmentIds) {
@@ -5007,6 +5016,10 @@ onMounted(() => {
                 <bdi dir="ltr" class="tabular-nums">{{ activeBooking(panelSlot)?.guestMobile ? formatPhone(activeBooking(panelSlot)?.guestMobile) : '—' }}</bdi>
               </div>
               <div v-if="slotNoteLine(panelSlot)" class="canva-cal-side-note">{{ slotNoteLine(panelSlot) }}</div>
+              <div v-if="slotBookingEquipmentLines(panelSlot).length" class="canva-cal-side-kv">
+                <span>{{ t('owner.equipments') }}</span>
+                <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ slotBookingEquipmentLines(panelSlot).join('، ') }}</span>
+              </div>
             </template>
           </template>
         </aside>
@@ -5356,11 +5369,19 @@ onMounted(() => {
               <span class="text-brand-gray-500">{{ t('owner.financeTable.income') }}</span>
               <span class="font-bold tabular-nums text-brand-navy">{{ formatCurrency(detailBookingAmount(selectedSlotFull)) }}</span>
             </div>
-            <div class="canva-detail-row" :class="{ 'border-b-0': !slotNoteLine(selectedSlotFull) }">
+            <div class="canva-detail-row" :class="{ 'border-b-0': !slotNoteLine(selectedSlotFull) && !slotBookingEquipmentLines(selectedSlotFull).length }">
               <span class="text-brand-gray-500">{{ t('owner.paymentStatusLabel') }}</span>
               <span class="font-bold text-brand-navy">
                 {{ slotPaymentStatus(selectedSlotFull) ? t(`booking.paymentStatus.${slotPaymentStatus(selectedSlotFull)}`) : '—' }}
               </span>
+            </div>
+            <div
+              v-if="slotBookingEquipmentLines(selectedSlotFull).length"
+              class="canva-detail-row"
+              :class="{ 'border-b-0': !slotNoteLine(selectedSlotFull) }"
+            >
+              <span class="text-brand-gray-500">{{ t('owner.equipments') }}</span>
+              <span class="max-w-[60%] text-start font-bold text-brand-navy">{{ slotBookingEquipmentLines(selectedSlotFull).join('، ') }}</span>
             </div>
             <div v-if="slotNoteLine(selectedSlotFull)" class="canva-detail-row border-b-0">
               <span class="text-brand-gray-500">{{ t('owner.noteLabel') }}</span>
