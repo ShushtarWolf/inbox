@@ -4,11 +4,16 @@ import {
   MODAL_SCROLL_VIEWPORTS,
   type ModalScrollViewportName,
   assertModalScrollSurface,
-  loginOwnerPassword,
   unlockAdminSecret,
   E2E_ADMIN_SECRET,
 } from './helpers/modal-scroll.ts'
 import { pickFreeClubSlot } from './helpers/club-booking.ts'
+import {
+  gotoOwnerFinance,
+  loginOwnerPassword,
+  openOwnerAccountDrawer,
+  openOwnerMoreSheet,
+} from './helpers/owner-panel.ts'
 
 type ModalCase = {
   id: string
@@ -75,10 +80,11 @@ async function openOwnerPackagesSheet(page: Page) {
   await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
 }
 
-async function openOwnerMoreSheet(page: Page) {
+async function openOwnerMoreSheetForScroll(page: Page) {
   await loginOwnerPassword(page)
-  await page.goto('/owner/calendar?more=1')
+  await page.goto('/owner/calendar')
   await page.waitForURL(/\/owner\/calendar/)
+  await openOwnerMoreSheet(page)
   await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.canva-more-tile').first()).toBeVisible({ timeout: 15_000 })
 }
@@ -115,7 +121,7 @@ async function openOwnerFinanceTxSheet(page: Page) {
     (res) => res.url().includes('/api/owner/finance') && res.ok(),
     { timeout: 40_000 },
   )
-  await page.goto('/owner/finance')
+  await gotoOwnerFinance(page)
   await financeLoaded
   await page.getByRole('tab', { name: 'پرداخت‌ها' }).click()
   await expect(page.locator('#owner-finance-tx')).toBeVisible({ timeout: 20_000 })
@@ -146,13 +152,10 @@ async function openOwnerCalendarReserveSheet(page: Page) {
   await expect(page.locator('.canva-owner-slot-modal')).toBeVisible({ timeout: 15_000 })
 }
 
-async function openOwnerAccountDrawer(page: Page) {
+async function openOwnerAccountDrawerForScroll(page: Page) {
   await loginOwnerPassword(page)
   await page.goto('/owner/calendar')
-  await page.waitForLoadState('networkidle')
-  const accountBtn = page.getByRole('button', { name: 'حساب باشگاه' }).first()
-  await expect(accountBtn).toBeVisible({ timeout: 15_000 })
-  await accountBtn.click()
+  await openOwnerAccountDrawer(page)
   await expect(page.locator('.canva-account-drawer[role="dialog"]')).toBeVisible({ timeout: 10_000 })
 }
 
@@ -256,7 +259,7 @@ const MODAL_CASES: ModalCase[] = [
     id: 'owner-more-sheet',
     kind: 'sheet',
     actionSelector: '.canva-more-tile:last-of-type',
-    open: openOwnerMoreSheet,
+    open: openOwnerMoreSheetForScroll,
     padTarget: '.canva-more-sheet-body',
   },
   {
@@ -293,7 +296,7 @@ const MODAL_CASES: ModalCase[] = [
     id: 'owner-account-drawer',
     kind: 'drawer',
     actionSelector: '.canva-account-drawer-close',
-    open: openOwnerAccountDrawer,
+    open: openOwnerAccountDrawerForScroll,
     padTarget: '.canva-account-menu',
   },
   {
