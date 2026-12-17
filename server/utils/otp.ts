@@ -7,7 +7,7 @@ import { enforceOtpSendPhoneLimit } from './rateLimit'
 import { sendSms } from './sms/service'
 import { renderOtpSms } from './sms/templates'
 
-export type OtpPurpose = 'login' | 'register' | 'password_reset'
+export type OtpPurpose = 'login' | 'register' | 'password_reset' | 'owner_coach_invite'
 export type OtpRole = 'ATHLETE' | 'COACH' | 'CLUB_ADMIN'
 
 const OTP_TTL_MS = 5 * 60 * 1000

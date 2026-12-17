@@ -17,10 +17,7 @@ export default defineNuxtRouteMiddleware((to) => {
   const path = stripLocale(to.path)
   const localePath = useLocalePath()
 
-  // Owner coaches desk removed — redirect legacy bookmarks into settings.
-  if (/^\/owner\/coaches(\/|$)/.test(path)) {
-    return navigateTo(localePath('/owner/settings'), { replace: true })
-  }
+  // Owner coaches desk stays available under pilot (club affiliation ≠ public coach product).
 
   // Class packages: coach create UI is allowed when PACKAGES_ENABLED even if coach marketing is frozen.
   if (packagesEnabled.value && /^\/coach\/packages(\/|$)/.test(path)) return

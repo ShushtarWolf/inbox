@@ -56,6 +56,28 @@ const { data, pending, error, refresh } = await useAuthedFetch<{
   recentWithdraws?: Array<{ amount: number; createdAt: string; status: string }>
 }>('/api/coach/dashboard')
 
+type ClubInvite = {
+  id: string
+  clubSessionPrice: number | null
+  club: { id: string; nameFa: string; nameEn: string }
+}
+
+const { data: clubInvites, refresh: refreshClubInvites } = await useAuthedFetch<ClubInvite[]>(
+  '/api/coach/club-affiliations',
+)
+const acceptingInviteId = ref<string | null>(null)
+
+async function acceptClubInvite(id: string) {
+  if (acceptingInviteId.value) return
+  acceptingInviteId.value = id
+  try {
+    await $fetch(`/api/coach/club-affiliations/${id}/accept`, { method: 'POST' })
+    await refreshClubInvites()
+  } finally {
+    acceptingInviteId.value = null
+  }
+}
+
 const approvalStatus = computed(() => data.value?.coach?.approvalStatus || 'APPROVED')
 const acceptNewStudents = ref(true)
 const togglingBookable = ref(false)
@@ -123,6 +145,32 @@ function athleteInitial(name: string) {
     <CanvaCoachPhotoHero />
     <div class="canva-cal-sheet -mx-4 min-[431px]:mx-0">
       <AppAsyncState :pending="pending" :error="error" skeleton-variant="stat-grid">
+        <div
+          v-if="clubInvites?.length"
+          class="canva-panel space-y-2 p-4 text-sm text-start"
+        >
+          <p class="font-bold text-brand-navy">{{ t('coach.clubInvitesTitle') }}</p>
+          <ul class="divide-y divide-[var(--line)]">
+            <li
+              v-for="invite in clubInvites"
+              :key="invite.id"
+              class="flex flex-wrap items-center justify-between gap-2 py-2"
+            >
+              <span class="font-bold text-brand-navy">
+                {{ localizedField(invite.club, 'nameFa', 'nameEn') }}
+              </span>
+              <button
+                type="button"
+                class="canva-btn canva-btn-primary px-3 py-1.5 text-xs"
+                :disabled="acceptingInviteId === invite.id"
+                @click="acceptClubInvite(invite.id)"
+              >
+                {{ t('coach.clubInviteAccept') }}
+              </button>
+            </li>
+          </ul>
+        </div>
+
         <div
           v-if="approvalStatus !== 'APPROVED'"
           class="canva-panel p-4 text-sm text-start"

@@ -709,17 +709,9 @@ async function main() {
     assert(/\/clubs/.test(regLoc), `/register/coach redirect expected /clubs, got ${regLoc || registerCoach.res.status}`)
     console.log('ok  /register/coach redirects away')
 
-    const ownerCoaches = await fetchPage(base, '/owner/coaches', {
-      jar,
-      session: 'owner',
-      expectRedirect: true,
-    })
-    const ownerLoc = ownerCoaches.res.headers.get('location') || ''
-    assert(
-      /\/owner\/settings/.test(ownerLoc) || /\/owner(\/calendar)?/.test(ownerLoc),
-      `/owner/coaches redirect expected /owner/settings (or pilot calendar), got ${ownerLoc || ownerCoaches.res.status}`,
-    )
-    console.log('ok  /owner/coaches redirects away from coaches desk')
+    const ownerCoaches = await fetchPage(base, '/owner/coaches', { jar, session: 'owner' })
+    assert(ownerCoaches.res.status === 200, `/owner/coaches expected 200 under pilot, got ${ownerCoaches.res.status}`)
+    console.log('ok  /owner/coaches desk available under pilot')
 
     const { html: ownerHtml } = await fetchPage(base, '/owner/calendar', { jar, session: 'owner' })
     assert(hasPilotNoCoach(ownerHtml), 'owner calendar missing pilotNoCoach runtime flag')
