@@ -13,6 +13,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-student-tier-request-line.spec.ts',
   'owner-programs-list-tiers.spec.ts',
   'owner-discount-members-proof.spec.ts',
+  'owner-season-multi-hour.spec.ts',
   /** IB-88 — enable when block/guest autofill lands on main. */
   'owner-block-guest-autofill.spec.ts',
 ] as const
