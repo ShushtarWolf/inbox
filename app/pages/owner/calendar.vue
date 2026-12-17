@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, PERSIAN_MONTHS } from '#shared/jalali.ts'
+import { ownerCalendarReserveBarKind } from '#shared/ownerCalendarReserveBar.ts'
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
 import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
@@ -931,6 +932,11 @@ function isCoachReservedSlot(slot?: OwnerCalendarSlot | null) {
   return Boolean(activeBooking(slot)?.coachId)
 }
 
+/** Owner desk / walk-in reserve (not athlete Inbox / PLATFORM). */
+function isClubDeskReservedSlot(slot?: OwnerCalendarSlot | null) {
+  return activeBooking(slot)?.source === 'CLUB'
+}
+
 function slotClass(status: string, slot?: OwnerCalendarSlot | null) {
   const map: Record<string, string> = {
     FREE: 'slot-free',
@@ -953,6 +959,7 @@ function slotClass(status: string, slot?: OwnerCalendarSlot | null) {
     else if (slotPaymentChannel(slot) === 'IPG') parts.push('slot-reserved-ipg')
     else parts.push('slot-reserved-cash')
     if (isCoachReservedSlot(slot)) parts.push('slot-reserved-coach')
+    else if (isClubDeskReservedSlot(slot)) parts.push('slot-reserved-club')
     return parts.join(' ')
   }
   return base
@@ -1196,11 +1203,15 @@ function gridCellBarClass(slot?: OwnerCalendarSlot | null) {
   if (isExternalOnlyOccupied(slot)) return 'canva-cal-grid-cell-bar-blocked'
   const status = slot?.displayStatus || 'FREE'
   if (isReservedDisplayStatus(status)) {
-    if (isRecurringReservedSlot(slot)) return 'canva-cal-grid-cell-bar-reserved-recurring'
-    if (isCoachReservedSlot(slot)) return 'canva-cal-grid-cell-bar-reserved-coach'
-    if (isUnpaidPaymentStatus(slotPaymentStatus(slot))) return 'canva-cal-grid-cell-bar-reserved-unpaid'
-    if (isIpgReservedSlot(slot)) return 'canva-cal-grid-cell-bar-reserved-ipg'
-    return 'canva-cal-grid-cell-bar-reserved-cash'
+    const kind = ownerCalendarReserveBarKind({
+      source: activeBooking(slot)?.source,
+      coachId: activeBooking(slot)?.coachId,
+      recurring: isRecurringReservedSlot(slot),
+      unpaid: isUnpaidPaymentStatus(slotPaymentStatus(slot)),
+      ipg: isIpgReservedSlot(slot),
+      pilotNoCoach: pilotNoCoach.value,
+    })
+    return `canva-cal-grid-cell-bar-reserved-${kind}`
   }
   const map: Record<string, string> = {
     FREE: 'canva-cal-grid-cell-bar-free',
@@ -4526,10 +4537,13 @@ const legend = computed(() => [
   { status: 'PAID_DOT', color: '#16A34A', swatch: 'dot' as const },
 ])
 
-/** Distinct booking-type swatches (player / coach / external uncertain). */
+/** Distinct booking-type swatches (desk / online / coach / external uncertain). */
 const bookingTypeLegend = computed(() => {
   const items: Array<{ key: string, color: string, label: string }> = [
-    // «رزرو بازیکن» duplicated «رزرو شده» (same red) — removed.
+    // Desk / owner-made — palette.schedule.clubBooking (not Inbox crimson).
+    { key: 'club', color: palette.schedule.clubBooking, label: t('owner.legendClubReserve') },
+    // Online / gateway — cool steel bar + IPG fill (not crimson, not desk burgundy).
+    { key: 'online', color: palette.schedule.onlineBooking, label: t('owner.legendOnlineReserve') },
   ]
   if (!pilotNoCoach.value) {
     items.push({ key: 'coach', color: '#b68a3b', label: t('owner.legendCoachReserved') })
@@ -7151,6 +7165,10 @@ onMounted(() => {
   box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #b68a3b;
 }
 
+:deep(.canva-cal-grid-cell.slot-reserved-club) {
+  box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #4A1420;
+}
+
 :deep(.canva-cal-grid-cell.canva-cal-grid-cell-filtered-out) {
   opacity: 0.28;
 }
@@ -7198,14 +7216,24 @@ onMounted(() => {
   color: #8e8c88;
   box-shadow: 0 2px 7px rgba(44, 44, 42, 0.035), inset -4px 0 0 #c8c6c2;
 }
+/* SoT pink wash only for crimson Inbox cash / public / team — not unpaid, IPG, or season. */
 :deep(.canva-cal-grid-cell.slot-reserved),
 :deep(.canva-cal-grid-cell.slot-reserved-cash),
-:deep(.canva-cal-grid-cell.slot-reserved-unpaid),
-:deep(.canva-cal-grid-cell.slot-reserved-ipg),
-:deep(.canva-cal-grid-cell.slot-reserved-recurring),
 :deep(.canva-cal-grid-cell.slot-public),
 :deep(.canva-cal-grid-cell.slot-team) {
   background: rgba(196, 30, 30, 0.055);
+}
+:deep(.canva-cal-grid-cell.slot-reserved-unpaid) {
+  background: var(--sz-cal-grid-reserved-unpaid);
+  color: #2c2c2a;
+}
+:deep(.canva-cal-grid-cell.slot-reserved-ipg) {
+  background: var(--sz-cal-grid-reserved-ipg);
+  color: #2c2c2a;
+}
+:deep(.canva-cal-grid-cell.slot-reserved-recurring) {
+  background: var(--sz-cal-grid-reserved-recurring);
+  color: #2c2c2a;
 }
 :deep(.canva-cal-grid-cell.slot-pending) {
   background: #fbf3e3;

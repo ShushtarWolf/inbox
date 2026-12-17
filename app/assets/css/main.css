@@ -1354,7 +1354,7 @@
     color: #1c1917;
   }
   .canva-slot-row.slot-reserved-ipg {
-    background: #4A1420 !important;
+    background: #3B5470 !important;
     color: #fff;
   }
   .canva-slot-row.slot-reserved-recurring {
@@ -2963,6 +2963,7 @@
   .canva-cal-grid-cell.slot-reserved-unpaid .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-reserved-ipg .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-reserved-recurring .canva-cal-grid-cell-label,
+  .canva-cal-grid-cell.slot-reserved-club .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-public .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-team .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-pending .canva-cal-grid-cell-label {
@@ -3011,6 +3012,10 @@
     background: var(--sz-cal-grid-reserved-coach, #f3e9d3);
     color: #2c2c2a;
     box-shadow: inset -4px 0 0 #b68a3b;
+  }
+  /* Accent only — unpaid / IPG / cash fills stay from channel classes. */
+  .canva-cal-grid-cell.slot-reserved-club {
+    box-shadow: inset -4px 0 0 #4A1420;
   }
   .canva-cal-grid-cell.slot-blocked {
     background: var(--sz-cal-grid-blocked);
@@ -3065,14 +3070,19 @@
   .canva-cal-grid-cell-bar-reserved-unpaid {
     background: #C41E1E;
   }
+  /* Online / gateway — cool steel (not Inbox crimson, not desk burgundy) */
   .canva-cal-grid-cell-bar-reserved-ipg {
-    background: #C41E1E;
+    background: #3B5470;
   }
   .canva-cal-grid-cell-bar-reserved-recurring {
     background: #6B4C9A;
   }
   .canva-cal-grid-cell-bar-reserved-coach {
     background: #b68a3b;
+  }
+  /* Desk / owner-made reserve — brand schedule.clubBooking */
+  .canva-cal-grid-cell-bar-reserved-club {
+    background: #4A1420;
   }
   .canva-cal-grid-cell-bar-pending {
     background: #E8B84A;
