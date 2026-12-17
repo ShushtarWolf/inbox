@@ -1623,6 +1623,10 @@ model StaffMembership {
   active         Boolean   @default(true)
   isPrimary      Boolean   @default(false)
   createdAt      DateTime  @default(now())
+  /** Owner-invited coach affiliation: optional club-local session price (toman). */
+  clubSessionPrice Int?
+  invitedAt      DateTime?
+  acceptedAt     DateTime?
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

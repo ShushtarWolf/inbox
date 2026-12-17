@@ -22,6 +22,7 @@ export const OWNER_MORE_TILE_DEFS = [
   { path: '/owner/reviews', labelKey: 'reviews.owner.title', icon: 'rate_review' },
   { path: '/owner/support', labelKey: 'owner.support', icon: 'headset_mic' },
   { path: '/owner/workers', labelKey: 'owner.workers', icon: 'id_card' },
+  { path: '/owner/coaches', labelKey: 'owner.coachesNav', icon: 'sports' },
 ] as const
 
 export type OwnerNavDef = {
