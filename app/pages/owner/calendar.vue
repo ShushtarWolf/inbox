@@ -1080,7 +1080,8 @@ function slotCellTitle(slot: OwnerCalendarSlot | null | undefined) {
   const pay = slotPaymentBadge(slot)
   const coach = slotCoachBadge(slot)
   const source = bookingSourceLabel(activeBooking(slot)?.source)
-  return [slotGuestLine(slot), coach, source, pay, slotNoteLine(slot)].filter(Boolean).join(' — ')
+  const equip = slotBookingEquipmentLines(slot).join(' · ')
+  return [slotGuestLine(slot), equip, coach, source, pay, slotNoteLine(slot)].filter(Boolean).join(' — ')
 }
 
 function slotPaymentStatus(slot: OwnerCalendarSlot | null | undefined) {
@@ -4969,6 +4970,10 @@ onMounted(() => {
                       class="canva-cal-grid-cell-label"
                     >{{ t('owner.slotSelected') }}</span>
                     <span
+                      v-if="slotBookingEquipmentLines(cellSlot(court.id, hour)).length"
+                      class="canva-cal-grid-cell-sub canva-cal-grid-equip"
+                    >{{ slotBookingEquipmentLines(cellSlot(court.id, hour)).join(' · ') }}</span>
+                    <span
                       v-if="slotCoachBadge(cellSlot(court.id, hour))"
                       class="canva-slot-coach-chip"
                     >{{ slotCoachBadge(cellSlot(court.id, hour)) }}</span>
@@ -4977,7 +4982,7 @@ onMounted(() => {
                       class="canva-slot-pay-chip"
                       :class="slotPaymentBadgeClass(cellSlot(court.id, hour))"
                     >{{ slotPaymentBadge(cellSlot(court.id, hour)) }}</span>
-                    <span v-if="slotNoteLine(cellSlot(court.id, hour))" class="canva-cal-grid-cell-sub">{{ slotNoteLine(cellSlot(court.id, hour)) }}</span>
+                    <span v-if="slotNoteLine(cellSlot(court.id, hour))" class="canva-cal-grid-cell-sub canva-cal-grid-note">{{ slotNoteLine(cellSlot(court.id, hour)) }}</span>
                   </span>
                   <span
                     v-if="gridSlotShowsSelectCheck(cellSlot(court.id, hour))"
@@ -7248,6 +7253,11 @@ onMounted(() => {
 }
 :deep(.canva-cal-grid-note) {
   color: #b68a3b;
+}
+:deep(.canva-cal-grid-equip) {
+  color: #2c2c2a;
+  font-weight: 500;
+  font-size: 11.5px;
 }
 :deep(.canva-cal-grid-cell .canva-cal-grid-check),
 :deep(.canva-cal-grid-cell.slot-past .canva-cal-grid-check:not(.canva-cal-grid-check-on)) {

@@ -126,6 +126,12 @@ test('IB-101 owner رزرو فعلی shows racket quantity 2 (API + drawer)', as
 
   await page.goto('/owner/calendar')
   await openOwnerCalendarOnDate(page, bookable!.date)
+
+  const cell = page.locator(`button[data-owner-cal-slot="${bookable!.slot.id}"]`)
+  await expect(cell).toBeVisible({ timeout: 20_000 })
+  await expect(cell.locator('.canva-cal-grid-cell-label')).toContainText('تست تجهیزات')
+  await expect(cell.locator('.canva-cal-grid-equip')).toContainText(/×۲/)
+
   await clickOwnerCalendarSlot(page, bookable!.slot.id)
 
   const dialog = page.getByRole('dialog')
