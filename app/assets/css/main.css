@@ -2948,10 +2948,15 @@
     @apply relative z-[1] flex min-h-[2.6rem] min-w-0 flex-1 flex-col justify-start gap-0.5 overflow-hidden pt-1 pe-4 ps-2.5;
   }
   .canva-cal-grid-cell-label {
-    @apply block max-w-full truncate text-[11px] font-bold leading-tight text-[#2c2c2a];
+    @apply block max-w-full whitespace-normal break-words text-[11px] font-bold leading-tight text-[#2c2c2a];
+    overflow-wrap: anywhere;
   }
   .canva-cal-grid-cell-sub {
-    @apply max-w-full truncate text-[10px] font-medium leading-snug text-[#4a4a46];
+    @apply max-w-full whitespace-normal break-words text-[10px] font-medium leading-snug text-[#4a4a46];
+    overflow-wrap: anywhere;
+  }
+  .canva-cal-grid-cell-sub.canva-cal-grid-equip {
+    @apply font-medium text-[#2c2c2a];
   }
   .canva-cal-grid-cell.slot-reserved .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-reserved-cash .canva-cal-grid-cell-label,
