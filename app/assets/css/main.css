@@ -2945,18 +2945,34 @@
     z-index: 0;
   }
   .canva-cal-grid-cell-body {
-    @apply relative z-[1] flex min-h-[2.6rem] min-w-0 flex-1 flex-col justify-start gap-0.5 overflow-hidden pt-1 pe-4 ps-2.5;
+    @apply relative z-[1] flex min-h-[2.6rem] min-w-0 flex-1 flex-col items-stretch justify-start gap-0.5 overflow-hidden pe-4 ps-2.5;
+    padding-block-start: 0.35rem;
+    padding-block-end: 0.2rem;
+  }
+  .canva-cal-grid-cell:has(.canva-cal-grid-note-star) .canva-cal-grid-cell-body {
+    padding-block-start: 0.85rem;
   }
   .canva-cal-grid-cell-label {
-    @apply block max-w-full whitespace-normal break-words text-[11px] font-bold leading-tight text-[#2c2c2a];
+    @apply block max-w-full text-[11px] font-bold leading-snug text-[#2c2c2a];
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .canva-cal-grid-cell-sub {
-    @apply max-w-full whitespace-normal break-words text-[10px] font-medium leading-snug text-[#4a4a46];
+    @apply max-w-full text-[10px] font-medium leading-snug text-[#4a4a46];
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .canva-cal-grid-cell-sub.canva-cal-grid-equip {
     @apply font-medium text-[#2c2c2a];
+    -webkit-line-clamp: 1;
   }
   .canva-cal-grid-cell.slot-reserved .canva-cal-grid-cell-label,
   .canva-cal-grid-cell.slot-reserved-cash .canva-cal-grid-cell-label,
@@ -3097,13 +3113,18 @@
   .coach-cal-bar-free {
     background: #3B82F6;
   }
-  .canva-cal-grid-note {
+  /* Star marker only — do not reuse on body copy (absolute would overlay labels). */
+  .canva-cal-grid-note-star {
     @apply absolute top-0.5 z-[2] text-xs font-black leading-none text-[#E8B84A];
     inset-inline-start: 0.35rem;
+    pointer-events: none;
   }
-  .canva-cal-grid-cell.slot-closed .canva-cal-grid-note {
+  .canva-cal-grid-cell.slot-closed .canva-cal-grid-note-star {
     color: #F5D76E;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
+  }
+  .canva-cal-grid-note-line {
+    @apply relative z-[1] max-w-full text-[#b68a3b];
   }
   .canva-cal-tab-active {
     border-bottom-color: #1A1A18 !important;
