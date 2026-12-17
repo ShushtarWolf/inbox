@@ -132,7 +132,19 @@ interface MemberRow {
   approvedAt: string
   expiresAt: string | null
   user: { id: string; name: string; phone: string | null }
-  program: { id: string; titleFa: string; titleEn: string | null; active: boolean }
+  program: {
+    id: string
+    titleFa: string
+    titleEn: string | null
+    active: boolean
+    verificationKind: string
+    studentCardTier: StudentCardTier | null
+  }
+  proofUrls: string[]
+  fullName: string | null
+  studentNumber: string | null
+  ownershipConfirmed: boolean
+  ownershipConfirmedAt: string | null
 }
 
 const ownerFetchKey = (suffix: string) =>
@@ -207,10 +219,25 @@ function programKindLabel(row: ProgramRow): string | null {
 }
 
 const reviewApp = ref<ApplicationRow | null>(null)
+const memberView = ref<MemberRow | null>(null)
 const rejectReason = ref('')
 const reviewing = ref(false)
 const reviewError = ref('')
 const proofPreview = ref<string | null>(null)
+
+function memberProgramLine(row: MemberRow) {
+  return ownerStudentCardRequestSummaryFa(
+    {
+      titleFa: row.program.titleFa,
+      titleEn: row.program.titleEn,
+      percent: row.percent,
+      verificationKind: row.program.verificationKind,
+      studentCardTier: row.program.studentCardTier,
+    },
+    ownerClubNameFa.value,
+    formatNumber,
+  )
+}
 
 const pendingCount = computed(() => (applications.value || []).length)
 
@@ -479,6 +506,14 @@ function closeReview() {
   reviewError.value = ''
 }
 
+function openMemberView(row: MemberRow) {
+  memberView.value = row
+}
+
+function closeMemberView() {
+  memberView.value = null
+}
+
 async function review(action: 'approve' | 'reject') {
   if (!reviewApp.value || reviewing.value) return
   reviewing.value = true
@@ -647,13 +682,23 @@ async function revokeMember(row: MemberRow) {
       <AppAsyncState :pending="membersPending" :error="membersError" skeleton-variant="table">
         <ul class="space-y-2">
           <li v-for="row in members || []" :key="row.id" class="canva-equip-row">
-            <span class="min-w-0 text-start">
-              <span class="font-bold text-brand-navy">{{ row.user.name }}</span>
+            <button
+              type="button"
+              class="min-w-0 flex-1 text-start"
+              data-testid="owner-discount-member-row"
+              @click="openMemberView(row)"
+            >
+              <span class="font-bold text-brand-navy">{{ row.fullName || row.user.name }}</span>
               <span class="mt-0.5 block text-xs text-brand-gray-600">
                 {{ row.labelFa }} | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(row.percent) }) }}
               </span>
-            </span>
-            <button type="button" class="shrink-0 text-xs font-bold text-brand-primary" @click="revokeMember(row)">
+            </button>
+            <button
+              type="button"
+              class="shrink-0 text-xs font-bold text-brand-primary"
+              data-testid="owner-discount-member-revoke"
+              @click="revokeMember(row)"
+            >
               {{ t('owner.discountsPage.revoke') }}
             </button>
           </li>
@@ -849,6 +894,85 @@ async function revokeMember(row: MemberRow) {
           {{ programSaving ? t('common.loading') : t('common.save') }}
         </button>
         <button type="button" class="canva-gate-btn-secondary" :disabled="programSaving" @click="closeProgramModal">
+          {{ t('common.close') }}
+        </button>
+      </div>
+    </AppModal>
+
+    <!-- Member read-only view (approved student card / proof) -->
+    <AppModal
+      :open="Boolean(memberView)"
+      sheet
+      patterned
+      :title="t('owner.discountsPage.memberViewTitle')"
+      max-width-class="canva-phone-shell max-w-sm"
+      @close="closeMemberView"
+    >
+      <div v-if="memberView" class="venus-form-stack space-y-3 p-4 text-start" data-testid="owner-discount-member-sheet">
+        <p
+          v-if="memberView.program.verificationKind === 'STUDENT'"
+          class="text-sm font-bold text-brand-navy"
+        >
+          {{ ownerStudentCardRequestTitle() }}
+        </p>
+        <p
+          class="text-xs text-brand-gray-600"
+          data-testid="owner-discount-member-program-line"
+        >
+          {{ memberProgramLine(memberView) }}
+        </p>
+        <p class="font-bold text-brand-navy">
+          {{ memberView.fullName || memberView.user.name }}
+        </p>
+        <p v-if="memberView.studentNumber" class="text-xs text-brand-gray-600">
+          {{ t('studentVerify.studentNumber') }}:
+          <bdi dir="ltr" class="tabular-nums">{{ memberView.studentNumber }}</bdi>
+        </p>
+        <p v-if="memberView.user.phone" class="text-xs text-brand-gray-600">
+          {{ formatPhone(memberView.user.phone) }}
+        </p>
+        <p
+          v-if="memberView.ownershipConfirmed && memberView.program.verificationKind === 'STUDENT'"
+          class="text-xs text-brand-gray-600"
+        >
+          {{ t('owner.discountsPage.ownershipDeclared') }}
+          <template v-if="memberView.ownershipConfirmedAt">
+            — {{ formatTimeLabel(memberView.ownershipConfirmedAt) }}
+          </template>
+        </p>
+        <div
+          v-if="memberView.program.verificationKind === 'STUDENT' && memberView.proofUrls.length"
+          class="space-y-1"
+        >
+          <p class="text-xs font-bold text-brand-gray-500">
+            {{ ownerStudentCardImageLabel }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="url in memberView.proofUrls"
+              :key="url"
+              type="button"
+              class="border border-[rgba(44,44,42,.08)]"
+              data-testid="owner-discount-member-proof-thumb"
+              @click="proofPreview = url"
+            >
+              <img :src="url" alt="" class="h-24 w-24 object-cover">
+            </button>
+          </div>
+        </div>
+        <div v-else-if="memberView.proofUrls.length" class="flex flex-wrap gap-2">
+          <button
+            v-for="url in memberView.proofUrls"
+            :key="url"
+            type="button"
+            class="border border-[rgba(44,44,42,.08)]"
+            data-testid="owner-discount-member-proof-thumb"
+            @click="proofPreview = url"
+          >
+            <img :src="url" alt="" class="h-24 w-24 object-cover">
+          </button>
+        </div>
+        <button type="button" class="canva-gate-btn-secondary" @click="closeMemberView">
           {{ t('common.close') }}
         </button>
       </div>
