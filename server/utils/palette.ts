@@ -43,6 +43,8 @@ export const palette = {
   schedule: {
     platformBooking: '#C41E1E',
     clubBooking: '#4A1420',
+    /** Online / gateway (IPG) side bar — cool steel, not crimson or desk burgundy */
+    onlineBooking: '#3B5470',
     openSlot: '#E8E6E2',
     class: '#B68A3B',
     blocked: '#A3A39F',
@@ -66,6 +68,8 @@ export const palette = {
     RESERVED_PAID: '#eceae6',
     RESERVED_UNPAID: '#fcd9a8',
     RESERVED_IPG: '#d4dce8',
+    /** Side bar for online/gateway cells (matches schedule.onlineBooking) */
+    RESERVED_IPG_BAR: '#3B5470',
     /** Season / package series — distinct from paid / unpaid / online */
     RESERVED_RECURRING: '#ddd4e8',
     /** Top stripe on a seasonal cell. Not the normal reserve red. */

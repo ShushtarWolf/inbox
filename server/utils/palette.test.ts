@@ -43,6 +43,10 @@ describe('brandbook palette', () => {
     expect(palette.calendarGrid.RESERVED_RECURRING).not.toBe(palette.calendarGrid.RESERVED_IPG)
     expect(palette.calendarGrid.RESERVED_RECURRING).not.toBe(palette.calendarGrid.RESERVED_PAID)
     expect(palette.calendarGrid.RESERVED_COACH).toBe('#f3e9d3')
+    expect(palette.schedule.onlineBooking).toBe('#3B5470')
+    expect(palette.calendarGrid.RESERVED_IPG_BAR).toBe(palette.schedule.onlineBooking)
+    expect(palette.calendarGrid.RESERVED_IPG_BAR).not.toBe(palette.schedule.platformBooking)
+    expect(palette.calendarGrid.RESERVED_IPG_BAR).not.toBe(palette.schedule.clubBooking)
   })
 
   it('uses warm gray text scale', () => {
