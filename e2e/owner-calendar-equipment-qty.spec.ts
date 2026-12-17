@@ -132,6 +132,15 @@ test('IB-101 owner رزرو فعلی shows racket quantity 2 (API + drawer)', as
   await expect(cell.locator('.canva-cal-grid-cell-label')).toContainText('تست تجهیزات')
   await expect(cell.locator('.canva-cal-grid-equip')).toContainText(/×۲/)
 
+  // Regression: note body copy must stay in-flow (old canva-cal-grid-note was absolute ★ chrome).
+  await expect(cell.locator('.canva-cal-grid-note')).toHaveCount(0)
+  const labelBox = await cell.locator('.canva-cal-grid-cell-label').boundingBox()
+  const equipBox = await cell.locator('.canva-cal-grid-equip').boundingBox()
+  expect(labelBox && equipBox).toBeTruthy()
+  if (labelBox && equipBox) {
+    expect(equipBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1)
+  }
+
   await clickOwnerCalendarSlot(page, bookable!.slot.id)
 
   const dialog = page.getByRole('dialog')
