@@ -1,0 +1,51 @@
+name: Publish waiting list-only clubs
+
+# One-off / ops: attach TEMP demo photo+cover then publish Hamid's 12 waiting listings.
+# Does not deploy the app; calls production admin listing APIs only.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'If true, only publish API dryRun (no ingest, no DB writes)'
+        required: true
+        default: true
+        type: boolean
+      base_url:
+        description: 'API base URL'
+        required: true
+        default: 'https://inboxs.ir'
+        type: string
+
+concurrency:
+  group: publish-waiting-list-only-clubs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Static script checks
+        run: node --test scripts/publish-waiting-list-only-clubs.test.mjs
+
+      - name: Publish waiting clubs (TEMP demo stock)
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          ADMIN_PROVISION_SECRET: ${{ secrets.ADMIN_PROVISION_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_PROVISION_SECRET:-}" ]; then
+            echo "ADMIN_PROVISION_SECRET missing in repo secrets"
+            exit 1
+          fi
+          ARGS=()
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          node scripts/publish-waiting-list-only-clubs.mjs "${ARGS[@]}"
