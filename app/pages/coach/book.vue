@@ -494,29 +494,60 @@ function messageToKey(message: string) {
   return 'coach.book.errorGeneric'
 }
 
+const showTimeConflictOverride = ref(false)
+const timeConflictPending = ref(false)
+
+async function postCalendarStudent(confirmOverride: boolean) {
+  await $fetch('/api/coach/sessions', {
+    method: 'POST',
+    body: {
+      date: initialDate,
+      startTime: initialTime,
+      studentPhone: studentPhone.value.trim(),
+      studentName: studentName.value.trim() || undefined,
+      confirmOverride,
+    },
+  })
+}
+
 async function submitCalendarStudent() {
   if (!studentPhone.value.trim() || submitting.value) return
   submitting.value = true
   errorKey.value = ''
   successMessage.value = ''
   try {
-    await $fetch('/api/coach/sessions', {
-      method: 'POST',
-      body: {
-        date: initialDate,
-        startTime: initialTime,
-        studentPhone: studentPhone.value.trim(),
-        studentName: studentName.value.trim() || undefined,
-      },
-    })
+    await postCalendarStudent(false)
+    clearStudentSearch()
+    await navigateTo(scheduleBack.value)
+  }
+  catch (err) {
+    const message = serverMessage(err)
+    if (message.includes('time conflict') || message.includes('Coach time conflict')) {
+      showTimeConflictOverride.value = true
+    } else {
+      errorKey.value = messageToKey(message)
+    }
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+async function confirmCalendarStudentOverride() {
+  if (timeConflictPending.value) return
+  timeConflictPending.value = true
+  try {
+    await postCalendarStudent(true)
+    showTimeConflictOverride.value = false
     clearStudentSearch()
     await navigateTo(scheduleBack.value)
   }
   catch (err) {
     errorKey.value = messageToKey(serverMessage(err))
+    showTimeConflictOverride.value = false
   }
   finally {
-    submitting.value = false
+    timeConflictPending.value = false
   }
 }
 
@@ -1003,6 +1034,28 @@ async function startTopUp() {
             </button>
           </section>
     </div>
+
+    <AppModal
+      :open="showTimeConflictOverride"
+      patterned
+      close-icon
+      :title="t('coach.scheduleTimeConflictTitle')"
+      max-width-class="canva-phone-shell max-w-sm"
+      @close="showTimeConflictOverride = false"
+    >
+      <div class="space-y-3 text-start">
+        <p class="text-sm text-brand-gray-600">{{ t('coach.scheduleTimeConflictBody') }}</p>
+        <button
+          type="button"
+          class="canva-gate-btn-primary w-full"
+          :disabled="timeConflictPending"
+          :aria-busy="timeConflictPending"
+          @click="confirmCalendarStudentOverride"
+        >
+          {{ timeConflictPending ? t('common.loading') : t('coach.scheduleTimeConflictConfirm') }}
+        </button>
+      </div>
+    </AppModal>
   </div>
 </template>
 

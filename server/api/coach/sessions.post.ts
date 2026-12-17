@@ -14,7 +14,13 @@ import { findCoachTimeConflict } from '../../utils/coachTimeConflict'
 export default defineEventHandler(async (event) => {
   assertCoachProductEnabled(event)
   const user = await requireRole(event, 'COACH')
-  const body = await readBody<{ date?: string; startTime?: string; studentPhone?: string; studentName?: string }>(event)
+  const body = await readBody<{
+    date?: string
+    startTime?: string
+    studentPhone?: string
+    studentName?: string
+    confirmOverride?: boolean
+  }>(event)
 
   const date = body.date?.trim() || ''
   const startTime = padCoachTime(body.startTime || '')
@@ -59,9 +65,13 @@ export default defineEventHandler(async (event) => {
   let sessionId: string
   try {
     sessionId = await prisma.$transaction(async (tx) => {
-      const conflict = await findCoachTimeConflict(profile.id, date, startTime, tx)
-      if (conflict) {
-        throw createError({ statusCode: 409, statusMessage: 'Coach is already committed at this time' })
+      const conflict = await findCoachTimeConflict(profile.id, date, startTime, endTime, tx)
+      if (conflict && !body.confirmOverride) {
+        throw createError({
+          statusCode: 409,
+          statusMessage: 'Coach time conflict',
+          data: { conflict },
+        })
       }
 
       const session = await tx.coachSession.create({
