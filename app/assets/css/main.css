@@ -1392,8 +1392,12 @@
     @apply hidden;
   }
   .canva-slot-pay-chip {
-    @apply mt-0.5 inline-block max-w-full shrink-0 truncate px-1 py-px text-[9px] font-extrabold leading-tight;
+    /* Keep fill colors; avoid CSS truncate of short Persian pay labels. */
+    @apply mt-0.5 inline-block max-w-full shrink-0 px-1 py-px text-[9px] font-extrabold leading-tight;
     border-radius: var(--sz-canva-radius);
+    white-space: nowrap;
+    overflow: visible;
+    letter-spacing: 0;
   }
   .canva-slot-pay-paid {
     background: #d1fae5;
@@ -2945,33 +2949,46 @@
     z-index: 0;
   }
   .canva-cal-grid-cell-body {
-    @apply relative z-[1] flex min-h-[2.6rem] min-w-0 flex-1 flex-col items-stretch justify-start gap-0.5 overflow-hidden pe-4 ps-2.5;
+    /* Full cell width; light pe by default — extra end pad only when a check is present. */
+    @apply relative z-[1] flex min-h-[2.6rem] min-w-0 w-full flex-1 flex-col items-stretch justify-start gap-0.5 overflow-hidden pe-2 ps-2.5;
     padding-block-start: 0.35rem;
     padding-block-end: 0.2rem;
+  }
+  .canva-cal-grid-cell:has(.canva-cal-grid-check) .canva-cal-grid-cell-body {
+    padding-inline-end: 1.25rem;
   }
   .canva-cal-grid-cell:has(.canva-cal-grid-note-star) .canva-cal-grid-cell-body {
     padding-block-start: 0.85rem;
   }
   .canva-cal-grid-cell-label {
-    @apply block max-w-full text-[11px] font-bold leading-snug text-[#2c2c2a];
+    @apply block w-full min-w-0 max-w-full text-start text-[11px] font-bold text-[#2c2c2a];
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    line-height: 1.35;
     overflow: hidden;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
+    letter-spacing: 0;
+    align-self: stretch;
   }
   .canva-cal-grid-cell-sub {
-    @apply max-w-full text-[10px] font-medium leading-snug text-[#4a4a46];
+    @apply w-full min-w-0 max-w-full text-start text-[10px] font-medium text-[#4a4a46];
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
+    line-height: 1.35;
     overflow: hidden;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
+    letter-spacing: 0;
+    align-self: stretch;
   }
   .canva-cal-grid-cell-sub.canva-cal-grid-equip {
     @apply font-medium text-[#2c2c2a];
+    -webkit-line-clamp: 1;
+  }
+  .canva-cal-grid-cell-sub.canva-cal-grid-note-line {
     -webkit-line-clamp: 1;
   }
   .canva-cal-grid-cell.slot-reserved .canva-cal-grid-cell-label,
@@ -3152,8 +3169,9 @@
       inset-block-end: 3px;
       border-width: 2px;
     }
-    .owner-cal-page .canva-cal-grid-cell-body {
-      padding-inline-end: 1.85rem;
+    .owner-cal-page .canva-cal-grid-cell:has(.canva-cal-grid-check) .canva-cal-grid-cell-body {
+      /* Absolute check ~1.25rem + 3px — only pad when the check is actually rendered. */
+      padding-inline-end: 1.35rem;
     }
   }
   .canva-qty-step {

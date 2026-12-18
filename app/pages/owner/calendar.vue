@@ -1149,11 +1149,11 @@ function slotPaymentBadge(slot: OwnerCalendarSlot | null | undefined) {
   const status = slotPaymentStatus(slot)
   if (!status || slot?.displayStatus === 'FREE' || slot?.displayStatus === 'BLOCKED')
     return ''
-  // Soft online hold — distinct from desk unpaid «پرداخت‌نشده».
+  // Soft online hold — distinct from desk unpaid «بدهی».
   if (slot?.displayStatus === 'PENDING') return t('owner.status.PENDING')
-  // Short grid labels — full status strings clip in narrow court columns.
-  if (isUnpaidPaymentStatus(status)) return t('owner.slotPayUnpaid')
-  if (isPaidPaymentStatus(status)) return t('owner.slotPayPaid')
+  // Short grid labels stay readable in narrow phone columns (full strings in title/panel).
+  if (isUnpaidPaymentStatus(status)) return t('owner.slotPayUnpaidShort')
+  if (isPaidPaymentStatus(status)) return t('owner.slotPayPaidShort')
   return t(`booking.paymentStatus.${status}`)
 }
 
@@ -7285,14 +7285,25 @@ onMounted(() => {
 }
 :deep(.canva-cal-grid-note-line) {
   color: #b68a3b;
+  width: 100%;
+  text-align: start;
 }
 :deep(.canva-cal-grid-equip) {
   color: #2c2c2a;
   font-weight: 500;
   font-size: 11.5px;
+  width: 100%;
+  text-align: start;
 }
 :deep(.canva-cal-grid-cell-body) {
   gap: 2px;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+:deep(.canva-cal-grid-cell-label) {
+  width: 100%;
+  text-align: start;
 }
 :deep(.canva-cal-grid-cell .canva-cal-grid-check),
 :deep(.canva-cal-grid-cell.slot-past .canva-cal-grid-check:not(.canva-cal-grid-check-on)) {
@@ -7306,8 +7317,14 @@ onMounted(() => {
 :deep(.canva-cal-grid-cell .canva-slot-pay-chip),
 :deep(.canva-cal-grid-cell .canva-slot-coach-chip) {
   align-self: flex-start;
-  width: auto;
+  width: max-content;
   max-width: 100%;
+  margin-inline-end: auto;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: start;
+  letter-spacing: 0;
 }
 
 /* SoT owner-calendar two-column: grid + sticky detail side panel (left in RTL). */

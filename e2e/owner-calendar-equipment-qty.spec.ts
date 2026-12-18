@@ -139,7 +139,16 @@ test('IB-101 owner رزرو فعلی shows racket quantity 2 (API + drawer)', as
   expect(labelBox && equipBox).toBeTruthy()
   if (labelBox && equipBox) {
     expect(equipBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1)
+    // Same logical start edge (no staircase indent).
+    expect(Math.abs(equipBox.x - labelBox.x)).toBeLessThanOrEqual(2)
   }
+
+  // Short intentional pay chip — must not truncate to an unreadable stub like «پرداخ…».
+  const payChip = cell.locator('.canva-slot-pay-chip')
+  await expect(payChip).toBeVisible()
+  await expect(payChip).toHaveText(/^(پرداخت|بدهی|در انتظار)$/)
+  const payText = ((await payChip.textContent()) || '').trim()
+  expect(payText.includes('…') || payText.endsWith('...')).toBeFalsy()
 
   await clickOwnerCalendarSlot(page, bookable!.slot.id)
 
