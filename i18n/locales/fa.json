@@ -2531,6 +2531,8 @@
     "manualOverrideRestoreAction": "بازگرداندن",
     "slotPayPaid": "پرداخت‌شده",
     "slotPayUnpaid": "پرداخت‌نشده",
+    "slotPayPaidShort": "پرداخت",
+    "slotPayUnpaidShort": "بدهی",
     "slotPast": "گذشته",
     "slotSelected": "انتخاب‌شده",
     "pickDate": "انتخاب تاریخ",
