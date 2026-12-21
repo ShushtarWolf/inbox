@@ -40,7 +40,7 @@ WHERE po."createdAt" > now() - interval '3 hours'
 ORDER BY po."createdAt" DESC
 LIMIT 80;
 
--- 3) PhoneOtp login around 2025-12-21 16:40–17:10 Tehran (13:10–13:40 UTC)
+-- 3) PhoneOtp login around 2026-12-21 16:40–17:10 Tehran (13:10–13:40 UTC)
 SELECT po.id,
        po.purpose,
        po.attempts,
@@ -49,8 +49,8 @@ SELECT po.id,
        RIGHT(po.phone, 4) AS phone_last4
 FROM "PhoneOtp" po
 WHERE po.purpose = 'login'
-  AND po."createdAt" >= timestamptz '2025-12-21 13:05:00+00'
-  AND po."createdAt" <  timestamptz '2025-12-21 13:45:00+00'
+  AND po."createdAt" >= timestamptz '2026-12-21 13:05:00+00'
+  AND po."createdAt" <  timestamptz '2026-12-21 13:45:00+00'
 ORDER BY po."createdAt" DESC;
 
 -- 4) SmsLog for clubs linked to Behnaz (athlete bookings) — last 4 days
@@ -83,7 +83,7 @@ WHERE s."clubId" IN (SELECT "clubId" FROM club_ids)
 ORDER BY s."createdAt" DESC
 LIMIT 40;
 
--- 5) Bookings for Behnaz on 2025-12-19 Tehran (IB-107 reservation SMS)
+-- 5) Bookings for Behnaz on 2026-12-19 Tehran (IB-107 reservation SMS)
 WITH behnaz AS (
   SELECT u.id AS user_id
   FROM "User" u
@@ -109,9 +109,37 @@ JOIN "Court" c ON c.id = s."courtId"
 JOIN "Club" cl ON cl.id = c."clubId"
 LEFT JOIN "User" u ON u.id = b."userId"
 WHERE b."userId" IN (SELECT user_id FROM behnaz)
-  AND s.date >= '2025-12-18'
-  AND s.date <= '2025-12-20'
+  AND s.date >= '2026-12-18'
+  AND s.date <= '2026-12-20'
 ORDER BY s.date, s."startTime", b."createdAt";
+
+-- 5b) Bookings where Behnaz phone (last4 0854) is guest mobile, Dec 18–20
+SELECT b.id AS booking_id,
+       b.status,
+       b."guestName",
+       (b."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tehran') AS created_tehran,
+       s.date AS slot_date,
+       s."startTime",
+       cl.slug,
+       RIGHT(COALESCE(b."guestMobile", ''), 4) AS guest_mobile_last4
+FROM "Booking" b
+JOIN "Slot" s ON s.id = b."slotId"
+JOIN "Court" c ON c.id = s."courtId"
+JOIN "Club" cl ON cl.id = c."clubId"
+WHERE s.date >= '2026-12-18'
+  AND s.date <= '2026-12-20'
+  AND RIGHT(COALESCE(b."guestMobile", ''), 4) = '0854'
+ORDER BY b."createdAt" DESC;
+
+-- 5c) SmsLog rows to guest/athlete last4 0854 (any template), last 7 days
+SELECT s."campaignName",
+       (s."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tehran') AS created_tehran,
+       cl.slug
+FROM "SmsLog" s
+JOIN "Club" cl ON cl.id = s."clubId"
+WHERE s."createdAt" > now() - interval '7 days'
+  AND RIGHT(s.recipient, 4) = '0854'
+ORDER BY s."createdAt" DESC;
 
 -- 6) Global login PhoneOtp volume today (Tehran date)
 SELECT (po."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Tehran')::date AS day_tehran,
