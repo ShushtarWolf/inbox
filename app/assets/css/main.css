@@ -4754,6 +4754,20 @@
   .canva-history-desktop { grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; }
   .canva-history-desktop > .canva-history-desktop-main { order: -1; }
 }
+/* Phone tab bar is fixed. Keep reservation cards above it; calendar follows the list. */
+@media (max-width: 430px) {
+  .canva-history-desktop {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .canva-history-desktop > .canva-history-desktop-main {
+    order: -1;
+  }
+  .canva-history-card {
+    scroll-margin-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 0.75rem);
+  }
+}
 /* SoT athlete-hub: white .card header + .hubgrid of .hubi rows */
 .canva-athlete-hub .canva-dash-hero {
   background: #fff; color: #2c2c2a; border: 1px solid rgba(44,44,42,.08);
