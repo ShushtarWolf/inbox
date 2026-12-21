@@ -55,6 +55,12 @@ const KEY_LIMITS: Record<string, RateLimitKeyConfig> = {
     perUser: true,
     statusMessage: 'REVIEW_SUBMIT_RATE_LIMITED',
   },
+  'chat:send': {
+    windowMs: Number(process.env.CHAT_SEND_WINDOW_MS) || 60_000,
+    max: Number(process.env.CHAT_SEND_MAX) || 30,
+    perUser: true,
+    statusMessage: 'CHAT_SEND_RATE_LIMITED',
+  },
 }
 
 /** OTP send: max requests per phone (default 3 / 10 min). */

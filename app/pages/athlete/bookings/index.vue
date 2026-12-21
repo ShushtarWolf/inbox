@@ -46,6 +46,7 @@ interface CourtBooking {
       nameEn?: string
       image?: string | null
       club: {
+        id: string
         slug: string
         nameFa: string
         nameEn: string
@@ -86,10 +87,12 @@ interface PackageBookingRow {
   paymentStatus?: string | null
   payment?: { status?: string; amount?: number; method?: string | null } | null
   package: {
+    id: string
     title: string
     startDate?: string | null
     timesJson?: string | null
     club: {
+      id: string
       slug: string
       nameFa?: string
       nameEn?: string
@@ -124,6 +127,8 @@ type HistoryItem = {
   bookingPaymentMethod?: string | null
   holdExpired?: boolean
   slug?: string
+  clubId?: string
+  packageId?: string
   coachId?: string
   image?: string
   equipmentLines: string[]
@@ -139,7 +144,28 @@ const { localizedField } = useLocalizedField()
 const { formatCurrency, formatTimeRange, formatTimeLabel, formatNumber, formatYear, formatIsoDate, formatFaDigits, formatWeekday, formatPhone } = useFormatters()
 const { today } = useLocalDate()
 const { fetchErrorMessage } = useFetchError()
-const { pilotNoCoach } = usePilotFlags()
+const { pilotNoCoach, packagesEnabled } = usePilotFlags()
+const { startChat, starting: chatStarting } = useStartChat('ATHLETE')
+const chatStartError = ref('')
+
+async function openHistoryChat(item: HistoryItem) {
+  chatStartError.value = ''
+  try {
+    if (item.kind === 'package' && item.packageId) {
+      await startChat({ kind: 'PACKAGE_GROUP', packageId: item.packageId })
+      return
+    }
+    if (item.kind === 'coach' && item.coachId) {
+      await startChat({ kind: 'COACH_ATHLETE', coachId: item.coachId })
+      return
+    }
+    if (item.clubId) {
+      await startChat({ kind: 'CLUB_ATHLETE', clubId: item.clubId })
+    }
+  } catch {
+    chatStartError.value = t('chat.startFailed')
+  }
+}
 const { data, pending, error, refresh } = await useAuthedFetch<{
   courtBookings?: CourtBooking[]
   coachSessions?: CoachSessionRow[]
@@ -607,6 +633,7 @@ const historyItems = computed((): HistoryItem[] => {
         cancellationReason: b.cancellationReason,
       }),
       slug: b.slot.court.club.slug,
+      clubId: b.slot.court.club.id,
       image: b.slot.court.image || b.slot.court.club.image || '/placeholders/club.svg',
       equipmentLines: equipLines,
       seasonLabel: b.seasonBookingId && b.seasonSessionCount && b.seasonSessionCount > 1
@@ -689,6 +716,8 @@ const historyItems = computed((): HistoryItem[] => {
       paymentStatus: p.payment?.status || p.paymentStatus,
       paymentMethod: p.payment?.method || null,
       slug: p.package.club.slug,
+      clubId: p.package.club.id,
+      packageId: p.package.id,
       image: p.package.court?.image || p.package.club.image || '/placeholders/club.svg',
       equipmentLines: [],
       seasonLabel: '',
@@ -1345,6 +1374,7 @@ function dateLine(item: HistoryItem) {
         </p>
 
         <p v-if="actionError" class="canva-flash-error text-start text-xs">{{ actionError }}</p>
+        <p v-if="chatStartError" class="canva-flash-error text-start text-xs">{{ chatStartError }}</p>
 
         <template v-if="confirmingCancel">
           <p class="canva-history-sh-note canva-history-sh-note-warn">
@@ -1409,6 +1439,13 @@ function dateLine(item: HistoryItem) {
             class="canva-gate-btn-secondary"
             @click="openReviewSheet(detailItem)"
           >{{ t('reviews.fromHistoryCta') }}</button>
+          <button
+            v-if="detailItem.kind !== 'package' || (packagesEnabled && detailItem.status === 'CONFIRMED')"
+            type="button"
+            class="canva-gate-btn-secondary"
+            :disabled="chatStarting"
+            @click="openHistoryChat(detailItem)"
+          >{{ detailItem.kind === 'package' ? t('chat.classChat') : detailItem.kind === 'coach' ? t('chat.messageCoach') : t('chat.messageClub') }}</button>
         </div>
       </div>
     </AppModal>

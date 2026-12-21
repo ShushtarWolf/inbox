@@ -68,6 +68,7 @@
     "myBookings": "رزرو من",
     "favorites": "علاقه‌مندی",
     "notifications": "اعلان‌ها",
+    "chats": "پیام‌ها",
     "profile": "پروفایل",
     "overview": "خلاصه",
     "wallet": "کیف پول",
@@ -967,6 +968,24 @@
     "ownerCrossSellBody": "باشگاه یا زمین دارید؟ در اینباکس ثبت کنید و رزرو آنلاین بگیرید.",
     "ownerCrossSellCta": "ثبت باشگاه / زمین",
     "settingsLogout": "خروج از حساب کاربری"
+  },
+  "chat": {
+    "title": "پیام‌ها",
+    "subtitle": "گفتگو با باشگاه، مربی و کلاس گروهی",
+    "empty": "هنوز گفتگویی ندارید",
+    "noMessages": "هنوز پیامی نیست",
+    "unread": "خوانده‌نشده",
+    "closed": "بسته",
+    "threadSubtitle": "پیام‌های این گفتگو",
+    "placeholder": "پیام خود را بنویسید",
+    "send": "ارسال",
+    "sendFailed": "ارسال پیام انجام نشد. دوباره تلاش کنید.",
+    "readOnly": "این گفتگو فقط خواندنی است.",
+    "messageClub": "پیام به باشگاه",
+    "messageCoach": "پیام به مربی",
+    "messageAthlete": "پیام",
+    "classChat": "گفتگوی کلاس",
+    "startFailed": "شروع گفتگو انجام نشد. بعد از رزرو دوباره تلاش کنید."
   },
   "notifications": {
     "title": "اعلان‌ها",
@@ -2459,6 +2478,7 @@
     "coaches": "مربیان",
     "coachesNav": "مربیان باشگاه",
     "workers": "کارکنان",
+    "chats": "پیام‌ها",
     "support": "پشتیبانی",
     "settings": "تنظیمات",
     "marketingLinks": {

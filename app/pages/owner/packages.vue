@@ -14,6 +14,16 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { formatCurrency, formatIsoDate, formatNumber, formatPhone } = useFormatters()
 const { packagesEnabled } = usePilotFlags()
+const { startChat, starting: chatStarting } = useStartChat('CLUB_ADMIN')
+
+async function openPackageChat(packageId: string) {
+  formError.value = ''
+  try {
+    await startChat({ kind: 'PACKAGE_GROUP', packageId })
+  } catch {
+    formError.value = t('chat.startFailed')
+  }
+}
 
 interface PackageSeatBooking {
   id: string
@@ -575,14 +585,25 @@ const selectedCoach = computed(() => {
                   {{ t('owner.packagesPage.courtFeePerSession') }}: {{ formatCurrency(pkg.courtFee) }}
                 </p>
               </div>
-              <button
-                v-if="pkg.status !== 'CANCELLED'"
-                type="button"
-                class="text-xs font-bold text-brand-error"
-                @click="openCancelConfirm(pkg)"
-              >
-                {{ t('owner.packagesPage.cancel') }}
-              </button>
+              <div class="flex shrink-0 flex-col items-end gap-2">
+                <button
+                  v-if="pkg.status !== 'DRAFT'"
+                  type="button"
+                  class="text-xs font-bold text-brand-navy"
+                  :disabled="chatStarting"
+                  @click="openPackageChat(pkg.id)"
+                >
+                  {{ t('chat.classChat') }}
+                </button>
+                <button
+                  v-if="pkg.status !== 'CANCELLED'"
+                  type="button"
+                  class="text-xs font-bold text-brand-error"
+                  @click="openCancelConfirm(pkg)"
+                >
+                  {{ t('owner.packagesPage.cancel') }}
+                </button>
+              </div>
             </div>
 
             <ul v-if="pkg.bookings?.length" class="mt-3 space-y-2 border-t border-brand-gray-100 pt-2">

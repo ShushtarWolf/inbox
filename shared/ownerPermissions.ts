@@ -38,6 +38,7 @@ export const OWNER_NAV_PERMISSIONS: Record<string, OwnerPermission | 'finance'> 
   '/owner/discounts': 'settings',
   '/owner/reviews': 'settings',
   '/owner/competitions': 'calendar',
+  '/owner/chats': 'calendar',
   '/owner/crm': 'crm',
   '/owner/workers': 'settings',
   '/owner/coaches': 'team',

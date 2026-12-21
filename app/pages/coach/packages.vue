@@ -7,6 +7,16 @@ definePageMeta({ layout: 'dashboard-coach', middleware: ['auth', 'role'], role: 
 const { t, locale } = useI18n()
 const { formatCurrency, formatIsoDate, formatNumber } = useFormatters()
 const { packagesEnabled } = usePilotFlags()
+const { startChat, starting: chatStarting } = useStartChat('COACH')
+
+async function openPackageChat(packageId: string) {
+  formError.value = ''
+  try {
+    await startChat({ kind: 'PACKAGE_GROUP', packageId })
+  } catch {
+    formError.value = t('chat.startFailed')
+  }
+}
 
 interface CourtRow {
   id: string
@@ -287,14 +297,25 @@ function conflictLabel(c: ConflictRow) {
                   }) }}
                 </p>
               </div>
-              <button
-                v-if="pkg.status !== 'CANCELLED'"
-                type="button"
-                class="text-xs font-bold text-brand-error"
-                @click="cancelPackage(pkg.id)"
-              >
-                {{ t('owner.packagesPage.cancel') }}
-              </button>
+              <div class="flex shrink-0 flex-col items-end gap-2">
+                <button
+                  v-if="pkg.status !== 'DRAFT'"
+                  type="button"
+                  class="text-xs font-bold text-brand-navy"
+                  :disabled="chatStarting"
+                  @click="openPackageChat(pkg.id)"
+                >
+                  {{ t('chat.classChat') }}
+                </button>
+                <button
+                  v-if="pkg.status !== 'CANCELLED'"
+                  type="button"
+                  class="text-xs font-bold text-brand-error"
+                  @click="cancelPackage(pkg.id)"
+                >
+                  {{ t('owner.packagesPage.cancel') }}
+                </button>
+              </div>
             </div>
           </article>
         </div>

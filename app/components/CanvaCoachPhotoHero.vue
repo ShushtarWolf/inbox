@@ -30,7 +30,7 @@ const { canSwitchRole } = usePlatformRoles()
         <!-- HTML .mxi: ti-bell + square navy .mxav (gap 10px) -->
         <div class="flex items-center gap-2.5 text-white">
           <NuxtLink
-            :to="localePath('/coach/settings')"
+            :to="localePath('/coach/notifications')"
             class="inline-flex"
             :aria-label="t('notifications.title')"
           >

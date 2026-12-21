@@ -1,7 +1,10 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'dashboard-coach', middleware: ['auth', 'role'], role: 'COACH' , ssr: false})
 
+const { t } = useI18n()
 const { formatPhone, formatIsoDate, formatTimeLabel } = useFormatters()
+const { startChat, starting } = useStartChat('COACH')
+const chatError = ref('')
 const { data, pending, error } = await useAuthedFetch<{
   clients?: Array<{
     id: string
@@ -11,6 +14,15 @@ const { data, pending, error } = await useAuthedFetch<{
     nextSessionTime: string
   }>
 }>('/api/coach/clients')
+
+async function messageClient(athleteUserId: string) {
+  chatError.value = ''
+  try {
+    await startChat({ kind: 'COACH_ATHLETE', athleteUserId })
+  } catch {
+    chatError.value = t('chat.startFailed')
+  }
+}
 </script>
 
 <template>
@@ -20,6 +32,7 @@ const { data, pending, error } = await useAuthedFetch<{
       <h1 class="mb-0 text-start text-base font-bold text-brand-navy min-[431px]:text-xl min-[431px]:leading-snug">
         {{ $t('coach.clients') }}
       </h1>
+      <p v-if="chatError" class="text-sm text-brand-primary">{{ chatError }}</p>
       <AppAsyncState :pending="pending" :error="error" :empty="!data?.clients?.length" skeleton-variant="table">
         <div class="flex flex-col gap-2">
           <article
@@ -37,6 +50,14 @@ const { data, pending, error } = await useAuthedFetch<{
                 <bdi dir="ltr" class="tabular-nums">{{ formatIsoDate(c.nextSessionDate) }} · {{ formatTimeLabel(c.nextSessionTime) }}</bdi>
               </p>
             </div>
+            <button
+              type="button"
+              class="canva-gate-btn-secondary shrink-0 px-3 py-1.5 text-xs font-bold"
+              :disabled="starting"
+              @click="messageClient(c.id)"
+            >
+              {{ t('chat.messageAthlete') }}
+            </button>
           </article>
         </div>
       </AppAsyncState>
