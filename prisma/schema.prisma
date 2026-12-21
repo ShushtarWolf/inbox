@@ -1889,6 +1889,8 @@ model NewsSyncState {
   id             String    @id @default("default")
   lastFinishedAt DateTime?
   lastError      String?
+  /** Groq or other OpenAI-compatible key pasted in /admin/news. Never returned to the browser. */
+  aiApiKey       String?
   updatedAt      DateTime  @updatedAt
 }
 

@@ -41,6 +41,7 @@ const sideNav = computed((): NavItem[] => [
   ...(pilotNoCoach.value
     ? []
     : [{ to: localePath('/admin/coach-applications'), label: t('admin.nav.coachApplications'), icon: 'sports' }]),
+  { to: localePath('/admin/news'), label: t('admin.nav.news'), icon: 'campaign' },
   { to: localePath('/admin/sms'), label: t('admin.nav.sms'), icon: 'sms' },
   { to: localePath('/admin/sentry'), label: t('admin.nav.sentry'), icon: 'monitoring' },
   { to: localePath('/admin/provision'), label: t('admin.nav.provision'), icon: 'person_add' },

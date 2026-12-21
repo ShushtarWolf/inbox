@@ -1,3 +1,5 @@
+import { prisma } from './prisma'
+
 type TranslateInput = {
   title: string
   excerpt: string
@@ -10,15 +12,42 @@ export type TranslatedNews = {
   summaryFa: string
 }
 
-function aiConfig() {
-  const apiKey = (process.env.NEWS_AI_API_KEY || process.env.OPENAI_API_KEY || '').trim()
-  const baseUrl = (process.env.NEWS_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '')
-  const model = (process.env.NEWS_AI_MODEL || 'gpt-4o-mini').trim()
+async function storedNewsAiKey(): Promise<string> {
+  const state = await prisma.newsSyncState.findUnique({
+    where: { id: 'default' },
+    select: { aiApiKey: true },
+  })
+  return (state?.aiApiKey || '').trim()
+}
+
+async function aiConfig() {
+  const envKey = (process.env.NEWS_AI_API_KEY || '').trim()
+  const storedKey = envKey ? '' : await storedNewsAiKey()
+  const apiKey = envKey || storedKey || (process.env.OPENAI_API_KEY || '').trim()
+  const groq = apiKey.startsWith('gsk_')
+  const baseUrl = (process.env.NEWS_AI_BASE_URL || (groq ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1')).replace(/\/$/, '')
+  const model = (process.env.NEWS_AI_MODEL || (groq ? 'openai/gpt-oss-120b' : 'gpt-4o-mini')).trim()
   return { apiKey, baseUrl, model }
 }
 
-export function newsAiConfigured(): boolean {
-  return Boolean(aiConfig().apiKey)
+export async function newsAiConfigured(): Promise<boolean> {
+  const { apiKey } = await aiConfig()
+  return Boolean(apiKey)
+}
+
+export async function newsAiKeyHint(): Promise<string> {
+  const { apiKey } = await aiConfig()
+  if (apiKey.length < 8) return ''
+  return apiKey.slice(-4)
+}
+
+export async function saveNewsAiKey(apiKey: string): Promise<void> {
+  const trimmed = apiKey.trim()
+  await prisma.newsSyncState.upsert({
+    where: { id: 'default' },
+    create: { id: 'default', aiApiKey: trimmed || null },
+    update: { aiApiKey: trimmed || null },
+  })
 }
 
 /**
@@ -26,7 +55,7 @@ export function newsAiConfigured(): boolean {
  * Google Translate is intentionally not used.
  */
 export async function translateNewsToFa(input: TranslateInput): Promise<TranslatedNews | null> {
-  const { apiKey, baseUrl, model } = aiConfig()
+  const { apiKey, baseUrl, model } = await aiConfig()
   if (!apiKey) return null
 
   const controller = new AbortController()

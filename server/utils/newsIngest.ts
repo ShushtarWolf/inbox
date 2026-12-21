@@ -69,7 +69,7 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
   let published = 0
   let skipped = 0
   let held = 0
-  const aiReady = newsAiConfigured()
+  const aiReady = await newsAiConfigured()
 
   await dropOffTopicArticles()
 

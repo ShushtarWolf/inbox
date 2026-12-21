@@ -1387,9 +1387,22 @@
       "platformCommission": "کمیسیون پلتفرم",
       "applications": "درخواست‌ها",
       "coachApplications": "درخواست‌های مربی",
+      "news": "اخبار",
       "sms": "پیامک",
       "sentry": "Sentry",
       "provision": "ایجاد مدیر"
+    },
+    "newsPage": {
+      "title": "ترجمه اخبار",
+      "intro": "کلید رایگان Groq را اینجا بچسبانید تا خبرهای خارجی به فارسی ترجمه شوند.",
+      "keyHelp": "حساب رایگان بسازید، Create API Key را بزنید و کلید را کپی کنید. کلید فقط یک بار نمایش داده می‌شود.",
+      "keyLabel": "کلید API",
+      "keyPlaceholder": "gsk_...",
+      "save": "ذخیره کلید",
+      "saved": "کلید ذخیره شد.",
+      "saveError": "ذخیره کلید انجام نشد.",
+      "configured": "کلید ذخیره شده و با {hint} تمام می‌شود.",
+      "missing": "هنوز کلیدی ذخیره نشده است."
     },
     "metrics": {
       "clubs": "باشگاه‌ها",
