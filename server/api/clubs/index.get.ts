@@ -7,6 +7,7 @@ import {
   listOnlySportSlug,
   publicListOnlyFields,
 } from '#shared/listOnlyClub.ts'
+import { resolvePublicClubCoordinates } from '#shared/clubMapCoords.ts'
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -50,9 +51,10 @@ export default defineEventHandler(async (event) => {
     const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
     const amenities = parseJsonArray(club.amenitiesJson)
     const reviewCount = club._count.reviews
+    const point = resolvePublicClubCoordinates(club)
     const distanceKm =
-      typeof lat === 'number' && typeof lng === 'number' && club.lat && club.lng
-        ? Number(haversineKm(lat, lng, club.lat, club.lng).toFixed(1))
+      typeof lat === 'number' && typeof lng === 'number' && point
+        ? Number(haversineKm(lat, lng, point.lat, point.lng).toFixed(1))
         : null
     // Hide schema-default demo ratings (4.5) until real reviews exist.
     const rating = reviewCount > 0 ? club.rating : 0
@@ -67,8 +69,8 @@ export default defineEventHandler(async (event) => {
       nameEn: club.nameEn,
       city: club.city,
       district: club.district,
-      lat: club.lat,
-      lng: club.lng,
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
       rating,
       reviewCount,
       verifiedReviewCount: 0,
