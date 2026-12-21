@@ -21,4 +21,11 @@ describe('inAppNotificationHref', () => {
   it('returns null for unknown types', () => {
     expect(inAppNotificationHref('WAITLIST', null)).toBeNull()
   })
+
+  it('deep-links chat messages to the recipient panel thread', () => {
+    expect(inAppNotificationHref('CHAT_MESSAGE', {
+      conversationId: 'conv1',
+      panelRole: 'CLUB_ADMIN',
+    })).toBe('/owner/chats/conv1')
+  })
 })

@@ -5,6 +5,7 @@ import { fetchErrorMessage } from '~/composables/useFetchError'
 definePageMeta({ layout: 'dashboard-athlete', middleware: ['auth', 'role'], role: 'ATHLETE', ssr: false })
 
 const { t } = useI18n()
+const localePath = useLocalePath()
 const { formatDateTime } = useFormatters()
 const { data, pending, error, refresh } = await useAuthedFetch<{
   notifications: Array<{
@@ -14,6 +15,7 @@ const { data, pending, error, refresh } = await useAuthedFetch<{
     body: string
     readAt: string | null
     createdAt: string
+    href: string | null
   }>
   unreadCount: number
 }>('/api/notifications')
@@ -117,15 +119,24 @@ async function markAllRead() {
                 {{ formatDateTime(item.createdAt) }}
               </p>
             </div>
-            <button
-              v-if="!item.readAt"
-              type="button"
-              class="shrink-0 text-xs font-bold text-brand-primary disabled:opacity-50"
-              :disabled="marking === item.id || markingAll"
-              @click="markRead(item.id)"
-            >
-              {{ t('notifications.markRead') }}
-            </button>
+            <div class="flex shrink-0 flex-col items-end gap-2">
+              <NuxtLink
+                v-if="item.href"
+                :to="localePath(item.href)"
+                class="canva-cta px-3 py-1.5 text-[11px] font-bold"
+              >
+                {{ t('notifications.openLink') }}
+              </NuxtLink>
+              <button
+                v-if="!item.readAt"
+                type="button"
+                class="shrink-0 text-xs font-bold text-brand-primary disabled:opacity-50"
+                :disabled="marking === item.id || markingAll"
+                @click="markRead(item.id)"
+              >
+                {{ t('notifications.markRead') }}
+              </button>
+            </div>
           </div>
         </li>
       </ul>

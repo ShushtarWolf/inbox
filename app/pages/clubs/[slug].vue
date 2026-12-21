@@ -8,6 +8,7 @@ import { computeBookingPrice, computeListedSlotPrice, parseCourtPricingJson } fr
 import { isBookableEquipmentCategory } from '#shared/equipmentAvailability.ts'
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
+import { hasRole } from '#shared/roles.ts'
 import {
   courtIdsFromSlots,
   isSlotFree,
@@ -165,6 +166,27 @@ const showClubPending = useHeldPending(pending, { forceRelease: () => Boolean(er
 const { isFavorite, toggleFavorite } = useClubFavorites()
 const favorited = computed(() => (club.value?.id ? isFavorite(club.value.id) : false))
 const { user, fetch: fetchAuth } = useAuth()
+const { startChat: startClubChat, starting: clubChatStarting } = useStartChat('ATHLETE')
+const clubChatError = ref('')
+const canMessageClub = computed(() => {
+  const current = user.value
+  if (!current) return true
+  return hasRole(current, 'ATHLETE') && !hasRole(current, 'CLUB_ADMIN')
+})
+
+async function openClubChat() {
+  clubChatError.value = ''
+  if (!user.value) {
+    openLogin()
+    return
+  }
+  if (!club.value?.id) return
+  try {
+    await startClubChat({ kind: 'CLUB_ATHLETE', clubId: club.value.id })
+  } catch {
+    clubChatError.value = t('chat.startFailed')
+  }
+}
 const { activeRole, pathForRole } = usePlatformRoles()
 const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
 const { openLogin } = useAuthFlow()
@@ -1620,6 +1642,16 @@ async function shareClub() {
                 <a class="canva-club-more-value canva-club-detail-link" dir="ltr" :href="`tel:${club.phone}`">{{ formatPhone(club.phone) }}</a>
               </div>
               <AppClubSocialLinks :club="club" />
+              <button
+                v-if="club?.id && canMessageClub"
+                type="button"
+                class="canva-gate-btn-secondary mt-2"
+                :disabled="clubChatStarting"
+                @click="openClubChat"
+              >
+                {{ t('chat.messageClub') }}
+              </button>
+              <p v-if="clubChatError" class="mt-1 text-xs text-brand-primary">{{ clubChatError }}</p>
             </div>
             <div class="canva-club-more-map">
               <iframe

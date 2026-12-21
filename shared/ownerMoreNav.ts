@@ -14,6 +14,7 @@ export const OWNER_PRIMARY_NAV_DEFS = [
 /** «بیشتر» sheet grid — same items on desktop sidebar after primary tabs. */
 export const OWNER_MORE_TILE_DEFS = [
   { path: '/owner/bookings', labelKey: 'owner.bookingsNav', icon: 'confirmation_number' },
+  { path: '/owner/chats', labelKey: 'owner.chats', icon: 'chat' },
   { path: '/owner/crm', labelKey: 'owner.crm', icon: 'contacts' },
   { path: '/owner/packages', labelKey: 'owner.packages', icon: 'inventory_2' },
   { path: '/owner/reserve/package', labelKey: 'owner.packageReserve', icon: 'event_available' },

@@ -20,7 +20,7 @@ export default defineNuxtRouteMiddleware((to) => {
   // Owner coaches desk stays available under pilot (club affiliation ≠ public coach product).
 
   // Class packages: coach create UI is allowed when PACKAGES_ENABLED even if coach marketing is frozen.
-  if (packagesEnabled.value && /^\/coach\/packages(\/|$)/.test(path)) return
+  if (packagesEnabled.value && /^\/coach\/(packages|chats|notifications)(\/|$)/.test(path)) return
 
   if (!PUBLIC_COACH_BLOCKED.some((re) => re.test(path))) return
   return navigateTo(localePath('/clubs'), { replace: true })

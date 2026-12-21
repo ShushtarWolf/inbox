@@ -3,7 +3,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { fetch: fetchAuth } = useAuth()
-const { packagesEnabled } = usePilotFlags()
+const { packagesEnabled, pilotNoCoach } = usePilotFlags()
 const { fetch: fetchRoles, coachStatus } = usePlatformRoles()
 
 const pendingAllowed = computed(() => {
@@ -31,6 +31,9 @@ const nav = computed(() => {
     { to: localePath('/coach/book'), label: t('coach.book.navLabel'), icon: 'add_circle' },
     { to: localePath('/coach/clients'), label: t('coach.clients'), icon: 'groups' },
   ]
+  if (!pilotNoCoach.value || packagesEnabled.value) {
+    items.push({ to: localePath('/coach/chats'), label: t('nav.chats'), icon: 'chat' })
+  }
   if (packagesEnabled.value) {
     items.push({ to: localePath('/coach/packages'), label: t('owner.packages'), icon: 'inventory_2' })
   }
