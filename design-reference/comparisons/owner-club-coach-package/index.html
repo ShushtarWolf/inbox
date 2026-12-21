@@ -270,7 +270,7 @@
     <div class="banner">
       <h1>پیش‌نمایش کلیک‌پذیر — مربی خارج از فهرست</h1>
       <p>
-        مربی فقط با نام و موبایل اضافه می‌شود. پول فقط روی پکیج است: کرایه زمین + دستمزد مربی.
+        مربی فقط با نام و موبایل اضافه می‌شود. پول فقط روی پکیج است: قیمت زمین + سود باشگاه + دستمزد مربی.
         پرداخت باشگاه اختیاری است. داده واقعی نیست.
       </p>
     </div>
@@ -303,6 +303,7 @@
     const FA = '۰۱۲۳۴۵۶۷۸۹';
     const LISTED_PHONE = '09121111111';
     const DEMO_OTP = '123456';
+    const COURT_PRICES = { 'زمین ۱': 200000, 'زمین ۲': 280000 };
 
     const state = {
       screen: 'coaches',
@@ -323,7 +324,8 @@
         start: '1405/10/01',
         finish: '1405/10/29',
         days: ['sat', 'mon'],
-        courtFee: 200000,
+        courtFee: COURT_PRICES['زمین ۱'],
+        clubProfit: 250000,
         discount: 0,
         coachId: '',
         coachFee: 150000,
@@ -353,20 +355,31 @@
     function activeCoaches() {
       return state.coaches.filter((c) => c.status === 'ACTIVE');
     }
+    function courtNet(form) {
+      return Math.max(0, Number(form.courtFee || 0) - Number(form.discount || 0));
+    }
+    function clubProfitOf(form) {
+      return Math.max(0, Number(form.clubProfit || 0));
+    }
+    function clubKeep(form) {
+      return courtNet(form) + clubProfitOf(form);
+    }
     function seatPerSession(form) {
-      const court = Math.max(0, Number(form.courtFee || 0) - Number(form.discount || 0));
       const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
-      return court + coach;
+      return clubKeep(form) + coach;
     }
     function moneySummary(form) {
       const court = Math.max(0, Number(form.courtFee || 0));
       const discount = Math.max(0, Number(form.discount || 0));
+      const profit = clubProfitOf(form);
       const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
       return `
         <div class="moneybox" id="seatTotal">
-          کرایه زمین: ${money(court)}
+          قیمت زمین: ${money(court)}
           ${discount ? `<br />تخفیف زمین: ${money(discount)}` : ''}
+          <br />سود باشگاه: ${money(profit)}
           <br />دستمزد مربی: ${form.coachId ? money(coach) : 'بدون مربی'}
+          <br />سهم باشگاه: ${money(clubKeep(form))}
           <br /><b>هر نفر، هر سانس: ${money(seatPerSession(form))}</b>
         </div>
       `;
@@ -476,7 +489,7 @@
             <b>${p.title}</b>
             <div class="meta">${p.court} · ${coach ? coach.name : 'بدون مربی'}</div>
             <div class="meta">هر نفر، هر سانس: ${money(p.seatPerSession)}</div>
-            <div class="meta">زمین ${money(p.courtFee)}${p.discount ? ` − تخفیف ${money(p.discount)}` : ''} · مربی ${money(p.coachFee)}</div>
+            <div class="meta">زمین ${money(p.courtFee)}${p.discount ? ` − تخفیف ${money(p.discount)}` : ''} · سود باشگاه ${money(p.clubProfit)} · مربی ${money(p.coachFee)}</div>
             <div class="meta">پرداخت باشگاه: ${p.payOptional ? 'اختیاری' : 'الزامی'}</div>
             <div class="meta">${fa(p.players.length)} بازیکن ثبت‌شده · ${p.paySummary}</div>
           </div>
@@ -525,7 +538,7 @@
             <h2>افزودن مربی</h2>
             <div class="field"><label>نام مربی</label><input id="inviteName" value="${inv.name}" /></div>
             <div class="field"><label>شماره موبایل مربی</label><input class="ltr" id="invitePhone" inputmode="tel" value="${inv.phone}" /></div>
-            <p class="muted">اینجا قیمت وارد نمی‌شود. کرایه زمین و دستمزد مربی را بعداً روی پکیج می‌گذارید.</p>
+            <p class="muted">اینجا قیمت وارد نمی‌شود. قیمت زمین، سود باشگاه و دستمزد مربی را بعداً روی پکیج می‌گذارید.</p>
             <p class="muted">اگر شماره در سامانه نباشد کد پیامکی می‌رود. اگر مربی فهرست‌شده باشد درخواست همکاری ساخته می‌شود.</p>
             ${inv.error ? `<p class="err">${inv.error}</p>` : ''}
             <div class="sheet-actions">
@@ -566,9 +579,11 @@
             </div>
             <div class="field"><label>روزهای هفته</label><div class="chips">${days}</div></div>
             <div class="seg">
-              <div class="field"><label>کرایه زمین هر سانس</label><input class="ltr" id="pkgCourtFee" inputmode="numeric" value="${f.courtFee}" /></div>
+              <div class="field"><label>قیمت زمین هر سانس</label><input class="ltr" id="pkgCourtFee" inputmode="numeric" value="${f.courtFee}" /></div>
               <div class="field"><label>تخفیف زمین</label><input class="ltr" id="pkgDiscount" inputmode="numeric" value="${f.discount}" /></div>
             </div>
+            <p class="muted">با انتخاب زمین، قیمت همان زمین پر می‌شود و برای این کلاس قابل تغییر است.</p>
+            <div class="field"><label>سود باشگاه هر سانس</label><input class="ltr" id="pkgClubProfit" inputmode="numeric" value="${f.clubProfit}" /></div>
             <div class="field">
               <label>مربی</label>
               <select id="pkgCoach" dir="rtl">
@@ -639,7 +654,8 @@
               ${f.court} · ${fa(f.days.length)} روز در هفته<br />
               مربی: ${coach ? coach.name : 'بدون مربی'}<br />
               هر نفر، هر سانس: ${money(seatPerSession(f))}<br />
-              زمین ${money(f.courtFee)} · تخفیف ${money(f.discount)} · مربی ${money(f.coachId ? f.coachFee : 0)}<br />
+              زمین ${money(f.courtFee)} · تخفیف ${money(f.discount)} · سود باشگاه ${money(f.clubProfit)} · مربی ${money(f.coachId ? f.coachFee : 0)}<br />
+              سهم باشگاه: ${money(clubKeep(f))}<br />
               پرداخت باشگاه: ${f.payOptional ? 'اختیاری' : 'الزامی'}<br />
               بازیکن: ${fa(f.players.length)} · بدون وصول فوری: ${fa(unpaid)}
             </div>
@@ -693,7 +709,7 @@
       if (state.screen === 'coaches') view.innerHTML = coachesView();
       else if (state.screen === 'packages') view.innerHTML = packagesView();
       else if (state.screen === 'calendar') view.innerHTML = placeholderView('تقویم', 'در این پیش‌نمایش تقویم فقط پوسته است. از «بیشتر» مربیان و پکیج را باز کنید.');
-      else if (state.screen === 'finance') view.innerHTML = placeholderView('مالی', 'اگر باشگاه وجه صندلی را گرفته باشد، پول مال باشگاه است. دستمزد مربی همان طلب باشگاه به مربی برای آن کلاس است. صندلی پرداخت‌نشده یعنی هنوز چیزی وصول نشده.');
+      else if (state.screen === 'finance') view.innerHTML = placeholderView('مالی', 'اگر باشگاه وجه صندلی را گرفته باشد، سهم باشگاه قیمت زمین پس از تخفیف به‌علاوه سود باشگاه است. دستمزد مربی طلب باشگاه به مربی است. صندلی پرداخت‌نشده یعنی هنوز چیزی وصول نشده.');
       else view.innerHTML = placeholderView('تنظیمات', 'پوسته مدیر مجموعه.');
 
       document.getElementById('nav').innerHTML = navHtml();
@@ -722,14 +738,21 @@
       const start = document.getElementById('pkgStart');
       const finish = document.getElementById('pkgFinish');
       const courtFee = document.getElementById('pkgCourtFee');
+      const clubProfit = document.getElementById('pkgClubProfit');
       const discount = document.getElementById('pkgDiscount');
       const coach = document.getElementById('pkgCoach');
       const coachFee = document.getElementById('pkgCoachFee');
       if (title) title.addEventListener('input', () => { state.form.title = title.value; });
-      if (court) court.addEventListener('change', () => { state.form.court = court.value; });
+      if (court) court.addEventListener('change', () => {
+        collectPackageForm();
+        state.form.court = court.value;
+        state.form.courtFee = COURT_PRICES[court.value] || 0;
+        render();
+      });
       if (start) start.addEventListener('input', () => { state.form.start = start.value; });
       if (finish) finish.addEventListener('input', () => { state.form.finish = finish.value; });
       if (courtFee) courtFee.addEventListener('input', () => { state.form.courtFee = Number(digits(courtFee.value) || 0); refreshSeatTotal(); });
+      if (clubProfit) clubProfit.addEventListener('input', () => { state.form.clubProfit = Number(digits(clubProfit.value) || 0); refreshSeatTotal(); });
       if (discount) discount.addEventListener('input', () => { state.form.discount = Number(digits(discount.value) || 0); refreshSeatTotal(); });
       if (coach) coach.addEventListener('change', () => {
         state.form.coachId = coach.value;
@@ -835,6 +858,7 @@
       state.form.start = document.getElementById('pkgStart').value;
       state.form.finish = document.getElementById('pkgFinish').value;
       state.form.courtFee = Number(digits(document.getElementById('pkgCourtFee').value) || 0);
+      state.form.clubProfit = Number(digits(document.getElementById('pkgClubProfit').value) || 0);
       state.form.discount = Number(digits(document.getElementById('pkgDiscount').value) || 0);
       state.form.coachId = document.getElementById('pkgCoach').value;
       state.form.coachFee = Number(digits(document.getElementById('pkgCoachFee').value) || 0);
@@ -845,7 +869,12 @@
       const f = state.form;
       f.error = '';
       if (!f.title || !f.courtFee) {
-        f.error = 'عنوان و کرایه زمین لازم است.';
+        f.error = 'عنوان و قیمت زمین لازم است.';
+        render();
+        return;
+      }
+      if (f.discount > f.courtFee) {
+        f.error = 'تخفیف نمی‌تواند از قیمت زمین بیشتر باشد.';
         render();
         return;
       }
@@ -894,6 +923,7 @@
         court: f.court,
         coachId: f.coachId,
         courtFee: f.courtFee,
+        clubProfit: f.clubProfit,
         coachFee: f.coachId ? f.coachFee : 0,
         discount: f.discount,
         seatPerSession: seatPerSession(f),
