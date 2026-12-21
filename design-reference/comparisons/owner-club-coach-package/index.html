@@ -254,6 +254,15 @@
       padding: 16px 10px;
       font-weight: 700;
     }
+    .moneybox {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      margin: 0 0 12px;
+      font-size: .8rem;
+      line-height: 1.7;
+    }
+    .moneybox b { font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -261,8 +270,8 @@
     <div class="banner">
       <h1>پیش‌نمایش کلیک‌پذیر — مربی خارج از فهرست</h1>
       <p>
-        مدیر مجموعه مربی را با نام و موبایل اضافه می‌کند، پکیج می‌سازد، و پرداخت با باشگاه را اختیاری می‌گذارد.
-        داده واقعی نیست. فایل را در مرورگر باز کنید و دکمه‌ها را بزنید.
+        مربی فقط با نام و موبایل اضافه می‌شود. پول فقط روی پکیج است: کرایه زمین + دستمزد مربی.
+        پرداخت باشگاه اختیاری است. داده واقعی نیست.
       </p>
     </div>
     <div class="layout">
@@ -302,7 +311,7 @@
       toast: '',
       coaches: [],
       packages: [],
-      invite: { name: '', phone: '', price: '', otp: '', error: '', mode: '' },
+      invite: { name: '', phone: '', otp: '', error: '', mode: '' },
       form: emptyForm(),
       published: null,
     };
@@ -343,6 +352,29 @@
     }
     function activeCoaches() {
       return state.coaches.filter((c) => c.status === 'ACTIVE');
+    }
+    function seatPerSession(form) {
+      const court = Math.max(0, Number(form.courtFee || 0) - Number(form.discount || 0));
+      const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
+      return court + coach;
+    }
+    function moneySummary(form) {
+      const court = Math.max(0, Number(form.courtFee || 0));
+      const discount = Math.max(0, Number(form.discount || 0));
+      const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
+      return `
+        <div class="moneybox" id="seatTotal">
+          کرایه زمین: ${money(court)}
+          ${discount ? `<br />تخفیف زمین: ${money(discount)}` : ''}
+          <br />دستمزد مربی: ${form.coachId ? money(coach) : 'بدون مربی'}
+          <br /><b>هر نفر، هر سانس: ${money(seatPerSession(form))}</b>
+        </div>
+      `;
+    }
+    function refreshSeatTotal() {
+      const box = document.getElementById('seatTotal');
+      if (!box) return;
+      box.outerHTML = moneySummary(state.form);
     }
     function paintToast() {
       document.querySelectorAll('.toast-inline').forEach((node) => node.remove());
@@ -413,7 +445,7 @@
             <div>
               <b>${c.name}</b>
               <div class="meta"><bdi dir="ltr">${fa(c.phone)}</bdi></div>
-              ${c.price ? `<div class="meta">قیمت باشگاه: ${money(c.price)}</div>` : ''}
+              ${c.lastWage ? `<div class="meta">آخرین دستمزد کلاس: ${money(c.lastWage)} هر سانس</div>` : ''}
             </div>
             <div style="text-align:end">
               <span class="tag ${c.status === 'ACTIVE' ? 'tag-ok' : 'tag-wait'}">${c.status === 'ACTIVE' ? 'فعال' : 'در انتظار پذیرش مربی'}</span>
@@ -427,7 +459,7 @@
         <div class="row-head">
           <div>
             <h1 class="screen">مربیان باشگاه</h1>
-            <p class="sub">مربی خارج از فهرست را با نام و موبایل اضافه کنید.</p>
+            <p class="sub">مربی خارج از فهرست را فقط با نام و موبایل اضافه کنید. قیمت روی پکیج تعیین می‌شود.</p>
           </div>
           <button class="btn btn-primary" type="button" data-open="invite">افزودن مربی</button>
         </div>
@@ -443,6 +475,8 @@
           <div class="card">
             <b>${p.title}</b>
             <div class="meta">${p.court} · ${coach ? coach.name : 'بدون مربی'}</div>
+            <div class="meta">هر نفر، هر سانس: ${money(p.seatPerSession)}</div>
+            <div class="meta">زمین ${money(p.courtFee)}${p.discount ? ` − تخفیف ${money(p.discount)}` : ''} · مربی ${money(p.coachFee)}</div>
             <div class="meta">پرداخت باشگاه: ${p.payOptional ? 'اختیاری' : 'الزامی'}</div>
             <div class="meta">${fa(p.players.length)} بازیکن ثبت‌شده · ${p.paySummary}</div>
           </div>
@@ -491,7 +525,7 @@
             <h2>افزودن مربی</h2>
             <div class="field"><label>نام مربی</label><input id="inviteName" value="${inv.name}" /></div>
             <div class="field"><label>شماره موبایل مربی</label><input class="ltr" id="invitePhone" inputmode="tel" value="${inv.phone}" /></div>
-            <div class="field"><label>قیمت جلسه در این باشگاه (اختیاری)</label><input class="ltr" id="invitePrice" inputmode="numeric" value="${inv.price}" /></div>
+            <p class="muted">اینجا قیمت وارد نمی‌شود. کرایه زمین و دستمزد مربی را بعداً روی پکیج می‌گذارید.</p>
             <p class="muted">اگر شماره در سامانه نباشد کد پیامکی می‌رود. اگر مربی فهرست‌شده باشد درخواست همکاری ساخته می‌شود.</p>
             ${inv.error ? `<p class="err">${inv.error}</p>` : ''}
             <div class="sheet-actions">
@@ -545,6 +579,7 @@
               <button class="linkish" type="button" data-open="invite-from-package">مربی در فهرست نیست؟ افزودن با موبایل</button>
             </div>
             <div class="field"><label>دستمزد مربی هر سانس</label><input class="ltr" id="pkgCoachFee" inputmode="numeric" value="${f.coachFee}" ${f.coachId ? '' : 'disabled'} /></div>
+            ${moneySummary(f)}
             <div class="field">
               <label>پرداخت با باشگاه</label>
               <div class="seg">
@@ -603,6 +638,8 @@
               ${f.title}<br />
               ${f.court} · ${fa(f.days.length)} روز در هفته<br />
               مربی: ${coach ? coach.name : 'بدون مربی'}<br />
+              هر نفر، هر سانس: ${money(seatPerSession(f))}<br />
+              زمین ${money(f.courtFee)} · تخفیف ${money(f.discount)} · مربی ${money(f.coachId ? f.coachFee : 0)}<br />
               پرداخت باشگاه: ${f.payOptional ? 'اختیاری' : 'الزامی'}<br />
               بازیکن: ${fa(f.players.length)} · بدون وصول فوری: ${fa(unpaid)}
             </div>
@@ -627,6 +664,7 @@
               ${p.title}<br />
               مربی: ${coach ? coach.name : 'بدون مربی'}
               ${coach && coach.local ? ' · فقط باشگاه' : ''}<br />
+              هر نفر، هر سانس: ${money(p.seatPerSession)}<br />
               پرداخت باشگاه: ${p.payOptional ? 'اختیاری' : 'الزامی'}<br />
               ${p.paySummary}
             </div>
@@ -655,7 +693,7 @@
       if (state.screen === 'coaches') view.innerHTML = coachesView();
       else if (state.screen === 'packages') view.innerHTML = packagesView();
       else if (state.screen === 'calendar') view.innerHTML = placeholderView('تقویم', 'در این پیش‌نمایش تقویم فقط پوسته است. از «بیشتر» مربیان و پکیج را باز کنید.');
-      else if (state.screen === 'finance') view.innerHTML = placeholderView('مالی', 'دستمزد مربی پکیج در محصول فعلی فقط گزارش است و به کیف مربی نمی‌رود.');
+      else if (state.screen === 'finance') view.innerHTML = placeholderView('مالی', 'اگر باشگاه وجه صندلی را گرفته باشد، پول مال باشگاه است. دستمزد مربی همان طلب باشگاه به مربی برای آن کلاس است. صندلی پرداخت‌نشده یعنی هنوز چیزی وصول نشده.');
       else view.innerHTML = placeholderView('تنظیمات', 'پوسته مدیر مجموعه.');
 
       document.getElementById('nav').innerHTML = navHtml();
@@ -674,11 +712,9 @@
     function bindLiveInputs() {
       const name = document.getElementById('inviteName');
       const phone = document.getElementById('invitePhone');
-      const price = document.getElementById('invitePrice');
       const otp = document.getElementById('otpCode');
       if (name) name.addEventListener('input', () => { state.invite.name = name.value; });
       if (phone) phone.addEventListener('input', () => { state.invite.phone = digits(phone.value); phone.value = state.invite.phone; });
-      if (price) price.addEventListener('input', () => { state.invite.price = digits(price.value); price.value = state.invite.price; });
       if (otp) otp.addEventListener('input', () => { state.invite.otp = digits(otp.value).slice(0, 6); otp.value = state.invite.otp; });
 
       const title = document.getElementById('pkgTitle');
@@ -693,10 +729,15 @@
       if (court) court.addEventListener('change', () => { state.form.court = court.value; });
       if (start) start.addEventListener('input', () => { state.form.start = start.value; });
       if (finish) finish.addEventListener('input', () => { state.form.finish = finish.value; });
-      if (courtFee) courtFee.addEventListener('input', () => { state.form.courtFee = Number(digits(courtFee.value) || 0); });
-      if (discount) discount.addEventListener('input', () => { state.form.discount = Number(digits(discount.value) || 0); });
-      if (coach) coach.addEventListener('change', () => { state.form.coachId = coach.value; render(); });
-      if (coachFee) coachFee.addEventListener('input', () => { state.form.coachFee = Number(digits(coachFee.value) || 0); });
+      if (courtFee) courtFee.addEventListener('input', () => { state.form.courtFee = Number(digits(courtFee.value) || 0); refreshSeatTotal(); });
+      if (discount) discount.addEventListener('input', () => { state.form.discount = Number(digits(discount.value) || 0); refreshSeatTotal(); });
+      if (coach) coach.addEventListener('change', () => {
+        state.form.coachId = coach.value;
+        const selected = coachById(coach.value);
+        state.form.coachFee = selected ? (selected.lastWage || 150000) : 0;
+        render();
+      });
+      if (coachFee) coachFee.addEventListener('input', () => { state.form.coachFee = Number(digits(coachFee.value) || 0); refreshSeatTotal(); });
       document.querySelectorAll('[data-player]').forEach((el) => {
         el.addEventListener('input', () => {
           const i = Number(el.getAttribute('data-player'));
@@ -710,10 +751,8 @@
     function readInviteFields() {
       const name = document.getElementById('inviteName');
       const phone = document.getElementById('invitePhone');
-      const price = document.getElementById('invitePrice');
       if (name) state.invite.name = name.value.trim();
       if (phone) state.invite.phone = digits(phone.value);
-      if (price) state.invite.price = digits(price.value);
     }
 
     function sendInvite() {
@@ -742,7 +781,7 @@
             id: 'listed-sara',
             name: state.invite.name || 'سارا احمدی',
             phone: LISTED_PHONE,
-            price: Number(state.invite.price || 0),
+            lastWage: 0,
             status: 'PENDING',
             local: false,
             source: 'listed',
@@ -770,7 +809,7 @@
         id: 'local-' + state.invite.phone,
         name: state.invite.name,
         phone: state.invite.phone,
-        price: Number(state.invite.price || 0),
+        lastWage: 0,
         status: 'ACTIVE',
         local: true,
         source: 'invite',
@@ -783,7 +822,8 @@
       } else {
         state.sheet = null;
       }
-      state.invite = { name: '', phone: '', price: '', otp: '', error: '', mode: '' };
+      state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
+      if (state.form.coachId === coach.id) state.form.coachFee = coach.lastWage || 150000;
       toast('مربی به باشگاه اضافه شد.');
     }
 
@@ -853,10 +893,16 @@
         title: f.title,
         court: f.court,
         coachId: f.coachId,
+        courtFee: f.courtFee,
+        coachFee: f.coachId ? f.coachFee : 0,
+        discount: f.discount,
+        seatPerSession: seatPerSession(f),
         payOptional: f.payOptional,
         players: f.players.map((p) => ({ ...p })),
         paySummary: paySummary(f.players, f.payOptional),
       };
+      const coach = coachById(f.coachId);
+      if (coach) coach.lastWage = row.coachFee;
       state.packages.unshift(row);
       state.published = row;
       state.sheet = 'success';
@@ -871,7 +917,7 @@
       state.toast = '';
       state.coaches = [];
       state.packages = [];
-      state.invite = { name: '', phone: '', price: '', otp: '', error: '', mode: '' };
+      state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
       state.form = emptyForm();
       state.published = null;
       state.formReturn = false;
@@ -912,7 +958,7 @@
       }
       if (t.dataset.go) { setScreen(t.dataset.go); return; }
       if (t.dataset.open === 'invite') {
-        state.invite = { name: '', phone: '', price: '', otp: '', error: '', mode: '' };
+        state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
         state.formReturn = false;
         state.sheet = 'invite';
         render();
@@ -920,7 +966,7 @@
       }
       if (t.dataset.open === 'invite-from-package') {
         collectPackageForm();
-        state.invite = { name: '', phone: '', price: '', otp: '', error: '', mode: '' };
+        state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
         state.formReturn = true;
         state.sheet = 'invite';
         render();
