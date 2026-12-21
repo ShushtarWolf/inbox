@@ -32,6 +32,7 @@ function findRawI18nKeys(html) {
 const publicPaths = [
   '/',
   '/clubs',
+  '/news',
   '/login',
   '/register',
   '/register/owner',

@@ -28,6 +28,7 @@ const nav = computed((): NavItem[] => {
   const items: NavItem[] = [
     { to: localePath('/'), label: t('nav.home'), icon: 'home' },
     { to: localePath('/clubs'), label: t('nav.clubs'), icon: 'sports_tennis' },
+    { to: localePath('/news'), label: t('nav.news'), icon: 'campaign' },
     { to: localePath('/skill-assessment'), label: t('nav.skillAssessmentFree'), icon: 'speed' },
   ]
 

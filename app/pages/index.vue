@@ -24,6 +24,14 @@ const { data: sports, pending: sportsPending } = await useFetch('/api/sports', {
 /** Catalog rails from live /api/clubs only — no seed placeholders. */
 const { data: clubs, pending: clubsPending } = await useFetch('/api/clubs', { lazy: true })
 
+/** Short headline rail. Full list lives on /news. */
+const { data: homeNews } = await useFetch('/api/news', { query: { limit: 12 } })
+const homeHeadlines = computed(() =>
+  (homeNews.value?.items || [])
+    .filter((item) => !/آیین[\s\u200c]*نامه|آئین[\s\u200c]*نامه/.test(item.titleFa))
+    .slice(0, 5),
+)
+
 const railsPending = computed(() => sportsPending.value || clubsPending.value)
 const { formatDayNumber, formatMonth, formatWeekday, formatNumber } = useFormatters()
 
@@ -303,6 +311,27 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
           </div>
         </div>
       </div>
+    </section>
+
+    <section v-if="homeHeadlines.length" class="canva-rail-section space-y-3">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-brand-primary">{{ t('home.newsTitle') }}</h2>
+          <p class="text-xs text-brand-gray-600">{{ t('home.newsBody') }}</p>
+        </div>
+        <NuxtLink :to="localePath('/news')" class="inline-flex items-center gap-0.5 text-xs font-medium text-brand-gray-600">
+          {{ t('home.seeAll') }}
+          <AppIcon name="chevron_left" size="sm" />
+        </NuxtLink>
+      </div>
+      <ul class="divide-y divide-brand-gray-200 border border-brand-gray-200 bg-white">
+        <li v-for="item in homeHeadlines" :key="item.slug">
+          <NuxtLink :to="localePath(`/news/${item.slug}`)" class="block px-3 py-3 text-start">
+            <p class="text-sm font-bold leading-relaxed text-brand-navy">{{ item.titleFa }}</p>
+            <p class="mt-1 text-xs text-brand-gray-500">{{ item.sourceName }}</p>
+          </NuxtLink>
+        </li>
+      </ul>
     </section>
 
     <section class="border border-brand-gray-200 bg-brand-gold-soft p-4 text-start">
