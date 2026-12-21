@@ -1,3 +1,4 @@
+import { chunkMyMemoryText, myMemoryLang, readMyMemoryTranslation } from '#shared/newsMyMemory.ts'
 import { prisma } from './prisma'
 
 type TranslateInput = {
@@ -35,6 +36,15 @@ export async function newsAiConfigured(): Promise<boolean> {
   return Boolean(apiKey)
 }
 
+function myMemoryEnabled(): boolean {
+  return (process.env.NEWS_MYMEMORY || '1').trim() !== '0'
+}
+
+/** Groq when a key exists, otherwise MyMemory. MyMemory needs no API key. */
+export async function newsTranslationConfigured(): Promise<boolean> {
+  return (await newsAiConfigured()) || myMemoryEnabled()
+}
+
 export async function newsAiKeyHint(): Promise<string> {
   const { apiKey } = await aiConfig()
   if (apiKey.length < 8) return ''
@@ -50,11 +60,47 @@ export async function saveNewsAiKey(apiKey: string): Promise<void> {
   })
 }
 
-/**
- * Ask an AI model for an original Farsi headline and short summary.
- * Google Translate is intentionally not used.
- */
-export async function translateNewsToFa(input: TranslateInput): Promise<TranslatedNews | null> {
+async function translateWithMyMemory(text: string, language: string): Promise<string | null> {
+  const chunks = chunkMyMemoryText(text)
+  if (!chunks.length) return null
+  const translated: string[] = []
+  const email = (process.env.NEWS_MYMEMORY_EMAIL || 'support@inboxs.ir').trim()
+  const key = (process.env.NEWS_MYMEMORY_KEY || '').trim()
+
+  for (const chunk of chunks) {
+    const params = new URLSearchParams({
+      q: chunk,
+      langpair: `${myMemoryLang(language)}|fa`,
+      mt: '1',
+    })
+    if (email) params.set('de', email)
+    if (key) params.set('key', key)
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 12000)
+    try {
+      const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`, {
+        signal: controller.signal,
+        headers: {
+          accept: 'application/json',
+          'user-agent': 'InboxNewsBot/1.0 (+https://inboxs.ir)',
+        },
+      })
+      const payload = await response.json().catch(() => null)
+      const piece = readMyMemoryTranslation(payload)
+      if (!piece || !/[\u0600-\u06FF]/.test(piece)) return null
+      translated.push(piece)
+    } catch {
+      return null
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  return translated.join(' ').trim() || null
+}
+
+async function translateWithGroq(input: TranslateInput): Promise<TranslatedNews | null> {
   const { apiKey, baseUrl, model } = await aiConfig()
   if (!apiKey) return null
 
@@ -93,6 +139,7 @@ export async function translateNewsToFa(input: TranslateInput): Promise<Translat
         },
         body,
       })
+      if (response.status === 429 && myMemoryEnabled()) return null
       if (response.status === 429 && attempt < 2) {
         await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)))
         continue
@@ -113,4 +160,22 @@ export async function translateNewsToFa(input: TranslateInput): Promise<Translat
     }
   }
   return null
+}
+
+/**
+ * Prefer Groq for an original Farsi headline and summary.
+ * If Groq is missing or unavailable, fall back to MyMemory.
+ * Google Translate is not used.
+ */
+export async function translateNewsToFa(input: TranslateInput): Promise<TranslatedNews | null> {
+  const groq = await translateWithGroq(input)
+  if (groq) return groq
+  if (!myMemoryEnabled()) return null
+
+  const titleFa = await translateWithMyMemory(input.title, input.language)
+  const summarySource = input.excerpt && input.excerpt !== input.title ? input.excerpt : input.title
+  const summaryFa = await translateWithMyMemory(summarySource, input.language)
+  if (!titleFa || !summaryFa) return null
+  if (titleFa.length < 8 || summaryFa.length < 24) return null
+  return { titleFa: titleFa.slice(0, 220), summaryFa: summaryFa.slice(0, 700) }
 }

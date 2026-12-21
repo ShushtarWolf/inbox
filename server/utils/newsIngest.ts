@@ -3,7 +3,7 @@ import { toPersianDigits } from '#shared/jalali.ts'
 import { clipNewsSummary, parseNewsFeed, parseVarzesh3News } from '#shared/newsRss.ts'
 import { mentionsRacketSport, NEWS_SOURCES } from '#shared/newsSources.ts'
 import { prisma } from './prisma'
-import { newsAiConfigured, translateNewsToFa } from './newsTranslate'
+import { newsTranslationConfigured, translateNewsToFa } from './newsTranslate'
 
 const STALE_MS = 30 * 60 * 1000
 const FEED_TIMEOUT_MS = 8000
@@ -94,7 +94,7 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
   let translatedPublished = 0
   let skipped = 0
   let held = 0
-  const aiReady = await newsAiConfigured()
+  const aiReady = await newsTranslationConfigured()
 
   await dropOffTopicArticles()
 
