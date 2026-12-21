@@ -9,6 +9,5 @@ export default defineEventHandler(async (event) => {
     keyHint: await newsAiKeyHint(),
     provider: 'groq',
     keyUrl: 'https://console.groq.com/keys',
-    myMemoryUrl: 'https://mymemory.translated.net/doc/spec.php',
   }
 })

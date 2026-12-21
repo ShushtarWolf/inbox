@@ -80,15 +80,6 @@ watch(secret, (value) => {
         https://console.groq.com/keys
       </a>
       <p class="text-sm text-brand-gray-700">{{ t('admin.newsPage.myMemoryHelp') }}</p>
-      <a
-        href="https://mymemory.translated.net/doc/spec.php"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex text-sm font-bold text-brand-primary"
-        dir="ltr"
-      >
-        https://mymemory.translated.net/doc/spec.php
-      </a>
     </section>
 
     <p v-if="loadError" class="text-sm text-brand-primary">{{ loadError }}</p>
