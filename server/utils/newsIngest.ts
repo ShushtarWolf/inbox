@@ -7,8 +7,11 @@ import { newsAiConfigured, translateNewsToFa } from './newsTranslate'
 
 const STALE_MS = 30 * 60 * 1000
 const FEED_TIMEOUT_MS = 8000
-const MAX_NEW_PER_RUN = 40
-const MAX_PER_SOURCE = 12
+const MIN_CATALOG = 150
+const MAX_FARSI_NEW_PER_RUN = 800
+const MAX_TRANSLATED_NEW_PER_RUN = 40
+const VARZESH3_PAGE_SIZE = 50
+const VARZESH3_MAX_PAGES = 20
 
 let ingestLock: Promise<void> | null = null
 
@@ -48,6 +51,27 @@ function farsiFallback(title: string, excerpt: string, sourceName: string) {
   }
 }
 
+/** Varzesh3 desks page with skip/take. The first response is only 12 items. */
+async function fetchVarzesh3Pages(feedUrl: string): Promise<string | null> {
+  const items: unknown[] = []
+  for (let page = 0; page < VARZESH3_MAX_PAGES; page += 1) {
+    const skip = page * VARZESH3_PAGE_SIZE
+    const joiner = feedUrl.includes('?') ? '&' : '?'
+    const body = await fetchFeed(`${feedUrl}${joiner}skip=${skip}&take=${VARZESH3_PAGE_SIZE}`)
+    if (!body) break
+    try {
+      const parsed = JSON.parse(body) as { items?: unknown[]; hasMore?: boolean }
+      const rows = Array.isArray(parsed.items) ? parsed.items : []
+      items.push(...rows)
+      if (!parsed.hasMore || rows.length === 0) break
+    } catch {
+      break
+    }
+  }
+  if (!items.length) return null
+  return JSON.stringify({ items })
+}
+
 async function dropOffTopicArticles() {
   const rows = await prisma.newsArticle.findMany({
     select: { id: true, titleFa: true, summaryFa: true, originalTitle: true, sourceName: true },
@@ -67,6 +91,7 @@ async function dropOffTopicArticles() {
 
 export async function ingestNewsFeeds(): Promise<{ published: number; skipped: number; held: number }> {
   let published = 0
+  let translatedPublished = 0
   let skipped = 0
   let held = 0
   const aiReady = await newsAiConfigured()
@@ -75,24 +100,29 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
 
   const feeds = await Promise.all(NEWS_SOURCES.map(async (source) => ({
     source,
-    body: await fetchFeed(source.feedUrl),
+    body: source.format === 'varzesh3'
+      ? await fetchVarzesh3Pages(source.feedUrl)
+      : await fetchFeed(source.feedUrl),
   })))
 
   for (const { source, body } of feeds) {
-    if (published >= MAX_NEW_PER_RUN) break
     if (!body) {
       skipped += 1
       continue
     }
     const parsed = source.format === 'varzesh3' ? parseVarzesh3News(body) : parseNewsFeed(body)
-    const items = parsed.slice(0, MAX_PER_SOURCE)
-    for (const item of items) {
-      if (published >= MAX_NEW_PER_RUN) break
+    for (const item of parsed) {
       const prepared = prepareNewsItem(source, item)
       if (!prepared) {
         skipped += 1
         continue
       }
+      if (prepared.needsTranslation && translatedPublished >= MAX_TRANSLATED_NEW_PER_RUN) {
+        held += 1
+        continue
+      }
+      if (!prepared.needsTranslation && published - translatedPublished >= MAX_FARSI_NEW_PER_RUN) continue
+
       const existing = await prisma.newsArticle.findUnique({ where: { sourceUrl: prepared.sourceUrl } })
       if (existing) continue
 
@@ -100,7 +130,11 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
         ? null
         : farsiFallback(prepared.originalTitle, prepared.excerpt, prepared.sourceName)
 
-      if (aiReady) {
+      if (prepared.needsTranslation) {
+        if (!aiReady) {
+          held += 1
+          continue
+        }
         const translated = await translateNewsToFa({
           title: prepared.originalTitle,
           excerpt: prepared.excerpt,
@@ -108,13 +142,10 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
           sourceName: prepared.sourceName,
         })
         if (translated) copy = translated
-        else if (prepared.needsTranslation) {
+        else {
           held += 1
           continue
         }
-      } else if (prepared.needsTranslation) {
-        held += 1
-        continue
       }
 
       if (!copy) {
@@ -137,6 +168,7 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
           },
         })
         published += 1
+        if (prepared.needsTranslation) translatedPublished += 1
       } catch {
         skipped += 1
       }
@@ -174,8 +206,8 @@ export async function ensureNewsFresh(): Promise<void> {
   const state = await prisma.newsSyncState.findUnique({ where: { id: 'default' } })
   const fresh = state?.lastFinishedAt && Date.now() - state.lastFinishedAt.getTime() < STALE_MS
   const count = await prisma.newsArticle.count()
-  if (fresh && count > 0) return
-  if (count > 0) {
+  if (fresh && count >= MIN_CATALOG) return
+  if (count >= MIN_CATALOG) {
     void runIngest()
     return
   }

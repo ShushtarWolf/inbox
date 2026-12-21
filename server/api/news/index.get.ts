@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   await ensureNewsFresh()
   const query = getQuery(event)
   const limitRaw = Number(query.limit || 20)
-  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 40) : 20
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 20
   const sport = typeof query.sport === 'string' ? query.sport : ''
 
   const items = await prisma.newsArticle.findMany({
