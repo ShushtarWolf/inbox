@@ -42,6 +42,9 @@ function productionE2eServerEnv() {
     // Coach IB-90 UI e2e: coach routes must not redirect to /clubs when product is on.
     PILOT_NO_COACH: process.env.PILOT_NO_COACH ?? 'false',
     NUXT_PUBLIC_PILOT_NO_COACH: process.env.NUXT_PUBLIC_PILOT_NO_COACH ?? 'false',
+    // Owner package desk e2e needs the class-package flag the CI build already uses.
+    PACKAGES_ENABLED: process.env.PACKAGES_ENABLED ?? 'true',
+    NUXT_PUBLIC_PACKAGES_ENABLED: process.env.NUXT_PUBLIC_PACKAGES_ENABLED ?? 'true',
     // WebKit drops Secure session cookies on http://127.0.0.1 (owner-panel-phone + ios-safari-taps).
     NUXT_SESSION_COOKIE_SECURE: process.env.NUXT_SESSION_COOKIE_SECURE ?? 'false',
     COMPETITIONS_ENABLED: process.env.COMPETITIONS_ENABLED ?? 'true',

@@ -41,6 +41,7 @@ export type PackagePricingFields = {
   discount?: number | null
   courtFee?: number | null
   coachFee?: number | null
+  clubProfit?: number | null
 }
 
 /** New model: owner sets per-session court + coach fees on the package. */
@@ -70,9 +71,16 @@ export function packageCoachPortionPerSession(pkg: PackagePricingFields): number
   return Math.max(0, Math.round(Number(pkg.coachFee) || 0))
 }
 
+/** Fixed club profit per session. Not reduced by the court discount. */
+export function packageClubProfitPerSession(pkg: PackagePricingFields): number {
+  return Math.max(0, Math.round(Number(pkg.clubProfit) || 0))
+}
+
 /** One seat, one session — athlete list price before multiplying by session count. */
 export function packageListSeatPricePerSession(pkg: PackagePricingFields): number {
-  return packageCourtPortionPerSession(pkg) + packageCoachPortionPerSession(pkg)
+  return packageCourtPortionPerSession(pkg)
+    + packageClubProfitPerSession(pkg)
+    + packageCoachPortionPerSession(pkg)
 }
 
 /**
@@ -119,9 +127,10 @@ export function packageListSeatPriceWithMembershipDiscount(
   if (packageUsesPerSessionFees(pkg)) {
     const sessions = Math.max(1, Math.round(Number(sessionCount) || 0) || 1)
     const courtPer = packageCourtPortionPerSession(pkg)
+    const clubProfit = packageClubProfitPerSession(pkg)
     const coachPer = packageCoachPortionPerSession(pkg)
     const courtAfter = applyDiscountPercent(courtPer, percent).total
-    return (courtAfter + coachPer) * sessions
+    return (courtAfter + clubProfit + coachPer) * sessions
   }
 
   const baseList = packageListSeatPrice(pkg, sessionCount)

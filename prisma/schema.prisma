@@ -1045,6 +1045,8 @@ model PackageDraft {
   courtFee   Int           @default(0)
   /** Per-session coach wage for this class (report-only until settlement wires package fees). */
   coachFee   Int           @default(0)
+  /** Per-session fixed club profit. Athlete pays court after discount + this + coach wage. */
+  clubProfit Int           @default(0)
   level      Int?
   status     PackageStatus @default(DRAFT)
   startDate  String?

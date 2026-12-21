@@ -11,6 +11,7 @@ import {
   createOwnerPackageSeats,
   publishPackageDraft,
 } from '../../../utils/packages'
+import { findOwnerPackageCoach } from '../../../utils/ownerPackageCoach'
 
 export default defineEventHandler(async (event) => {
   const { club, user } = await requireOwnerClub(event, 'calendar')
@@ -58,6 +59,7 @@ export default defineEventHandler(async (event) => {
     discount?: number
     courtFee?: number
     coachFee?: number
+    clubProfit?: number
     level?: number
     startDate?: string
     finishDate?: string
@@ -81,12 +83,7 @@ export default defineEventHandler(async (event) => {
   if (!court) throw createError({ statusCode: 404, statusMessage: 'Court not found' })
 
   if (body.coachId) {
-    const coach = await prisma.coach.findFirst({
-      where: {
-        id: body.coachId,
-        approvalStatus: 'APPROVED',
-      },
-    })
+    const coach = await findOwnerPackageCoach(club.id, body.coachId)
     if (!coach) throw createError({ statusCode: 404, statusMessage: 'Coach not found' })
   }
 
@@ -103,6 +100,7 @@ export default defineEventHandler(async (event) => {
 
   const coachFeeRaw = Math.round(Number(body.coachFee) || 0)
   const coachFee = body.coachId ? Math.max(0, coachFeeRaw) : 0
+  const clubProfit = Math.max(0, Math.round(Number(body.clubProfit) || 0))
   const courtFee = Math.max(0, Math.round(Number(body.courtFee) || 0))
   const discount = Math.max(0, Math.round(Number(body.discount) || 0))
   if (courtFee > 0 && discount > courtFee) {
@@ -129,6 +127,7 @@ export default defineEventHandler(async (event) => {
       discount,
       courtFee,
       coachFee,
+      clubProfit,
       level: body.level ?? null,
       startDate: body.startDate,
       finishDate: body.finishDate,

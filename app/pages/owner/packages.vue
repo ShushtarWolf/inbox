@@ -44,6 +44,7 @@ interface PackageRow {
   discount: number
   courtFee?: number
   coachFee?: number
+  clubProfit?: number
   sessionCount?: number
   listSeatPrice?: number
   level: number | null
@@ -61,6 +62,7 @@ interface CourtRow {
   id: string
   nameFa: string
   nameEn: string
+  price?: number
   openHour?: number | null
   closeHour?: number | null
 }
@@ -144,6 +146,7 @@ const form = reactive({
   title: '',
   capacity: 8,
   courtFee: 0,
+  clubProfit: 0,
   discount: 0,
   level: null as number | null,
   courtId: '',
@@ -171,7 +174,7 @@ const packageTimeOptions = computed(() => {
   const step = club?.defaultSessionDurationMinutes ?? 60
   return buildHourlyOptions(open, close, step, true)
 })
-/** Approved marketplace coaches — any can be tagged on a package (no club money link). */
+/** Marketplace-approved coaches plus coaches this club has affiliated. */
 const coaches = computed(() => coachesData.value || [])
 const packages = computed(() => data.value || [])
 const hasConflicts = computed(() => (preview.value?.conflicts.length || 0) > 0)
@@ -180,6 +183,7 @@ const canSubmitConfirm = computed(() =>
 )
 const pricingFields = computed(() => ({
   courtFee: form.courtFee,
+  clubProfit: form.clubProfit,
   coachFee: form.coach?.coachId ? form.coach.coachFee : 0,
   discount: form.discount,
   price: 0,
@@ -289,6 +293,7 @@ function resetForm() {
   form.title = ''
   form.capacity = 8
   form.courtFee = 0
+  form.clubProfit = 0
   form.discount = 0
   form.level = null
   form.courtId = courts.value[0]?.id || ''
@@ -312,7 +317,18 @@ async function openCreate() {
   if (!form.courtId && courts.value[0]?.id) {
     form.courtId = courts.value[0].id
   }
+  applyCourtListPrice()
 }
+
+function applyCourtListPrice() {
+  const court = courts.value.find((item) => item.id === form.courtId)
+  if (court?.price && court.price > 0) form.courtFee = court.price
+}
+
+watch(() => form.courtId, () => {
+  if (!showForm.value) return
+  applyCourtListPrice()
+})
 
 function closeForm() {
   if (saving.value || previewing.value) return
@@ -403,6 +419,7 @@ async function confirmPublish() {
         title: form.title,
         capacity: form.capacity,
         courtFee: form.courtFee,
+        clubProfit: form.clubProfit,
         discount: form.discount,
         coachFee: form.coach?.coachId ? form.coach.coachFee : 0,
         level: form.level,
@@ -583,6 +600,9 @@ const selectedCoach = computed(() => {
                 </p>
                 <p v-if="pkg.courtFee" class="text-xs text-brand-gray-600">
                   {{ t('owner.packagesPage.courtFeePerSession') }}: {{ formatCurrency(pkg.courtFee) }}
+                  <template v-if="pkg.clubProfit">
+                    · {{ t('owner.packagesPage.clubProfitPerSession') }}: {{ formatCurrency(pkg.clubProfit) }}
+                  </template>
                 </p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-2">
@@ -670,6 +690,11 @@ const selectedCoach = computed(() => {
             <input v-model.number="form.courtFee" type="number" min="0" class="canva-input w-full" >
           </AppFormField>
         </div>
+        <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.courtPricePrefill') }}</p>
+        <AppFormField :label="t('owner.packagesPage.clubProfitPerSession')" numeric>
+          <input v-model.number="form.clubProfit" type="number" min="0" class="canva-input w-full" >
+          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.clubProfitHint') }}</p>
+        </AppFormField>
         <AppFormField :label="t('owner.packagesPage.discountCourtOnly')" numeric>
           <input v-model.number="form.discount" type="number" min="0" :max="form.courtFee || undefined" class="canva-input w-full" >
           <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.discountCourtOnlyHint') }}</p>
@@ -723,6 +748,9 @@ const selectedCoach = computed(() => {
             </button>
           </div>
           <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachesHint') }}</p>
+          <NuxtLink :to="localePath('/owner/coaches')" class="text-xs font-bold text-[#c41e1e]">
+            {{ t('owner.packagesPage.addUnlistedCoach') }}
+          </NuxtLink>
           <div
             v-if="form.coach"
             class="space-y-2 border border-brand-gray-200 p-2"
@@ -778,6 +806,7 @@ const selectedCoach = computed(() => {
             </button>
           </div>
           <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.playersHint') }}</p>
+          <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.clubPayOptionalHint') }}</p>
           <div
             v-for="(player, index) in form.players"
             :key="index"
@@ -884,6 +913,7 @@ const selectedCoach = computed(() => {
       sheet
       :title="t('owner.packagesPage.confirmTitle')"
       max-width-class="canva-phone-shell"
+      overlay-class="z-[60]"
       @close="closeConfirm"
     >
       <div class="space-y-3 px-1 pb-2 text-start">
@@ -898,6 +928,7 @@ const selectedCoach = computed(() => {
           </li>
           <li>{{ t('owner.packagesPage.capacity') }}: {{ formatNumber(form.capacity) }}</li>
           <li>{{ t('owner.packagesPage.courtFeePerSession') }}: {{ formatCurrency(form.courtFee) }}</li>
+          <li>{{ t('owner.packagesPage.clubProfitPerSession') }}: {{ formatCurrency(form.clubProfit) }}</li>
           <li v-if="form.discount">{{ t('owner.packagesPage.discountCourtOnly') }}: {{ formatCurrency(form.discount) }}</li>
           <li>{{ t('owner.packagesPage.listSeatPrice') }}: {{ formatCurrency(listPrice) }}</li>
           <li v-if="form.startDate && form.finishDate">

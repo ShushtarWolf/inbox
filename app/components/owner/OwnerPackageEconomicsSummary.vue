@@ -2,6 +2,7 @@
 import {
   packageClassOperatingCost,
   packageClassProfit,
+  packageClubProfitPerSession,
   packageCoachPortionPerSession,
   packageCourtPortionPerSession,
   packageListSeatPrice,
@@ -24,6 +25,7 @@ const listSeat = computed(() => packageListSeatPrice(props.pricing, sessions.val
 const perSession = computed(() => packageListSeatPricePerSession(props.pricing))
 const courtPerSession = computed(() => packageCourtPortionPerSession(props.pricing))
 const coachPerSession = computed(() => packageCoachPortionPerSession(props.pricing))
+const clubProfitPerSession = computed(() => packageClubProfitPerSession(props.pricing))
 const operatingCost = computed(() => packageClassOperatingCost(props.pricing, sessions.value))
 const enrolledProfit = computed(() =>
   packageClassProfit(props.enrolledRevenue, props.pricing, sessions.value),
@@ -37,10 +39,14 @@ const fullProfit = computed(() =>
 <template>
   <div class="venus-widget-card-accent space-y-2 p-3 text-xs">
     <OwnerPackageSectionHeading :title="t('owner.packagesPage.economicsTitle')" />
-    <div v-if="sessions > 0" class="space-y-1.5 text-brand-gray-700">
+    <div class="space-y-1.5 text-brand-gray-700">
       <div class="flex items-center justify-between gap-2">
         <span class="text-brand-gray-600">{{ t('owner.packagesPage.courtFeePerSession') }}</span>
         <span class="font-bold text-brand-navy">{{ formatCurrency(courtPerSession) }}</span>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-brand-gray-600">{{ t('owner.packagesPage.clubProfitPerSession') }}</span>
+        <span class="font-bold text-brand-navy">{{ formatCurrency(clubProfitPerSession) }}</span>
       </div>
       <div class="flex items-center justify-between gap-2">
         <span class="text-brand-gray-600">{{ t('owner.packagesPage.coachFeePerSession') }}</span>
@@ -48,31 +54,33 @@ const fullProfit = computed(() =>
       </div>
       <div class="flex items-center justify-between gap-2">
         <span class="text-brand-gray-600">{{ t('owner.packagesPage.perSessionList') }}</span>
-        <span class="font-bold text-brand-navy">{{ formatCurrency(perSession) }}</span>
+        <span class="font-bold text-brand-navy" data-package-list-per-session>{{ formatCurrency(perSession) }}</span>
       </div>
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-brand-gray-600">{{ t('owner.packagesPage.sessionCount', { count: formatNumber(sessions) }) }}</span>
-        <span class="font-bold text-brand-navy">{{ formatCurrency(listSeat) }}</span>
-      </div>
-      <div class="border-t border-brand-gray-200 pt-2">
+      <template v-if="sessions > 0">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-brand-gray-600">{{ t('owner.packagesPage.operatingCost') }}</span>
-          <span class="font-bold text-brand-navy">{{ formatCurrency(operatingCost) }}</span>
+          <span class="text-brand-gray-600">{{ t('owner.packagesPage.sessionCount', { count: formatNumber(sessions) }) }}</span>
+          <span class="font-bold text-brand-navy">{{ formatCurrency(listSeat) }}</span>
         </div>
-        <div v-if="enrolledRevenue > 0" class="mt-1 flex items-center justify-between gap-2">
-          <span class="text-brand-gray-600">{{ t('owner.packagesPage.profitEnrolled') }}</span>
-          <span class="font-bold" :class="enrolledProfit >= 0 ? 'text-[#2e7d4f]' : 'text-brand-error'">
-            {{ formatCurrency(enrolledProfit) }}
-          </span>
+        <div class="border-t border-brand-gray-200 pt-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-brand-gray-600">{{ t('owner.packagesPage.operatingCost') }}</span>
+            <span class="font-bold text-brand-navy">{{ formatCurrency(operatingCost) }}</span>
+          </div>
+          <div v-if="enrolledRevenue > 0" class="mt-1 flex items-center justify-between gap-2">
+            <span class="text-brand-gray-600">{{ t('owner.packagesPage.profitEnrolled') }}</span>
+            <span class="font-bold" :class="enrolledProfit >= 0 ? 'text-[#2e7d4f]' : 'text-brand-error'">
+              {{ formatCurrency(enrolledProfit) }}
+            </span>
+          </div>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span class="font-medium text-brand-navy">{{ t('owner.packagesPage.profitAtCapacity') }}</span>
+            <span class="font-bold" :class="fullProfit >= 0 ? 'text-[#2e7d4f]' : 'text-brand-error'">
+              {{ formatCurrency(fullProfit) }}
+            </span>
+          </div>
         </div>
-        <div class="mt-1 flex items-center justify-between gap-2">
-          <span class="font-medium text-brand-navy">{{ t('owner.packagesPage.profitAtCapacity') }}</span>
-          <span class="font-bold" :class="fullProfit >= 0 ? 'text-[#2e7d4f]' : 'text-brand-error'">
-            {{ formatCurrency(fullProfit) }}
-          </span>
-        </div>
-      </div>
+      </template>
+      <p v-else class="text-brand-gray-600">{{ t('owner.packagesPage.economicsNeedsSessions') }}</p>
     </div>
-    <p v-else class="text-brand-gray-600">{{ t('owner.packagesPage.economicsNeedsSessions') }}</p>
   </div>
 </template>

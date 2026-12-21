@@ -76,8 +76,11 @@ async function openOwnerPackagesSheet(page: Page) {
     test.skip()
     return
   }
-  await addBtn.click()
-  await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
+  const sheet = page.locator('[data-app-modal-overlay] .canva-sheet-dialog')
+  await expect(async () => {
+    await addBtn.click()
+    await expect(sheet).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
 }
 
 async function openOwnerMoreSheetForScroll(page: Page) {
@@ -252,7 +255,7 @@ const MODAL_CASES: ModalCase[] = [
   {
     id: 'owner-packages-create',
     kind: 'sheet',
-    actionSelector: '.canva-sheet-dialog .canva-owner-save-cta, .canva-sheet-dialog button[type="submit"]',
+    actionSelector: '.canva-sheet-dialog .canva-cta, .canva-sheet-dialog .canva-owner-save-cta, .canva-sheet-dialog button[type="submit"]',
     open: openOwnerPackagesSheet,
   },
   {

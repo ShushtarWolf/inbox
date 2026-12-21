@@ -3308,7 +3308,7 @@
     @apply mt-1 flex flex-col;
   }
   .canva-reserve-head-link {
-    @apply flex w-full items-center justify-start gap-2 border-b border-brand-gray-100 py-2 text-start text-sm font-bold text-brand-navy;
+    @apply flex w-full items-center justify-start gap-2 border-b border-brand-gray-100 py-2 text-start text-sm font-bold text-brand-navy max-sm:py-1;
     letter-spacing: 0;
   }
   .canva-reserve-head-link:disabled {

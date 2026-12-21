@@ -11,6 +11,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-sheet-scroll.spec.ts',
   'owner-modal-hit-testing.spec.ts',
   'owner-coaches-affiliation.spec.ts',
+  'owner-club-coach-package.spec.ts',
   'owner-student-tier-request-line.spec.ts',
   'owner-programs-list-tiers.spec.ts',
   'owner-discount-members-proof.spec.ts',

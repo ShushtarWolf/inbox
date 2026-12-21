@@ -11,8 +11,8 @@
 
 | ورودی | توضیح |
 |--------|--------|
-| `courtFee` + `coachFee` (هر سانس) + `discount` | کرایه زمین و دستمزد مربی برای هر سانس؛ **تخفیف فقط روی زمین**؛ قیمت صندلی = تعداد سانس × (زمین پس از تخفیف + دستمزد مربی) |
-| `coachId` | نام مربی در لیست و گزارش مالی |
+| `courtFee` + `clubProfit` + `coachFee` (هر سانس) + `discount` | قیمت زمین، سود ثابت باشگاه و دستمزد مربی برای هر سانس؛ **تخفیف فقط روی زمین**؛ قیمت صندلی = تعداد سانس × (زمین پس از تخفیف + سود باشگاه + دستمزد مربی) |
+| `coachId` | مربی تأییدشدهٔ سامانه، یا مربی فعال همین باشگاه حتی اگر تأیید عمومی نداشته باشد |
 | `players[]` | هر ردیف: `guestName`, `guestMobile`, `price?`, `paymentMethod` (`IPG` \| `CASH`), `paymentStatus` (فقط نقد), `seatKind` (`OPEN` آزاد \| `STUDENT` دانشجو). برای **دانشجو** بدون `price`، اگر ورزشکار عضویت تأییدشده (کارت دانشجویی) داشته باشد درصد تخفیف **فقط روی سهم زمین** اعمال می‌شود — دستمزد مربی دست‌نخورده می‌ماند. رزرو خودِ ورزشکار هم همین قانون را دارد. |
 
 API اصلی: `POST /api/owner/packages` با `publish: true`.  
@@ -46,6 +46,7 @@ API اصلی: `POST /api/owner/packages` با `publish: true`.
 | `20260829173000_class_packages_safety` | وضعیت پکیج، holds زمین |
 | `20261204120000_package_coach_fee` | `PackageDraft.coachFee` |
 | `20261206153000_package_court_fee` | `PackageDraft.courtFee` |
+| `20261221160000_package_club_profit` | `PackageDraft.clubProfit` |
 | `20261204133000_package_seat_kind` | `PackageBooking.seatKind` (STUDENT \| OPEN) |
 
 **Rollback:** حذف ستون‌ها فقط در محیط dev؛ production بدون دستور صریح rollback نزنید.
