@@ -1,5 +1,5 @@
 import { assertPackagesEnabled } from '../../../../utils/packagesGate'
-import { requireApprovedCoach, requireActiveClub } from '../../../../utils/coachClubLinks'
+import { requireApprovedCoach, requireCoachBookableClub } from '../../../../utils/coachClubLinks'
 import { publishPackageDraft } from '../../../../utils/packages'
 
 export default defineEventHandler(async (event) => {
@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
     where: { id, coachId: coach.id },
   })
   if (!pkg) throw createError({ statusCode: 404, statusMessage: 'Package not found' })
-  await requireActiveClub(pkg.clubId)
+  await requireCoachBookableClub(pkg.clubId, coach.sportId)
 
   return publishPackageDraft({
     packageId: pkg.id,

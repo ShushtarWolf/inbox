@@ -1,7 +1,7 @@
 import { computeCoachCourtCharge } from '#shared/coachCourt.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
 import { notifyBookingConfirmed, clubNotifyLocation, clubNotifyName, personNotifyName } from '../../utils/bookingNotify'
-import { requireActiveClub, requireApprovedCoach } from '../../utils/coachClubLinks'
+import { assertCoachCourtSport, requireApprovedCoach, requireCoachBookableClub } from '../../utils/coachClubLinks'
 import { bookCoachLessonsAtomic, ensureCoachStudent } from '../../utils/coachLessonBook'
 import { syncClubContactForBooking } from '../../utils/contactSync'
 import { addOneHour } from '../../utils/reservations'
@@ -33,7 +33,8 @@ export default defineEventHandler(async (event) => {
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Slot not found' })
 
-  await requireActiveClub(slot.court.clubId)
+  await requireCoachBookableClub(slot.court.clubId, coach.sportId)
+  assertCoachCourtSport(slot.court.sportId, coach.sportId)
   // Coaches may book elapsed hours for backfill / finance; athletes still hit assertSlotBookable.
 
   const staleCancelledBooking = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'

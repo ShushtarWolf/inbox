@@ -1,37 +1,51 @@
+import { coachBookableClubWhere } from '#shared/coachClubBooking.ts'
 import { assertPackagesEnabled } from '../../../utils/packagesGate'
-import { requireApprovedCoach, requireActiveClub } from '../../../utils/coachClubLinks'
+import {
+  isCoachBookableClubListing,
+  requireApprovedCoach,
+  requireCoachBookableClub,
+} from '../../../utils/coachClubLinks'
 
-/** Packages-only: clubs+courts for the signed-in coach (any active club; no owner link). */
+/** Packages-only: listed bookable clubs + courts of the signed-in coach sport. */
 export default defineEventHandler(async (event) => {
   assertPackagesEnabled(event)
   const user = await requireRole(event, 'COACH')
-  await requireApprovedCoach(user.id)
+  const coach = await requireApprovedCoach(user.id)
   const query = getQuery(event)
   const clubId = typeof query.clubId === 'string' ? query.clubId : ''
 
   const clubs = await prisma.club.findMany({
-    where: { status: 'ACTIVE' },
+    where: coachBookableClubWhere(coach.sportId),
     orderBy: { nameFa: 'asc' },
     select: {
       id: true,
       nameFa: true,
       nameEn: true,
-      courts: { select: { id: true, nameFa: true, nameEn: true } },
+      isUnlisted: true,
+      credentialsJson: true,
+      courts: {
+        where: { sportId: coach.sportId },
+        select: { id: true, nameFa: true, nameEn: true },
+      },
     },
   })
 
+  const bookable = clubs
+    .filter((club) => isCoachBookableClubListing(club))
+    .map(({ isUnlisted: _isUnlisted, credentialsJson: _credentialsJson, ...club }) => club)
+
   if (clubId) {
-    await requireActiveClub(clubId)
-    const club = clubs.find((c) => c.id === clubId)
+    await requireCoachBookableClub(clubId, coach.sportId)
+    const club = bookable.find((c) => c.id === clubId)
     return {
       clubId,
       courts: club?.courts || [],
-      clubs: clubs.map((c) => ({ id: c.id, nameFa: c.nameFa, nameEn: c.nameEn })),
+      clubs: bookable.map((c) => ({ id: c.id, nameFa: c.nameFa, nameEn: c.nameEn })),
     }
   }
 
   return {
-    clubs: clubs.map((c) => ({
+    clubs: bookable.map((c) => ({
       id: c.id,
       nameFa: c.nameFa,
       nameEn: c.nameEn,

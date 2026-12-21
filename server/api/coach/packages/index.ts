@@ -1,5 +1,5 @@
 import { assertPackagesEnabled, packagesEnabledForEvent } from '../../../utils/packagesGate'
-import { requireApprovedCoach, requireActiveClub } from '../../../utils/coachClubLinks'
+import { assertCoachCourtSport, requireApprovedCoach, requireActiveClub, requireCoachBookableClub } from '../../../utils/coachClubLinks'
 import { assertDateNotInPast } from '../../../utils/reservations'
 import { publishPackageDraft } from '../../../utils/packages'
 
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   }>(event)
 
   if (!body.clubId) throw createError({ statusCode: 400, statusMessage: 'clubId required' })
-  await requireActiveClub(body.clubId)
+  await requireCoachBookableClub(body.clubId, coach.sportId)
 
   if (!body.courtId) {
     throw createError({ statusCode: 400, statusMessage: 'courtId required' })
@@ -59,6 +59,7 @@ export default defineEventHandler(async (event) => {
     where: { id: body.courtId, clubId: body.clubId },
   })
   if (!court) throw createError({ statusCode: 404, statusMessage: 'Court not found' })
+  assertCoachCourtSport(court.sportId, coach.sportId)
 
   if (body.startDate) assertDateNotInPast(body.startDate)
   if (body.startDate && body.finishDate && body.finishDate < body.startDate) {
