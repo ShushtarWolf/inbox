@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatCoachCardMeta } from '#shared/coachDisplay.ts'
-import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
+import { IRAN_CITY_OPTIONS, IRAN_CITY_VALUES } from '#shared/iranCityOptions.ts'
 import { translateCoachSpecialty } from '#shared/coachSpecialty.ts'
 
 const route = useRoute()
@@ -32,7 +32,7 @@ const { data: coaches, pending, error } = await useFetch('/api/coaches', {
 const cityOptions = IRAN_CITY_OPTIONS
 const specialtyOptions = ['Padel basics', 'Match tactics', 'Match prep', 'Serve', 'Women coaching', 'Backhand'] as const
 
-const knownCities = new Set<string>(cityOptions.map((city) => city.value))
+const knownCities = new Set<string>([...IRAN_CITY_VALUES, ...cityOptions.map((city) => city.value)])
 const extraCities = ref<string[]>([])
 
 watch(coaches, (rows) => {

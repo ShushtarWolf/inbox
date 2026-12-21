@@ -4,7 +4,6 @@ import {
   dayOfWeekFromWeekdayKey,
   weekdayKeyFromDayOfWeek,
 } from '#shared/recurringSessions.ts'
-import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
 
 definePageMeta({ layout: 'dashboard-coach', middleware: ['auth', 'role'], role: 'COACH' , ssr: false})
 
@@ -87,7 +86,6 @@ async function save() {
       bioEn: bioEn.value,
       city: city.value.trim() || null,
       sessionPrice: price.value,
-      photo: photo.value || null,
       credentials,
     },
   })
@@ -144,17 +142,12 @@ async function removeGalleryImage(id: string) {
             <AppImageUpload crop :model-value="photo" :label="$t('coach.photoUrl')" @update:model-value="onPhotoChange" />
             <p v-if="savingPhoto" class="text-xs text-brand-gray-600">{{ $t('upload.uploading') }}</p>
 
-            <AppFormField :label="$t('admin.city')">
-              <select id="coach-profile-city" v-model="city" class="neo-select">
-                <option value="">{{ $t('coach.cityUnset') }}</option>
-                <option
-                  v-for="opt in IRAN_CITY_OPTIONS"
-                  :key="opt.key"
-                  :value="opt.value"
-                >
-                  {{ $t(`clubs.cityOptions.${opt.key}`) }}
-                </option>
-              </select>
+            <AppFormField field-id="coach-profile-city" :label="$t('admin.city')">
+              <AppIranCityCombobox
+                v-model="city"
+                input-id="coach-profile-city"
+                :empty-label="$t('coach.cityUnset')"
+              />
             </AppFormField>
             <AppFormField :label="$t('coach.bioFa')">
               <textarea v-model="bioFa" class="neo-textarea" rows="3" />

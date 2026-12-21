@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { restoreDemoCoachCityInDb } from './helpers/restore-demo-coach-city.ts'
 
 const REZA_COACH_SLUG = 'reza-karimi'
 const REZA_NAME_FA = 'رضا کریمی'
@@ -25,6 +26,10 @@ function registerCoachCityViewportSuite(
 ) {
   test.describe(`IB-90 coach city UI — ${label}`, () => {
     test.use({ viewport })
+
+    test.beforeAll(() => {
+      restoreDemoCoachCityInDb('تهران')
+    })
 
     test('coaches list: shows stored city (not a universal Tehran label)', async ({ page }) => {
       await skipIfCoachProductFrozen(page)
@@ -67,10 +72,12 @@ function registerCoachCityViewportSuite(
       )
       await page.goto('/coach/profile', { waitUntil: 'domcontentloaded' })
       await profileLoaded
-      const citySelect = page.locator('#coach-profile-city')
-      await expect(citySelect).toBeVisible({ timeout: 20_000 })
-      await citySelect.selectOption({ value: 'شیراز' })
-      await expect(citySelect).toHaveValue('شیراز')
+      const cityInput = page.locator('#coach-profile-city')
+      await expect(cityInput).toBeVisible({ timeout: 20_000 })
+      await cityInput.click()
+      await cityInput.fill('شیراز')
+      await page.locator('#coach-profile-city-listbox').getByRole('option', { name: 'شیراز', exact: true }).click()
+      await expect(cityInput).toHaveValue('شیراز')
       await page.screenshot({
         path: `/opt/cursor/artifacts/coach-city-profile-${viewport.width}x${viewport.height}.png`,
         fullPage: true,
@@ -81,10 +88,13 @@ function registerCoachCityViewportSuite(
       await skipIfCoachProductFrozen(page)
       await page.goto('/register/coach')
       await page.waitForURL(/\/($|\?)/, { timeout: 15_000 })
-      const citySelect = page.locator('#auth-otp-coach-city, #auth-coach-city').first()
-      await expect(citySelect).toBeVisible({ timeout: 20_000 })
-      await citySelect.selectOption({ value: 'اصفهان' })
-      await expect(citySelect).toHaveValue('اصفهان')
+      const cityInput = page.locator('#auth-otp-coach-city, #auth-coach-city').first()
+      await expect(cityInput).toBeVisible({ timeout: 20_000 })
+      await cityInput.click()
+      await cityInput.fill('اصفهان')
+      const controls = await cityInput.getAttribute('aria-controls')
+      await page.locator(`#${controls}`).getByRole('option', { name: 'اصفهان', exact: true }).click()
+      await expect(cityInput).toHaveValue('اصفهان')
       await page.screenshot({
         path: `/opt/cursor/artifacts/coach-city-signup-${viewport.width}x${viewport.height}.png`,
         fullPage: true,
