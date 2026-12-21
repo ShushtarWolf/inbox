@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
   const staticPaths: Array<{ path: string; changefreq?: string; priority?: string }> = [
     { path: '/', priority: '1.0' },
     { path: '/clubs', priority: '0.9' },
+    { path: '/news', priority: '0.7', changefreq: 'hourly' },
     ...(pilotNoCoach ? [] : [{ path: '/coaches', priority: '0.9' }]),
     { path: '/about', priority: '0.5', changefreq: 'monthly' },
     { path: '/contact', priority: '0.5', changefreq: 'monthly' },

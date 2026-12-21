@@ -1867,6 +1867,31 @@ model RefundReconciliation {
   @@index([paymentId])
 }
 
+/** Published padel/tennis headline. Body is an original Farsi summary, not a copied article. */
+model NewsArticle {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  sport          String
+  titleFa        String
+  summaryFa      String
+  sourceName     String
+  sourceUrl      String   @unique
+  sourceLanguage String
+  originalTitle  String
+  publishedAt    DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([publishedAt])
+}
+
+model NewsSyncState {
+  id             String    @id @default("default")
+  lastFinishedAt DateTime?
+  lastError      String?
+  updatedAt      DateTime  @updatedAt
+}
+
 /** Append-only audit when admin changes platform default commission. */
 model PlatformCommissionChange {
   id              String   @id @default(cuid())
