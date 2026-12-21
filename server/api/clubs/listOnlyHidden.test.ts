@@ -70,7 +70,12 @@ beforeAll(() => {
 })
 
 vi.mock('#shared/clubSlugAliases.ts', () => ({ resolveClubSlugAlias: (s: string) => s }))
-vi.mock('#shared/pilotClub.ts', () => ({ PILOT_CLUB_LAT: 0, PILOT_CLUB_LNG: 0, PILOT_CLUB_SLUG: 'pilot' }))
+vi.mock('#shared/pilotClub.ts', () => ({
+  PILOT_CLUB_LAT: 0,
+  PILOT_CLUB_LNG: 0,
+  PILOT_CLUB_SLUG: 'pilot',
+  isOfficialPilotClub: () => false,
+}))
 vi.mock('../../utils/catalog', () => ({
   parseJsonValue: () => [],
   reviewSummary: () => ({ count: 0, average: null }),

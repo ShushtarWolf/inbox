@@ -609,6 +609,93 @@
     @apply bg-white/45;
   }
 
+  .home-club-map {
+    @apply mt-4 border border-brand-gray-200 bg-white text-start;
+    border-radius: var(--sz-canva-radius);
+  }
+  .home-club-map-head {
+    @apply px-3 pb-2 pt-3;
+  }
+  .home-club-map-head h2 {
+    @apply m-0 text-lg font-bold text-brand-primary;
+  }
+  .home-club-map-head p {
+    @apply mt-1 text-xs text-brand-gray-600;
+  }
+  .home-club-map-legend {
+    @apply flex flex-wrap gap-x-4 gap-y-2 px-3 pb-2.5 text-xs text-brand-navy;
+  }
+  .home-club-map-legend span {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .home-club-map-swatch {
+    @apply inline-block h-3 w-3 border border-white;
+    box-shadow: 0 0 0 1px rgba(44, 44, 42, 0.2);
+  }
+  .home-club-map-swatch.is-bookable,
+  .home-club-map-marker.is-bookable {
+    background: #c41e1e;
+  }
+  .home-club-map-swatch.is-list,
+  .home-club-map-marker.is-list {
+    background: #8f8f8b;
+  }
+  .home-club-map-frame {
+    height: 300px;
+    width: 100%;
+    background: #e8e4de;
+  }
+  @media (min-width: 431px) {
+    .home-club-map-frame {
+      height: 360px;
+    }
+  }
+  .home-club-map-marker-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 0;
+  }
+  .home-club-map-marker {
+    display: block;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(44, 44, 42, 0.35);
+  }
+  .home-club-map-marker.is-bookable {
+    width: 18px;
+    height: 18px;
+  }
+  .home-club-map-marker.is-list {
+    width: 12px;
+    height: 12px;
+  }
+  .home-club-map .leaflet-container {
+    font-family: inherit;
+  }
+  .home-club-map .leaflet-control-attribution {
+    font-size: 9px;
+  }
+  .home-club-map-card {
+    @apply m-3 flex items-center justify-between gap-3 border border-brand-gray-200 px-3 py-2.5;
+  }
+  .home-club-map-card-kicker {
+    @apply mb-0.5 text-[11px] text-brand-gray-500;
+  }
+  .home-club-map-card strong {
+    @apply block text-sm text-brand-navy;
+  }
+  .home-club-map-card small {
+    @apply text-[11px] text-brand-gray-600;
+  }
+  .home-club-map-card-cta {
+    @apply inline-flex shrink-0 items-center justify-center bg-brand-primary px-3 py-2 text-xs font-bold text-white;
+    border-radius: var(--sz-canva-radius);
+  }
+  .home-club-map-card-cta.is-list {
+    @apply bg-brand-navy;
+  }
+
   /* HTML .rsearch — one bordered bar; CTA + fields (DOM order = RTL right→left) */
   .canva-search-row {
     @apply flex items-stretch;

@@ -3,7 +3,7 @@ import { clubReviewPublicWhere } from '#shared/clubReview.ts'
 import { parseJsonValue, reviewSummary } from '../../utils/catalog'
 import { parseFacilitiesJson } from '#shared/courtFacilities.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
-import { PILOT_CLUB_LAT, PILOT_CLUB_LNG, PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
+import { resolvePublicClubCoordinates } from '#shared/clubMapCoords.ts'
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { sortCourtsByOrdinal } from '#shared/courtDisplay.ts'
 import { PUBLIC_CLUB_SELECT, PUBLIC_REVIEW_SELECT } from '#shared/publicClub.ts'
@@ -62,9 +62,10 @@ export default defineEventHandler(async (event) => {
 
   const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
 
-  // Pilot map pin fallback until DB rows are re-synced with lat/lng.
-  const lat = club.lat ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LAT : null)
-  const lng = club.lng ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LNG : null)
+  // Stored coordinates win; otherwise use the public pin catalog (including IUST).
+  const point = resolvePublicClubCoordinates(club)
+  const lat = point?.lat ?? null
+  const lng = point?.lng ?? null
 
   const today = todayDateStr()
 

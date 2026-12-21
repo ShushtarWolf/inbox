@@ -305,6 +305,12 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
       </div>
     </section>
 
+    <HomeClubMap
+      :clubs="clubs || []"
+      :city="city"
+      :sport="sport"
+    />
+
     <section class="border border-brand-gray-200 bg-brand-gold-soft p-4 text-start">
       <h2 class="text-base font-bold text-brand-navy">
         {{ t('home.skillAssessmentTitle') }}
