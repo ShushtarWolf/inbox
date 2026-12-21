@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { AuthFlowRole, AuthWelcomeVariant } from '~/composables/useAuthFlow'
-import { IRAN_CITY_OPTIONS } from '#shared/iranCityOptions.ts'
 import { isAuthProtectedPath } from '#shared/returnTo.ts'
 import { startSmsOtpAutofill } from '~/composables/useSmsOtpAutofill'
 import { extractHttpError, fetchErrorMessage } from '~/composables/useFetchError'
@@ -1060,16 +1059,12 @@ onMounted(() => {
               />
             </AppFormField>
             <AppFormField field-id="auth-otp-coach-city" :label="t('admin.city')">
-              <select id="auth-otp-coach-city" v-model="coachCity" class="neo-select bg-white/95">
-                <option value="">{{ t('coach.cityUnset') }}</option>
-                <option
-                  v-for="opt in IRAN_CITY_OPTIONS"
-                  :key="opt.key"
-                  :value="opt.value"
-                >
-                  {{ t(`clubs.cityOptions.${opt.key}`) }}
-                </option>
-              </select>
+              <AppIranCityCombobox
+                v-model="coachCity"
+                input-id="auth-otp-coach-city"
+                input-class="neo-select bg-white/95"
+                :empty-label="t('coach.cityUnset')"
+              />
             </AppFormField>
             <AppFormField field-id="auth-otp-coach-price" :label="t('auth.coachSessionPrice')" numeric>
               <input
@@ -1310,16 +1305,12 @@ onMounted(() => {
               />
             </AppFormField>
             <AppFormField field-id="auth-coach-city" :label="t('admin.city')">
-              <select id="auth-coach-city" v-model="coachCity" class="neo-select bg-white/95">
-                <option value="">{{ t('coach.cityUnset') }}</option>
-                <option
-                  v-for="opt in IRAN_CITY_OPTIONS"
-                  :key="opt.key"
-                  :value="opt.value"
-                >
-                  {{ t(`clubs.cityOptions.${opt.key}`) }}
-                </option>
-              </select>
+              <AppIranCityCombobox
+                v-model="coachCity"
+                input-id="auth-coach-city"
+                input-class="neo-select bg-white/95"
+                :empty-label="t('coach.cityUnset')"
+              />
             </AppFormField>
             <AppFormField field-id="auth-coach-price" :label="t('auth.coachSessionPrice')" numeric>
               <input

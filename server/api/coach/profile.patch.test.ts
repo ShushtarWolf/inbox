@@ -74,4 +74,15 @@ describe('coach/profile.patch validation before persist', () => {
       }),
     )
   })
+
+  it('persists any Iranian city label (IB-108)', async () => {
+    vi.stubGlobal('readBody', async () => ({ city: 'کرج' }))
+    const { default: handler } = await import('./profile.patch')
+    await handler({} as never)
+    expect(coachUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ city: 'کرج' }),
+      }),
+    )
+  })
 })
