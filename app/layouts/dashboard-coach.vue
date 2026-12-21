@@ -26,6 +26,7 @@ watch([coachStatus, () => route.path], ([status]) => {
 const nav = computed(() => {
   const items = [
     { to: localePath('/coach'), label: t('coach.today'), icon: 'today' },
+    { to: localePath('/coach/bookings'), label: t('coach.bookingsNav'), icon: 'confirmation_number' },
     { to: localePath('/coach/schedule'), label: t('coach.schedule'), icon: 'schedule' },
     { to: localePath('/coach/book'), label: t('coach.book.navLabel'), icon: 'add_circle' },
     { to: localePath('/coach/clients'), label: t('coach.clients'), icon: 'groups' },

@@ -31,6 +31,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-98 | `student-verify-iust-card-label.spec.ts` | IUST student card upload label (phone + desktop via `student-verify-specs.ts`) |
 | IB-101 | `owner-calendar-equipment-qty.spec.ts` | Owner calendar «رزرو فعلی» shows rental equipment quantity |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
+| — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 
 ## Deploy and data
 

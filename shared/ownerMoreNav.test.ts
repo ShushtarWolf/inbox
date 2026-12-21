@@ -20,6 +20,7 @@ describe('filterOwnerMoreTilePaths', () => {
       flagsOn,
     )
     expect(paths).toContain('/owner/crm')
+    expect(paths).toContain('/owner/bookings')
     expect(paths.length).toBeGreaterThan(3)
   })
 

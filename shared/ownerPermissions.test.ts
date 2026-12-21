@@ -78,6 +78,7 @@ describe('defaultPermissionsForRole', () => {
 
 describe('OWNER_NAV_PERMISSIONS', () => {
   it('maps owner routes to permissions', () => {
+    expect(OWNER_NAV_PERMISSIONS['/owner/bookings']).toBe('calendar')
     expect(OWNER_NAV_PERMISSIONS['/owner/finance']).toBe('finance')
     expect(OWNER_NAV_PERMISSIONS['/owner/crm']).toBe('crm')
     expect(OWNER_NAV_PERMISSIONS['/owner/settings']).toBe('settings')
