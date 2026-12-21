@@ -5,7 +5,7 @@ const { formatDate } = useFormatters()
 const sport = ref('')
 
 const { data, pending } = await useFetch('/api/news', {
-  query: computed(() => ({ limit: 200, sport: sport.value || undefined })),
+  query: computed(() => ({ limit: 1000, sport: sport.value || undefined })),
   lazy: true,
 })
 
