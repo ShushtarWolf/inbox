@@ -18,7 +18,6 @@ type CoachRailItem = {
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
-const { formatCurrency } = useFormatters()
 const { pilotNoCoach } = usePilotFlags()
 
 const { data: coaches } = await useFetch<CoachRailItem[]>('/api/coaches', {

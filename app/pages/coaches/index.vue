@@ -9,7 +9,7 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
-const { formatCurrency, formatNumber } = useFormatters()
+const { formatNumber } = useFormatters()
 const showFilters = ref(false)
 
 const filters = reactive({
@@ -185,7 +185,6 @@ useHead(() => ({
                 </p>
                 <p class="canva-court-card-meta">{{ coachMeta(c) }}</p>
                 <p v-if="c.specialties?.length" class="canva-court-card-desc">{{ formatSpecialties(c.specialties) }}</p>
-                <p class="canva-court-card-price">{{ formatCurrency(c.sessionPrice) }}</p>
               </div>
               <span class="canva-court-card-cta">{{ t('home.coachCta') }}</span>
             </div>
