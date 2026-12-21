@@ -51,9 +51,10 @@ const rangeHint = computed(() => {
 
 const rangeComplete = computed(() => Boolean(start.value && end.value))
 
-// FA range calendar needs a bound start for v-model; use today placeholder until set
+// Keep the real start. A today placeholder made the first tap on another day
+// write only the end, because the calendar model was already "today".
 const calendarStart = computed({
-  get: () => start.value || end.value || new Date().toISOString().slice(0, 10),
+  get: () => start.value,
   set: (value: string) => {
     start.value = value
   },

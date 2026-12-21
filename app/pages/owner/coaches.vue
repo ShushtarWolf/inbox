@@ -14,7 +14,7 @@ type AffiliatedCoach = {
 }
 
 const { t } = useI18n()
-const { formatPhone, formatCurrency } = useFormatters()
+const { formatPhone } = useFormatters()
 const { fetchErrorMessage } = useFetchError()
 
 const { data, pending, error, refresh } = await useAuthedFetch<AffiliatedCoach[]>('/api/owner/coaches/affiliated')
@@ -24,7 +24,6 @@ const showModal = ref(false)
 const step = ref<'form' | 'otp'>('form')
 const invitePhone = ref('')
 const inviteName = ref('')
-const inviteClubPrice = ref('')
 const otpCode = ref('')
 const inviteError = ref('')
 const inviteSuccess = ref('')
@@ -39,7 +38,6 @@ function openAdd() {
   step.value = 'form'
   invitePhone.value = ''
   inviteName.value = ''
-  inviteClubPrice.value = ''
   otpCode.value = ''
   inviteError.value = ''
   inviteSuccess.value = ''
@@ -71,7 +69,6 @@ async function submitInvite() {
         body: {
           phone: invitePhone.value,
           name: inviteName.value,
-          clubSessionPrice: inviteClubPrice.value.trim() || undefined,
         },
       })
       lastMode.value = res.mode
@@ -150,10 +147,6 @@ async function submitInvite() {
             <p v-if="row.phone" class="mt-0.5 text-xs text-brand-gray-600">
               <bdi dir="ltr">{{ formatPhone(row.phone) }}</bdi>
             </p>
-            <p v-if="row.clubSessionPrice != null" class="mt-1 text-xs text-brand-gray-600">
-              {{ t('owner.coachesPage.clubPrice') }}:
-              <span class="tabular-nums font-bold text-brand-navy">{{ formatCurrency(row.clubSessionPrice) }}</span>
-            </p>
           </div>
           <div class="text-end text-xs">
             <span
@@ -197,16 +190,9 @@ async function submitInvite() {
               autocomplete="tel"
             >
           </AppFormField>
-          <AppFormField :label="t('owner.coachesPage.clubPriceOptional')">
-            <input
-              v-model="inviteClubPrice"
-              type="text"
-              inputmode="numeric"
-              class="canva-input w-full"
-              dir="ltr"
-              :placeholder="t('owner.coachesPage.clubPricePlaceholder')"
-            >
-          </AppFormField>
+          <p class="text-start text-xs text-brand-gray-600">
+            {{ t('owner.coachesPage.inviteNoPrice') }}
+          </p>
           <p class="text-start text-xs text-brand-gray-600">
             {{ t('owner.coachesPage.otpHint') }}
           </p>

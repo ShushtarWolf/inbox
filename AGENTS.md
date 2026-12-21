@@ -33,6 +33,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |
+| — | `owner-club-coach-package.spec.ts` | Club coach by mobile, package picker, court + club profit + coach wage, optional unpaid seat |
 
 ## Deploy and data
 

@@ -50,6 +50,34 @@ describe('per-session court + coach fees', () => {
   })
 })
 
+describe('fixed club profit on the seat price', () => {
+  const pkg = {
+    courtFee: 200_000,
+    discount: 50_000,
+    clubProfit: 250_000,
+    coachFee: 100_000,
+    price: 0,
+  }
+
+  it('adds court after discount, club profit, and coach wage', () => {
+    expect(packageListSeatPricePerSession(pkg)).toBe(500_000)
+    expect(packageListSeatPrice(pkg, 2)).toBe(1_000_000)
+  })
+
+  it('keeps club profit when a student percent reduces only the court share', () => {
+    expect(packageListSeatPriceWithMembershipDiscount(pkg, 1, 50)).toBe(425_000)
+  })
+
+  it('treats a missing club profit as zero so older packages keep the same price', () => {
+    expect(packageListSeatPricePerSession({
+      courtFee: 200_000,
+      coachFee: 50_000,
+      discount: 0,
+      price: 0,
+    })).toBe(250_000)
+  })
+})
+
 describe('resolveOwnerPackageSeatPrice', () => {
   const pkg = { courtFee: 200_000, coachFee: 50_000, discount: 0, price: 0 }
 
