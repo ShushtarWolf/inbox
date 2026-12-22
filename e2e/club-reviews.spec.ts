@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { gotoAthletePastBookingCard } from './helpers/athlete-bookings-history.ts'
 import { loginAthleteViaApi } from './helpers/phone-otp.ts'
 
 const MOBILE = { width: 390, height: 844 }
@@ -23,8 +24,7 @@ for (const viewport of [MOBILE, DESKTOP] as const) {
 
     test('athlete sees review prompt on past booking when eligible', async ({ page }) => {
       await loginAthleteViaApi(page)
-      await page.goto('/athlete/bookings', { waitUntil: 'networkidle' })
-      await page.getByRole('button', { name: 'گذشته' }).click()
+      await gotoAthletePastBookingCard(page)
       const reviewBtn = page.getByRole('button', { name: 'امتیاز به این باشگاه' }).first()
       await expect(reviewBtn).toBeVisible({ timeout: 30_000 })
     })
