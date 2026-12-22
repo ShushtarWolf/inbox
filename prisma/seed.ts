@@ -2,6 +2,7 @@ import { PrismaClient, SlotDisplayStatus } from '@prisma/client'
 import { hashSecret } from '../server/utils/password.ts'
 import { formatHour, hourEnd, todayDateStr } from '../server/utils/slots.ts'
 import { toFaDigits } from '../shared/courtBulk.ts'
+import { demoAthleteReviewBookingDate } from '../shared/demoAthleteReviewSeedDate.ts'
 import { addDaysToIsoDate } from '../shared/localDate.ts'
 import { productionDemoSeedMessage, shouldRefuseProductionDemoSeed } from '../shared/seedSafety.ts'
 import { IUST_STUDENT_DISCOUNT_PERCENT } from '../shared/studentVerification.ts'
@@ -773,7 +774,7 @@ async function main() {
   const athleteReviewSlot = await prisma.slot.create({
     data: {
       courtId: demoCourt.id,
-      date: addDaysToIsoDate(today, -14),
+      date: demoAthleteReviewBookingDate(today),
       startTime: '11:00',
       endTime: '12:00',
       price: demoCourt.price,

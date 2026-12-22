@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { gotoAthletePastBookingCard } from './helpers/athlete-bookings-history.ts'
 import { loginAthleteViaApi } from './helpers/phone-otp.ts'
 import {
   MODAL_SCROLL_VIEWPORTS,
@@ -199,10 +200,7 @@ async function openAdminApplicationSheet(page: Page) {
 
 async function openAthleteBookingDetail(page: Page) {
   await loginAthleteViaApi(page)
-  await page.goto('/athlete/bookings', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'گذشته' }).click()
-  const card = page.locator('.canva-history-card').first()
-  await expect(card).toBeVisible({ timeout: 30_000 })
+  const card = await gotoAthletePastBookingCard(page)
   await card.click()
   await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
 }
