@@ -20,8 +20,14 @@ export default defineEventHandler(async (event) => {
       summaryFa: true,
       sourceName: true,
       publishedAt: true,
+      imageUrl: true,
     },
   })
 
-  return { items }
+  return {
+    items: items.map((item) => ({
+      ...item,
+      imageUrl: item.imageUrl || null,
+    })),
+  }
 })

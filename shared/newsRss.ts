@@ -1,8 +1,11 @@
+import { extractNewsImageFromFeedBlock, publicNewsImageUrl } from './newsImage.ts'
+
 export type NewsFeedItem = {
   title: string
   url: string
   summary: string
   publishedAt: Date | null
+  imageUrl: string | null
 }
 
 function decodeXml(value: string): string {
@@ -72,6 +75,7 @@ export function parseNewsFeed(xml: string): NewsFeedItem[] {
       url,
       summary: summary.slice(0, 1200),
       publishedAt,
+      imageUrl: extractNewsImageFromFeedBlock(block, url),
     })
   }
   return items
@@ -94,6 +98,7 @@ export function parseVarzesh3News(payload: string): NewsFeedItem[] {
         url,
         summary: summary.slice(0, 1200),
         publishedAt,
+        imageUrl: publicNewsImageUrl(String(row.picture || '')),
       })
     }
     return items
