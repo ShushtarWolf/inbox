@@ -836,7 +836,7 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
 </script>
 
 <template>
-  <div class="season-wiz mx-auto max-w-[920px] space-y-4 px-4 py-4 pb-24">
+  <div class="season-wiz mx-auto max-w-[920px] space-y-4 px-4 py-4">
     <CanvaSubpageHeader to="/owner/calendar" :title="t('owner.seasonPage.title')" />
 
     <p
@@ -1048,19 +1048,21 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
         <div
           v-for="(rule, ruleIndex) in rules"
           :key="rule.id"
-          class="season-wiz-rule relative space-y-3 border border-[#ECE9E4] bg-white p-4 pt-5"
+          class="season-wiz-rule space-y-3 border border-[#ECE9E4] bg-white p-4"
         >
-          <p class="text-sm font-extrabold text-brand-navy">
-            {{ t('owner.seasonPage.sessionRuleN', { n: formatFaDigits(String(ruleIndex + 1)) }) }}
-          </p>
-          <button
-            v-if="rules.length > 1"
-            type="button"
-            class="absolute top-4 end-4 text-xs font-bold text-[#8C8A84] bg-[#F5F3EF] px-3 py-1"
-            @click="removeRule(rule.id)"
-          >
-            {{ t('common.remove') }}
-          </button>
+          <div class="season-wiz-rule-head flex items-start justify-between gap-3">
+            <p class="min-w-0 text-sm font-extrabold text-brand-navy">
+              {{ t('owner.seasonPage.sessionRuleN', { n: formatFaDigits(String(ruleIndex + 1)) }) }}
+            </p>
+            <button
+              v-if="rules.length > 1"
+              type="button"
+              class="season-wiz-rule-remove shrink-0 text-xs font-bold text-[#8C8A84] bg-[#F5F3EF] px-3 py-1"
+              @click="removeRule(rule.id)"
+            >
+              {{ t('common.remove') }}
+            </button>
+          </div>
           <div>
             <p class="mb-2 text-xs font-bold text-[#55534E]">{{ t('owner.packagesPage.weekdays') }}</p>
             <div class="flex flex-wrap gap-2">
@@ -1696,5 +1698,20 @@ const phoneSmsHint = computed(() => t('owner.seasonPage.phoneSmsHint'))
 }
 .season-wiz-btn-ghost:hover:not(:disabled) {
   background: #F1EFEA;
+}
+.season-wiz-rule-head {
+  min-height: 2rem;
+}
+.season-wiz-rule-remove {
+  border-radius: 0;
+}
+@media (max-width: 430px) {
+  .season-wiz {
+    padding-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 1.5rem);
+    scroll-padding-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 1rem);
+  }
+  .season-wiz-actions {
+    scroll-margin-bottom: calc(var(--sz-tab-bar-height) + var(--sz-safe-bottom) + 0.75rem);
+  }
 }
 </style>
