@@ -73,44 +73,44 @@ test.describe('owner sheet scroll (IB-82 / IB-89)', () => {
     })
 
     const beforeScroll = await page.evaluate(() => {
-      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      const body = document.querySelector('.popup-redesign-body') as HTMLElement | null
       const marker = document.querySelector('[data-test-tall-pad]') as HTMLElement | null
-      const dialogRect = dialog?.getBoundingClientRect()
+      const bodyRect = body?.getBoundingClientRect()
       const markerRect = marker?.getBoundingClientRect()
       return {
-        dialogOverflow: dialog ? getComputedStyle(dialog).overflowY : '',
-        scrollable: dialog ? dialog.scrollHeight > dialog.clientHeight + 4 : false,
-        markerBelowFold: markerRect && dialogRect ? markerRect.bottom > dialogRect.bottom - 4 : false,
+        bodyOverflow: body ? getComputedStyle(body).overflowY : '',
+        scrollable: body ? body.scrollHeight > body.clientHeight + 4 : false,
+        markerBelowFold: markerRect && bodyRect ? markerRect.bottom > bodyRect.bottom - 4 : false,
       }
     })
 
-    expect(beforeScroll.dialogOverflow).toMatch(/auto|scroll/)
+    expect(beforeScroll.bodyOverflow).toMatch(/auto|scroll/)
     expect(beforeScroll.scrollable).toBe(true)
     expect(beforeScroll.markerBelowFold).toBe(true)
 
     await page.evaluate(() => {
-      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (dialog) dialog.scrollTop = dialog.scrollHeight
+      const body = document.querySelector('.popup-redesign-body') as HTMLElement | null
+      if (body) body.scrollTop = body.scrollHeight
     })
     await page.waitForTimeout(100)
 
     const afterScroll = await page.evaluate(() => {
-      const dialog = document.querySelector('.canva-sheet-dialog') as HTMLElement | null
+      const body = document.querySelector('.popup-redesign-body') as HTMLElement | null
       const marker = document.querySelector('[data-test-tall-pad]') as HTMLElement | null
-      const dialogRect = dialog?.getBoundingClientRect()
+      const bodyRect = body?.getBoundingClientRect()
       const markerRect = marker?.getBoundingClientRect()
-      const atScrollEnd = dialog
-        ? dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 4
+      const atScrollEnd = body
+        ? body.scrollTop + body.clientHeight >= body.scrollHeight - 4
         : false
       return {
-        dialogScrollTop: dialog?.scrollTop ?? 0,
+        bodyScrollTop: body?.scrollTop ?? 0,
         atScrollEnd,
         markerReachable: Boolean(
-          markerRect && dialogRect && markerRect.bottom <= dialogRect.bottom + 2,
+          markerRect && bodyRect && markerRect.bottom <= bodyRect.bottom + 2,
         ),
       }
     })
-    expect(afterScroll.dialogScrollTop).toBeGreaterThan(8)
+    expect(afterScroll.bodyScrollTop).toBeGreaterThan(8)
     expect(afterScroll.atScrollEnd).toBe(true)
     expect(afterScroll.markerReachable).toBe(true)
   })

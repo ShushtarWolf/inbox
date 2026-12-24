@@ -44,7 +44,7 @@ test.describe('owner desk pay confirm', () => {
     await page.locator('#owner-reserve-guest-name').fill('تست')
     await page.locator('#owner-reserve-guest-family').fill('مهمان')
     await page.evaluate(() => {
-      const panel = document.querySelector('.canva-owner-slot-modal .venus-modal-panel') as HTMLElement | null
+      const panel = document.querySelector('.canva-owner-slot-modal .venus-modal-panel-body, .canva-owner-slot-modal .venus-modal-panel') as HTMLElement | null
       if (panel && panel.scrollHeight > panel.clientHeight + 4) {
         panel.scrollTop = panel.scrollHeight - panel.clientHeight
       }
@@ -61,15 +61,26 @@ test.describe('owner desk pay confirm', () => {
     const metrics = await page.evaluate(() => {
       const overlayEl = document.querySelector('[data-app-modal-overlay]') as HTMLElement | null
       const mobileEl = document.getElementById('owner-reserve-guest-mobile')
+      const submit = [...document.querySelectorAll('button')].find((btn) => (btn.textContent || '').includes('ثبت رزرو'))
+      const mobileRect = mobileEl?.getBoundingClientRect()
+      const submitRect = submit?.getBoundingClientRect()
       return {
         overlayScrollTop: overlayEl?.scrollTop ?? 0,
-        mobileTop: mobileEl?.getBoundingClientRect().top ?? 0,
+        mobileTop: mobileRect?.top ?? 0,
+        mobileBottom: mobileRect?.bottom ?? 0,
+        submitTop: submitRect?.top ?? 0,
+        submitBottom: submitRect?.bottom ?? 0,
+        viewportHeight: window.innerHeight,
       }
     })
     expect(metrics.overlayScrollTop).toBeLessThan(8)
     await expect(mobile).toBeVisible()
     expect(metrics.mobileTop).toBeGreaterThan(8)
-    expect(metrics.mobileTop).toBeLessThan(480)
+    // Redesign chrome places the phone field lower than the old 480px layout
+    // bound. The focused field must still sit fully above the pinned reserve
+    // CTA, and that CTA must stay inside the viewport.
+    expect(metrics.mobileBottom).toBeLessThanOrEqual(metrics.submitTop)
+    expect(metrics.submitBottom).toBeLessThanOrEqual(metrics.viewportHeight + 1)
   })
 
   test('desk percent focus does not scroll the modal overlay (IB-81)', async ({ page }) => {

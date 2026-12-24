@@ -252,9 +252,16 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const appBody = field.closest('.app-modal-body-sheet') as HTMLElement | null
 
   if (redesignBody) {
-    const { overflowY } = getComputedStyle(redesignBody)
-    if (overflowY === 'auto' || overflowY === 'scroll' || redesignBody.scrollHeight > redesignBody.clientHeight + 2) {
-      return redesignBody
+    // Reserve / checkout sheets pin the footer and scroll an inner body.
+    // The redesign wrapper is overflow:hidden there, so focusing a field must
+    // scroll the inner surface or the field stays under the keyboard.
+    const innerScrollers = [
+      field.closest('.venus-modal-panel-body'),
+      field.closest('.canva-confirm-book .canva-auth-body'),
+    ].filter((el): el is HTMLElement => el instanceof HTMLElement && redesignBody.contains(el))
+    for (const inner of innerScrollers) {
+      const { overflowY } = getComputedStyle(inner)
+      if (overflowY === 'auto' || overflowY === 'scroll') return inner
     }
     return redesignBody
   }
