@@ -439,6 +439,7 @@ onUnmounted(() => {
         <div
           class="relative z-[1] flex min-h-0 w-full flex-1 justify-center"
           :class="sheet ? 'min-h-0 items-end sm:items-center' : 'items-center'"
+          :data-app-modal-sheet-shell="sheet ? '' : undefined"
         >
           <div
             ref="dialogRef"

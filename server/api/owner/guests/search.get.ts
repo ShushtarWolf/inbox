@@ -1,5 +1,6 @@
 import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { buildGuestSearchHit, type GuestSearchHit } from '#shared/guestSearch.ts'
+import { dedupeGuestSearchHits } from '#shared/guestSearchDedupe.ts'
 import {
   guestSearchDbContainsNeedles,
   guestSearchPhoneContainsNeedles,
@@ -206,7 +207,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const guests = [...map.values()]
+  const guests = dedupeGuestSearchHits([...map.values()])
     .filter((item) => item.name || item.mobile)
     .slice(0, limit)
 

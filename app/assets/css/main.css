@@ -2644,13 +2644,27 @@
    * Overlay padding lifts the sheet above the keyboard; do not also shrink the dialog
    * with --app-vv-height (double accounting caused IB-45 layout jumps).
    */
+  /*
+   * IB-111: bottom-anchored sheets stay behind the iOS keyboard (huge dark gap on top).
+   * Pin the sheet near the top of the layout viewport and cap height with --app-vv-height.
+   */
+  @media (max-width: 639px) {
+    html[data-app-keyboard='open'] [data-app-modal-overlay]:has(.canva-sheet-dialog) [data-app-modal-sheet-shell] {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+  }
   html[data-app-keyboard='open'] [data-app-modal-overlay]:has(.canva-sheet-dialog) {
     overflow: hidden;
-    padding-top: 0.25rem;
-    padding-bottom: calc(var(--app-keyboard-inset, 0px) + 0.25rem);
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-bottom: 0.25rem;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog {
-    max-height: 100%;
+    max-height: min(
+      100%,
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    );
     margin-top: 0;
   }
   html[data-app-keyboard='open'] .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
