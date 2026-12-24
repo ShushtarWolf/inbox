@@ -783,11 +783,10 @@ const selectedCoach = computed(() => {
         <div class="space-y-2">
           <OwnerPackageSectionHeading :title="t('owner.packagesPage.coachesSection')" />
           <div v-if="form.coach" class="space-y-2">
-            <div>
+            <AppFormField :label="t('owner.packagesPage.coach')">
               <select
                 v-model="form.coach.coachId"
                 class="canva-input w-full"
-                :aria-label="t('owner.packagesPage.coach')"
                 :disabled="coachesPending"
               >
                 <option value="">{{ t('owner.packagesPage.coachPick') }}</option>
@@ -808,7 +807,7 @@ const selectedCoach = computed(() => {
               >
                 {{ t('owner.packagesPage.coachEmpty') }}
               </p>
-            </div>
+            </AppFormField>
             <AppFormField :label="t('owner.packagesPage.coachFeeShort')" numeric>
               <AppNumericInput
                 :model-value="form.coach.coachFee"
