@@ -80,5 +80,6 @@ test.describe('IB-96 owner packages create form', () => {
     const dayChip = sheet.getByRole('button', { name: 'پ', exact: true })
     await dayChip.click()
     await expect(sheet.locator('[data-app-time-select]').first()).toBeVisible()
+    await expect(sheet.getByText('مرحله ۱ از ۳')).toBeVisible()
   })
 })

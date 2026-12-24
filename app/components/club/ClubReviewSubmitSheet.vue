@@ -60,45 +60,43 @@ async function submit() {
 <template>
   <AppModal
     :open="open"
-    patterned
+    popup-redesign
     sheet
-    close-icon
     max-width-class="canva-phone-shell max-w-sm"
     :title="t('reviews.submitTitle')"
+    :subtitle="clubName"
     @close="emit('close')"
   >
-    <div class="canva-auth-body space-y-4 px-5 pb-[max(1.5rem,var(--sz-safe-bottom))] pt-2">
-      <p class="text-sm text-brand-gray-600 text-start">
-        {{ clubName }}
-      </p>
+    <div class="space-y-4 text-start">
       <p v-if="hintKey" class="text-sm text-brand-gray-600 text-start">
         {{ t(hintKey) }}
       </p>
       <template v-else>
-        <div class="space-y-2 text-start">
-          <p class="text-sm font-bold text-brand-navy">{{ t('reviews.ratingLabel') }}</p>
+        <div class="popup-redesign-stars-wrap">
           <ClubReviewStars v-model="rating" :label="t('reviews.ratingLabel')" />
         </div>
         <label class="block space-y-2 text-start">
           <span class="text-sm font-bold text-brand-navy">{{ t('reviews.bodyOptionalLabel') }}</span>
           <textarea
             v-model="body"
-            class="w-full border border-brand-gray-200 bg-white p-3 text-sm text-brand-navy"
-            rows="4"
+            class="popup-redesign-review-text w-full border border-brand-gray-200 bg-white p-3 text-sm text-brand-navy"
+            rows="3"
             :placeholder="t('reviews.bodyPlaceholder')"
           />
         </label>
         <p v-if="error" role="alert" class="text-sm text-brand-primary text-start">{{ error }}</p>
-        <button
-          type="button"
-          class="canva-gate-btn-primary w-full"
-          :class="{ 'canva-cta-busy': pending }"
-          :disabled="pending || eligibilityCode !== 'eligible' || !bookingId"
-          @click="submit"
-        >
-          {{ pending ? t('common.loading') : t('reviews.submit') }}
-        </button>
       </template>
     </div>
+    <template v-if="!hintKey" #footer>
+      <button
+        type="button"
+        class="canva-gate-btn-primary w-full"
+        :class="{ 'canva-cta-busy': pending }"
+        :disabled="pending || eligibilityCode !== 'eligible' || !bookingId"
+        @click="submit"
+      >
+        {{ pending ? t('common.loading') : t('reviews.submit') }}
+      </button>
+    </template>
   </AppModal>
 </template>

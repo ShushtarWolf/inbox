@@ -4375,6 +4375,17 @@ const payConfirmDateHeading = computed(() => {
   return `${weekdayLabel.value} ${formatNumber(j.jd)} ${PERSIAN_MONTHS[j.jm - 1]}`
 })
 
+const reserveSummaryTitle = computed(() => {
+  const courts = uniqueOrdered(slotsForReserve().map((slot) => slotCourtName(slot)).filter(Boolean))
+  const court = courts.join(locale.value === 'fa' ? ' و ' : ' & ')
+  return court ? `${payConfirmDateHeading.value} · ${court}` : payConfirmDateHeading.value
+})
+
+const reserveSummaryTime = computed(() => {
+  const ranges = slotsForReserve().map((slot) => formatTimeRange(slot.startTime, slot.endTime))
+  return uniqueOrdered(ranges).join(' · ')
+})
+
 const payConfirmCostLines = computed(() => {
   const lines: Array<{ label: string; amount: number }> = []
   const recurring = pendingRecurringPay.value
@@ -5208,13 +5219,18 @@ onMounted(() => {
 
     <AppModal
       :open="showMenu"
-      patterned
+      :patterned="activePanel !== 'reserve'"
+      :popup-redesign="activePanel === 'reserve'"
+      :redesign-wide="activePanel === 'reserve'"
+      :redesign-tall="activePanel === 'reserve'"
+      :show-back="activePanel === 'reserve'"
       sheet
-      :title="slotModalTitle"
-      :hide-title-bar="activePanel === 'reserve' || activePanel === 'payConfirm'"
+      :title="activePanel === 'reserve' ? reserveMenuLabel() : slotModalTitle"
+      :hide-title-bar="activePanel === 'payConfirm'"
       :aria-label="activePanel === 'reserve' ? reserveMenuLabel() : slotModalTitle"
       max-width-class="canva-owner-slot-modal"
       @close="closeMenu"
+      @back="backToMenu"
     >
       <div class="venus-modal-shell min-h-0 flex-1">
         <div v-if="activePanel === 'detail'" class="venus-modal-panel !border-0">
@@ -5690,13 +5706,6 @@ onMounted(() => {
 
         <div v-if="activePanel === 'reserve'" class="venus-modal-panel !border-0">
           <div class="venus-modal-panel-header !border-0 !pb-1 !pt-2">
-            <AppBackButton class="canva-sheet-back-pos" @click="backToMenu" />
-            <div class="canva-reserve-head mt-1">
-              <h3 class="canva-reserve-title">
-                <AppIcon name="person_add" size="sm" class="text-brand-primary" />
-                {{ reserveMenuLabel() }}
-              </h3>
-            </div>
             <div v-if="isNewReservation()" class="canva-reserve-head-links">
               <button
                 v-if="selectedSlotIds.length || slotsForReserve().length > 1"
@@ -5735,15 +5744,15 @@ onMounted(() => {
                 {{ t('owner.addNote') }}
               </button>
             </div>
-            <div v-if="slotsForReserve().length" class="mt-1 flex flex-wrap justify-start gap-1 text-xs font-bold text-brand-gray-600">
-              <span
-                v-for="slot in slotsForReserve()"
-                :key="slot.id"
-                class="bg-brand-lavender px-2 py-0.5"
-                style="border-radius: var(--sz-canva-radius);"
-              >
-                {{ slotCellLabel(slot) }}
-              </span>
+            <div v-if="slotsForReserve().length" class="popup-redesign-summary popup-redesign-reserve-summary">
+              <div class="popup-redesign-summary-dt" aria-hidden="true">
+                <b>{{ formatNumber(isoToJalaali(date).jd) }}</b>
+                <small>{{ PERSIAN_MONTHS[isoToJalaali(date).jm - 1] }}</small>
+              </div>
+              <div class="popup-redesign-summary-tx">
+                <b>{{ reserveSummaryTitle }}</b>
+                <small><bdi dir="ltr" class="tabular-nums">{{ reserveSummaryTime }}</bdi></small>
+              </div>
             </div>
           </div>
           <form class="venus-modal-panel-body venus-form-stack !pt-1" @submit.prevent="isNewReservation() ? openPayConfirm() : doReserve()">
@@ -5799,7 +5808,7 @@ onMounted(() => {
                   :aria-expanded="guestSearchOpen && guestSearchSource === 'mobile'"
                   aria-autocomplete="list"
                   aria-controls="owner-reserve-guest-suggestions-mobile"
-                  :placeholder="t('owner.guestMobile')"
+                  placeholder="۰۹xxxxxxxxx"
                   @input="onGuestMobileInput"
                   @focus="onGuestMobileInput"
                   @blur="closeGuestSearchSoon"
@@ -5815,26 +5824,22 @@ onMounted(() => {
             </AppFormField>
 
             <div v-if="!pilotNoCoach">
-              <p class="mb-2 text-xs font-bold text-brand-gray-600">{{ t('owner.sessionType') }}</p>
-              <div class="canva-session-radios">
-                <label class="canva-settings-radio">
-                  <span class="canva-settings-radio-box" :class="sessionType === 'free' ? 'canva-settings-radio-box-on' : ''" />
-                  <input v-model="sessionType" type="radio" value="free" class="sr-only">
-                  <span>{{ t('owner.sessionTypeFree') }}</span>
-                </label>
-                <label class="canva-settings-radio">
-                  <span class="canva-settings-radio-box" :class="sessionType === 'coach' ? 'canva-settings-radio-box-on' : ''" />
-                  <input v-model="sessionType" type="radio" value="coach" class="sr-only">
-                  <span>{{ t('owner.sessionTypeCoach') }}</span>
-                  <span
-                    v-if="sessionType === 'coach'"
-                    class="canva-session-coach-chip"
-                    aria-hidden="true"
-                  >
-                    <AppIcon name="sports" size="sm" />
-                    {{ t('owner.sessionTypeCoach') }}
-                  </span>
-                </label>
+              <p class="popup-redesign-lbl">{{ t('owner.sessionType') }}</p>
+              <div class="popup-redesign-seg" role="radiogroup" :aria-label="t('owner.sessionType')">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="sessionType === 'free'"
+                  :class="{ 'is-on': sessionType === 'free' }"
+                  @click="sessionType = 'free'"
+                >{{ t('owner.sessionTypeFree') }}</button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="sessionType === 'coach'"
+                  :class="{ 'is-on': sessionType === 'coach' }"
+                  @click="sessionType = 'coach'"
+                >{{ t('owner.sessionTypeCoach') }}</button>
               </div>
               <AppFormField
                 v-if="sessionType === 'coach'"

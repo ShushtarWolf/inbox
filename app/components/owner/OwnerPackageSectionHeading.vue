@@ -8,7 +8,7 @@ defineProps<{
 <template>
   <div class="space-y-1">
     <p
-      class="border-s-2 border-[#c41e1e] ps-2 text-sm font-bold text-brand-navy"
+      class="owner-package-section-heading border-s-2 border-[#c41e1e] ps-2 text-sm font-bold text-brand-navy"
     >
       {{ title }}
     </p>

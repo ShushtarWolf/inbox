@@ -37,8 +37,8 @@ const showModal = ref(false)
 const editing = ref<EquipmentItem | null>(null)
 const modalCategory = ref<EquipmentCategory>('CLUB')
 const modalName = ref('')
-const modalPrice = ref(0)
-const modalQuantity = ref(1)
+const modalPrice = ref<number | null>(0)
+const modalQuantity = ref<number | null>(1)
 const saving = ref(false)
 const modalError = ref('')
 const deleteTarget = ref<EquipmentItem | null>(null)
@@ -73,8 +73,8 @@ function quantityFieldHint() {
 function openAdd(category: EquipmentCategory) {
   editing.value = null
   modalCategory.value = category
-  modalName.value = t('owner.equipmentsPage.newItem')
-  modalPrice.value = 0
+  modalName.value = ''
+  modalPrice.value = null
   modalQuantity.value = 1
   modalError.value = ''
   showModal.value = true
@@ -206,35 +206,24 @@ async function confirmDelete() {
     <AppModal
       :open="showModal"
       sheet
-      patterned
+      popup-redesign
       :title="editing ? t('owner.equipmentsPage.editTitle') : t('owner.equipmentsPage.addTitle')"
       max-width-class="canva-phone-shell max-w-sm"
       @close="closeModal"
     >
-      <div class="venus-form-stack p-4">
+      <div class="venus-form-stack">
         <AppFormField :label="t('owner.equipmentsPage.itemName')">
           <input v-model="modalName" class="neo-input" :dir="locale === 'fa' ? 'auto' : 'ltr'" />
         </AppFormField>
         <AppFormField v-if="modalCategory !== 'CLUB'" :label="t('owner.equipmentsPage.price')" numeric>
-          <AppNumericInput v-model="modalPrice" :min="0" />
+          <AppNumericInput v-model="modalPrice" :min="0" persian />
           <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.equipmentsPage.priceHint') }}</p>
         </AppFormField>
         <AppFormField v-if="modalCategory !== 'CLUB'" :label="quantityFieldLabel()" numeric>
-          <AppNumericInput v-model="modalQuantity" :min="1" :max="999" />
-          <p class="mt-1 text-xs text-brand-gray-600">{{ quantityFieldHint() }}</p>
+          <AppNumericInput v-model="modalQuantity" :min="1" :max="999" persian />
+          <p class="mt-1 text-xs text-brand-gray-600 popup-redesign-equip-hint">{{ quantityFieldHint() }}</p>
         </AppFormField>
         <p v-if="modalError" class="venus-alert-error">{{ modalError }}</p>
-        <button
-          type="button"
-          class="canva-black-cta"
-          :disabled="saving || !modalName.trim()"
-          @click="saveItem"
-        >
-          {{ saving ? t('common.loading') : t('common.save') }}
-        </button>
-        <button type="button" class="canva-gate-btn-secondary" @click="closeModal">
-          {{ t('common.close') }}
-        </button>
         <button
           v-if="editing"
           type="button"
@@ -244,14 +233,28 @@ async function confirmDelete() {
           {{ t('common.delete') }}
         </button>
       </div>
+      <template #footer>
+        <button
+          type="button"
+          class="canva-gate-btn-primary"
+          :disabled="saving || !modalName.trim()"
+          @click="saveItem"
+        >
+          {{ saving ? t('common.loading') : t('common.save') }}
+        </button>
+        <button type="button" class="canva-gate-btn-secondary" @click="closeModal">
+          {{ t('common.close') }}
+        </button>
+      </template>
     </AppModal>
 
     <CanvaConfirmSheet
       :open="Boolean(deleteTarget)"
-      :title="t('common.delete')"
+      popup-redesign
+      :title="t('owner.equipmentsPage.deleteTitle')"
       :body="t('owner.equipmentsPage.confirmDelete')"
       :confirm-label="t('common.delete')"
-      :dismiss-label="t('common.close')"
+      :dismiss-label="t('common.cancel')"
       :pending="deletePending"
       danger
       @confirm="confirmDelete"
