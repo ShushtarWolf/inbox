@@ -2653,7 +2653,7 @@
     max-height: 100%;
     margin-top: 0;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .app-modal-body-sheet {
     @apply flex-none overflow-visible;
     min-height: 0;
   }
@@ -2669,62 +2669,62 @@
    * longer squeeze the inputs to ~0px and the footer cannot cover fields.
    */
   /* Any sheet with venus-modal-panel — same compact single-scroll when keyboard is up */
-  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .venus-modal-panel {
     @apply block overflow-y-auto overscroll-contain;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-panel-body {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .venus-modal-panel-body {
     @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .venus-modal-footer {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .venus-modal-footer {
     position: static;
   }
 
   /* Athlete checkout — one scroller: .canva-auth-body; header + pay footer stay pinned (IB-85 / IB-82). */
   @media (max-width: 639px) {
-    .canva-sheet-dialog:has(.canva-confirm-book) {
+    .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) {
       @apply flex min-h-0 max-h-full w-full flex-1 flex-col overflow-hidden;
     }
-    .canva-sheet-dialog:has(.canva-confirm-book) > div {
+    .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) > div {
       @apply flex min-h-0 flex-1 flex-col overflow-hidden;
     }
-    .canva-sheet-dialog:has(.canva-confirm-book) .app-modal-body-sheet {
+    .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) .app-modal-body-sheet {
       @apply flex min-h-0 flex-1 flex-col overflow-visible;
     }
-    .canva-sheet-dialog .canva-confirm-book {
+    .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book {
       @apply flex min-h-0 flex-1 flex-col overflow-hidden;
       max-height: none;
     }
-    .canva-sheet-dialog .canva-confirm-book .canva-auth-body {
+    .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book .canva-auth-body {
       @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
     }
-    .canva-sheet-dialog .canva-confirm-book .canva-auth-header,
-    .canva-sheet-dialog .canva-confirm-book .canva-confirm-book-footer {
+    .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book .canva-auth-header,
+    .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book .canva-confirm-book-footer {
       @apply shrink-0;
     }
   }
   /* Discount / keyboard (IB-45): compact single-scroll on the dialog while keyboard is up. */
-  html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) {
     @apply block min-h-0 max-h-full w-full flex-1 overflow-y-auto overscroll-contain;
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) > div {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) > div {
     @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog:has(.canva-confirm-book) .app-modal-body-sheet {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign):has(.canva-confirm-book) .app-modal-body-sheet {
     @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book {
     @apply block overflow-visible;
     max-height: none;
     flex: none;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-auth-body {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book .canva-auth-body {
     @apply flex-none overflow-visible;
   }
-  html[data-app-keyboard='open'] .canva-sheet-dialog .canva-confirm-book .canva-auth-header {
+  html[data-app-keyboard='open'] .canva-sheet-dialog:not(.popup-redesign) .canva-confirm-book .canva-auth-header {
     position: static;
   }
 
@@ -2738,26 +2738,26 @@
       overscroll-behavior: none;
     }
   /* Owner / worker sheets: scroll the dialog; athlete confirm uses :has(.canva-confirm-book) rules above. */
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) {
       @apply block overflow-y-auto overscroll-contain;
       flex: 1 1 auto;
       min-height: 0;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) > div {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) > div {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .app-modal-body-sheet {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-panel {
       @apply block overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel-body {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-panel-body {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-footer {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-footer {
       position: static;
     }
     /* Centered worker modal on phone — drop nested body max-height scroller */
@@ -2776,40 +2776,40 @@
    * clipped under overflow-hidden with no wheel target.
    */
   @media (min-width: 640px) {
-    [data-app-modal-overlay]:has(.canva-sheet-dialog:not(:has(.canva-confirm-book))) {
+    [data-app-modal-overlay]:has(.canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book))) {
       overflow: hidden;
       overscroll-behavior: none;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) {
       @apply block overflow-y-auto overscroll-contain;
       min-height: 0;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) > div {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) > div {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .app-modal-body-sheet {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .app-modal-body-sheet {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-panel {
       @apply block overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-panel-body {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-panel-body {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog:not(:has(.canva-confirm-book)) .venus-modal-footer {
+    .canva-sheet-dialog:not(.popup-redesign):not(:has(.canva-confirm-book)) .venus-modal-footer {
       position: static;
     }
   }
   @media (max-height: 640px) and (min-width: 640px) and (max-width: 1023px) {
-    .canva-sheet-dialog .venus-modal-panel {
+    .canva-sheet-dialog:not(.popup-redesign) .venus-modal-panel {
       @apply block overflow-y-auto overscroll-contain;
     }
-    .canva-sheet-dialog .venus-modal-panel-body {
+    .canva-sheet-dialog:not(.popup-redesign) .venus-modal-panel-body {
       @apply flex-none overflow-visible;
     }
-    .canva-sheet-dialog .venus-modal-footer {
+    .canva-sheet-dialog:not(.popup-redesign) .venus-modal-footer {
       position: static;
     }
   }
@@ -5722,5 +5722,979 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
   select,
   [contenteditable]:not([contenteditable='false']) {
     font-size: 16px !important;
+  }
+}
+
+/* ─── Approved popup redesign (opt-in .popup-redesign only; date picker unchanged) ─── */
+.popup-redesign-overlay {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.popup-redesign.canva-sheet-dialog,
+.popup-redesign.canva-sheet-dialog:not(:has(.canva-confirm-book)),
+.canva-sheet-dialog.popup-redesign {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  width: 100%;
+  max-width: none;
+  max-height: min(
+    calc(100% - 56px),
+    calc(100dvh - 56px),
+    calc(var(--app-vv-height, 100dvh) - 56px)
+  ) !important;
+  margin-top: auto;
+  background: #fff !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-top: 3px solid #c41e1e !important;
+  border-radius: 0 !important;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.18);
+}
+.popup-redesign.canva-sheet-dialog::before,
+.popup-redesign.canva-auth-sheet::before {
+  display: none !important;
+}
+.popup-redesign-grab {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 8px 0 2px;
+}
+.popup-redesign-grab span {
+  width: 40px;
+  height: 4px;
+  background: #cfc9c1;
+  border-radius: 2px;
+}
+.popup-redesign-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid #e8e2da;
+  background: #fff;
+}
+.popup-redesign-head-text {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.popup-redesign-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: #2c2c2a;
+  letter-spacing: 0;
+}
+.popup-redesign-head small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b6b67;
+}
+.popup-redesign-close,
+.popup-redesign-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: #2c2c2a;
+}
+.popup-redesign-close {
+  border: 1px solid #e0dad2;
+  background: #f4efe9;
+}
+.popup-redesign-back {
+  border: 0;
+  background: transparent;
+}
+.popup-redesign-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 18px;
+  background: #fff;
+}
+.popup-redesign-body-beige {
+  background: #fbf8f5;
+}
+.popup-redesign-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #e8e2da;
+  background: #fff;
+}
+.popup-redesign-foot .popup-redesign-foot-row {
+  display: flex;
+  gap: 8px;
+}
+.popup-redesign-foot .popup-redesign-foot-row > * {
+  flex: 1;
+}
+.popup-redesign .canva-auth-photo,
+.popup-redesign-photo {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 96px;
+  min-height: 96px;
+  margin: 0;
+  padding: 12px 16px;
+  background: #2c2c2a center/cover no-repeat;
+  color: #fff;
+}
+.popup-redesign .canva-auth-photo::after,
+.popup-redesign-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(44, 44, 42, 0.15), rgba(44, 44, 42, 0.72));
+  pointer-events: none;
+}
+.popup-redesign .canva-auth-photo > *,
+.popup-redesign-photo > * {
+  position: relative;
+  z-index: 1;
+}
+.popup-redesign .canva-auth-photo-copy b {
+  display: block;
+  font-size: 15px;
+}
+.popup-redesign .canva-auth-photo-copy small {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.popup-redesign-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid #e6dfd6;
+  background: #f4efe9;
+}
+.popup-redesign-summary-dt {
+  flex: none;
+  width: 52px;
+  border: 1px solid #e0dad2;
+  background: #fff;
+  padding: 6px 0;
+  text-align: center;
+}
+.popup-redesign-summary-dt b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.popup-redesign-summary-dt small {
+  display: block;
+  font-size: 11px;
+  color: #6b6b67;
+}
+.popup-redesign-summary-tx {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.popup-redesign-summary-tx b {
+  display: block;
+  font-size: 14px;
+}
+.popup-redesign-summary-tx small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #6b6b67;
+  line-height: 1.7;
+}
+.popup-redesign-otp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.popup-redesign-stars-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.popup-redesign .club-review-stars {
+  justify-content: center !important;
+  gap: 8px !important;
+}
+.popup-redesign .club-review-star {
+  font-size: 34px !important;
+  color: #d9d3cb !important;
+}
+.popup-redesign .club-review-star-on {
+  color: #e0a526 !important;
+}
+.popup-redesign .canva-history-sh-club {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid #e6dfd6;
+  background: #f4efe9;
+}
+.popup-redesign .canva-history-sh-rows {
+  border: 0;
+}
+.popup-redesign .canva-history-sh-row {
+  padding: 11px 0;
+  border-bottom: 1px solid #eee8e1;
+  font-size: 13.5px;
+}
+.popup-redesign .canva-history-sh-row span {
+  color: #6b6b67;
+}
+.popup-redesign .canva-history-sh-total {
+  margin-top: 10px;
+  border: 0;
+  background: #f4efe9;
+  padding: 12px;
+  font-weight: 800;
+}
+.popup-redesign .canva-history-sh-note-ok {
+  border-color: transparent;
+  background: #e6f4ea;
+  color: #1f7a3f;
+}
+.popup-redesign-lbl {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #2c2c2a;
+}
+.popup-redesign-opt {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid #e0dad2;
+  background: #fff;
+  text-align: start;
+  font-size: 14px;
+  color: #2c2c2a;
+}
+.popup-redesign-opt.is-on {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+}
+.popup-redesign-discount-title {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.popup-redesign-discount-title span {
+  color: #c41e1e;
+}
+.popup-redesign-hint {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: #6b6b67;
+}
+.popup-redesign-upload {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1.5px dashed #c9c3bb;
+  background: #faf7f4;
+  text-align: start;
+}
+.popup-redesign-upload-ic {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e0dad2;
+  background: #fff;
+  color: #c41e1e;
+}
+.popup-redesign-upload-tx {
+  flex: 1;
+  min-width: 0;
+}
+.popup-redesign-upload-tx b {
+  display: block;
+  font-size: 13.5px;
+}
+.popup-redesign-upload-tx small {
+  font-size: 11.5px;
+  color: #6b6b67;
+}
+.popup-redesign-upload-go {
+  flex: none;
+  padding: 8px 10px;
+  background: #2c2c2a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.popup-redesign-field {
+  display: block;
+  margin-bottom: 10px;
+}
+.popup-redesign-field > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.popup-redesign-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 6px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+.popup-redesign-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: #c41e1e;
+}
+.popup-redesign-daterange {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.popup-redesign-daterange button {
+  min-height: 50px;
+  border: 1px solid #d9d3cb;
+  background: #fff;
+  padding: 10px 14px;
+  text-align: start;
+  font-size: 16px;
+  color: #2c2c2a;
+}
+.popup-redesign-wd {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.popup-redesign-wd-day {
+  min-width: 0;
+  padding: 9px 0;
+  border: 1px solid #d9d3cb;
+  background: #fff;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c2c2a;
+}
+/* Mockup section titles use a top rule, not the page's red side bar. */
+.popup-redesign .owner-package-section-heading {
+  margin: 6px 0 10px;
+  padding-top: 6px;
+  padding-inline-start: 0;
+  border-top: 1px solid #eee8e1;
+  border-inline-start: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #2c2c2a;
+}
+.popup-redesign-wd-day.is-on {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+  color: #c41e1e;
+}
+.popup-redesign .canva-reserve-head-links {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 0;
+}
+.popup-redesign .canva-reserve-head-link {
+  width: auto !important;
+  border: 1px solid #d9d3cb;
+  border-bottom: 1px solid #d9d3cb;
+  background: #fff;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.popup-redesign .canva-role-card {
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e0dad2;
+  background: #fff;
+  box-shadow: none;
+}
+.popup-redesign .canva-role-card-active {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+}
+.popup-redesign .canva-role-check {
+  order: -1;
+  width: 22px;
+  height: 22px;
+}
+.popup-redesign .canva-confirm-book-slot-row {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e6dfd6;
+  background: #faf7f4;
+}
+.popup-redesign .canva-confirm-book-time {
+  background: transparent;
+  padding: 0;
+}
+.popup-redesign .canva-confirm-book-discount-btn {
+  min-height: 50px;
+  padding: 0 14px;
+  background: #ece8e2;
+  color: #2c2c2a;
+  font-size: 14px;
+  font-weight: 800;
+}
+.popup-redesign-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 12px;
+  padding: 12px;
+  border: 1px solid #e6dfd6;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.popup-redesign-switch-input {
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #d9d3cb;
+  position: relative;
+  flex: none;
+}
+.popup-redesign-switch-input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+}
+.popup-redesign-switch-input:checked {
+  background: #c41e1e;
+}
+.popup-redesign-switch-input:checked::after {
+  inset-inline-start: auto;
+  inset-inline-end: 3px;
+}
+.popup-redesign-slotrow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e6dfd6;
+  background: #faf7f4;
+  font-size: 14px;
+}
+.popup-redesign-slotrow.is-on {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+}
+.popup-redesign-reserve-summary {
+  margin-top: 10px;
+}
+.popup-redesign .canva-auth-body {
+  padding: 0 !important;
+}
+.popup-redesign .canva-confirm-book-costs {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e0dad2;
+}
+.popup-redesign .canva-confirm-book-cost-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.popup-redesign .neo-input,
+.popup-redesign .neo-select,
+.popup-redesign .neo-textarea,
+.popup-redesign .canva-input,
+.popup-redesign input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']),
+.popup-redesign select,
+.popup-redesign textarea {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid #d9d3cb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  padding: 10px 14px;
+  font-size: 16px !important;
+  color: #2c2c2a;
+  outline: none;
+  box-shadow: none !important;
+}
+.popup-redesign textarea,
+.popup-redesign .neo-textarea {
+  min-height: 110px;
+  resize: none;
+  line-height: 1.8;
+}
+.popup-redesign textarea.popup-redesign-review-text {
+  height: 110px;
+  min-height: 110px;
+}
+.popup-redesign-player-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.popup-redesign .popup-redesign-equip-hint {
+  display: none;
+}
+/* Mockup fields sit on the RTL start edge, including phone and numeric inputs. */
+.popup-redesign input[dir='ltr'],
+.popup-redesign .neo-input[dir='ltr'],
+.popup-redesign textarea {
+  text-align: right;
+}
+.popup-redesign .neo-input:focus,
+.popup-redesign .neo-select:focus,
+.popup-redesign .canva-input:focus,
+.popup-redesign input:focus,
+.popup-redesign select:focus,
+.popup-redesign textarea:focus {
+  border-color: #c41e1e !important;
+  box-shadow: 0 0 0 3px rgba(196, 30, 30, 0.12) !important;
+  outline: none !important;
+}
+.popup-redesign select,
+.popup-redesign select.canva-input,
+.popup-redesign .neo-select {
+  appearance: none;
+  background-color: #f4f4f4 !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%232c2c2a' d='M1 1l5 5 5-5'/></svg>") !important;
+  background-repeat: no-repeat !important;
+  background-position: left 14px center !important;
+  padding-inline-start: 36px;
+}
+.popup-redesign-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.popup-redesign-chip {
+  border: 1px solid #d9d3cb;
+  background: #fff;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c2c2a;
+}
+.popup-redesign-chip.is-on {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+  color: #c41e1e;
+}
+.popup-redesign .canva-gate-btn-primary,
+.popup-redesign .canva-cta,
+.popup-redesign .canva-sheet-submit,
+.popup-redesign .canva-black-cta,
+.popup-redesign-btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  background: #c41e1e;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: 0;
+  box-shadow: none;
+}
+.popup-redesign .canva-gate-btn-secondary,
+.popup-redesign .canva-sheet-submit-secondary,
+.popup-redesign-btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  border: 1px solid #d4cec6;
+  background: #fff;
+  color: #2c2c2a;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: 0;
+}
+.popup-redesign-btn-dark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  background: #2c2c2a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+.popup-redesign-btn-outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid #c41e1e;
+  background: #fff;
+  color: #c41e1e;
+  font-size: 15px;
+  font-weight: 800;
+}
+.popup-redesign-btn-link {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: #6b6b67;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.popup-redesign-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.popup-redesign-note-y {
+  background: #fff9e8;
+  border-color: #f1dfa8;
+  color: #6b4e0b;
+  font-weight: 600;
+}
+.popup-redesign-note-r {
+  background: #fdf1f1;
+  border-color: #f0caca;
+  color: #2c2c2a;
+}
+.popup-redesign-note-g {
+  background: #eef8f1;
+  border-color: #c6e6d0;
+  color: #1f6b3a;
+}
+.popup-redesign-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4a4a47;
+}
+.popup-redesign-otp {
+  display: flex;
+  gap: 8px;
+  direction: ltr;
+  justify-content: center;
+  margin: 6px 0 14px;
+}
+.popup-redesign-otp span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 56px;
+  border: 1px solid #d9d3cb;
+  background: #fff;
+  font-size: 22px;
+  font-weight: 800;
+}
+.popup-redesign-otp span.is-focus {
+  border-color: #c41e1e;
+  box-shadow: 0 0 0 3px rgba(196, 30, 30, 0.12);
+}
+.popup-redesign-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.popup-redesign-steps i {
+  flex: 1;
+  height: 3px;
+  background: #e8e2da;
+}
+.popup-redesign-steps i.on {
+  background: #c41e1e;
+}
+.popup-redesign .canva-role-card {
+  border: 1px solid #e0dad2;
+  background: #fff;
+  padding: 14px;
+  box-shadow: none;
+}
+.popup-redesign .canva-role-card-active {
+  border-color: #c41e1e;
+  background: #fdf4f4;
+}
+.popup-redesign .canva-more-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.popup-redesign .canva-more-tile {
+  aspect-ratio: 1;
+  border: 1px solid #e0dad2;
+  background: #fff;
+}
+.popup-redesign .canva-auth-body form > button[type='submit'],
+.popup-redesign .canva-auth-body form > .canva-gate-btn-primary[type='submit'] {
+  display: none;
+}
+.popup-redesign .canva-confirm-book .canva-auth-header {
+  display: none;
+}
+.popup-redesign-body:has(.venus-modal-panel),
+.popup-redesign-body:has(.canva-confirm-book) {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding: 0;
+}
+.popup-redesign .venus-modal-shell,
+.popup-redesign .venus-modal-panel,
+.popup-redesign .canva-confirm-book {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.popup-redesign .venus-modal-panel-body,
+.popup-redesign .canva-confirm-book .canva-auth-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+.popup-redesign .venus-modal-footer {
+  flex: none !important;
+  position: static !important;
+  border-top: 1px solid #e8e2da;
+  background: #fff;
+}
+html[data-app-keyboard='open'] .popup-redesign-overlay {
+  padding-top: 12px;
+  padding-bottom: var(--app-keyboard-inset, 0px) !important;
+}
+html[data-app-keyboard='open'] .popup-redesign.canva-sheet-dialog {
+  max-height: 100% !important;
+}
+.popup-redesign-tall.canva-sheet-dialog {
+  height: min(
+    calc(100% - 56px),
+    calc(100dvh - 56px),
+    calc(var(--app-vv-height, 100dvh) - 56px)
+  );
+}
+html[data-app-keyboard='open'] .popup-redesign .canva-auth-photo,
+html[data-app-keyboard='open'] .popup-redesign-photo {
+  display: none !important;
+}
+/* Android and the 390x500 keyboard check shrink the layout viewport itself. */
+@media (max-height: 560px) {
+  .popup-redesign .canva-auth-photo,
+  .popup-redesign-photo {
+    display: none !important;
+  }
+  .popup-redesign.canva-sheet-dialog,
+  .popup-redesign.canva-sheet-dialog:not(:has(.canva-confirm-book)) {
+    /* Clamp to the layout viewport too: a stale --app-vv-height must not let the
+       sheet grow past a shortened keyboard viewport and clip the footer CTA. */
+    max-height: min(
+      calc(100% - 8px),
+      calc(100dvh - 8px),
+      calc(var(--app-vv-height, 100dvh) - 8px)
+    ) !important;
+  }
+  .popup-redesign-tall.canva-sheet-dialog {
+    height: auto;
+  }
+}
+html[data-app-keyboard='open'] .popup-redesign-foot {
+  padding-bottom: 12px;
+}
+html[data-app-keyboard='open'] .popup-redesign .popup-redesign-body,
+html[data-app-keyboard='open'] .popup-redesign .app-modal-body-sheet {
+  flex: 1 1 auto !important;
+  overflow-y: auto !important;
+}
+@media (min-width: 640px) {
+  .popup-redesign-overlay {
+    padding: 1.5rem;
+  }
+  .popup-redesign.canva-sheet-dialog,
+  .popup-redesign.canva-sheet-dialog:not(:has(.canva-confirm-book)) {
+    width: 460px;
+    max-width: calc(100% - 32px);
+    max-height: calc(100% - 64px) !important;
+    margin-top: 0;
+    border: 1px solid #e0dad2 !important;
+    border-top: 3px solid #c41e1e !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  }
+  .popup-redesign-wide.canva-sheet-dialog {
+    width: 560px;
+  }
+  .popup-redesign-tall.canva-sheet-dialog {
+    height: auto;
+  }
+  .popup-redesign-grab {
+    display: none;
+  }
+  .popup-redesign .canva-more-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Account drawer redesign — OwnerAccountDrawer only */
+.canva-account-drawer.popup-redesign-drawer {
+  border: 1px solid #e0dad2;
+  border-top: 3px solid #c41e1e;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  padding: 0;
+  gap: 0;
+}
+.popup-redesign-drawer .popup-redesign-head {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.popup-redesign-drawer .canva-account-drawer-head {
+  padding: 4px 16px 12px;
+  border-bottom: 1px solid #eee8e1;
+}
+.popup-redesign-drawer .canva-owner-avatar-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  background: #2c2c2a;
+  color: #fff;
+  font-weight: 800;
+}
+.popup-redesign-drawer .canva-account-drawer-clubs {
+  margin: 12px 16px 4px;
+  padding: 12px;
+  background: #f4efe9;
+  border: 1px solid #e6dfd6;
+}
+.popup-redesign-drawer select.canva-cal-club-select {
+  margin-top: 4px;
+  min-height: 0 !important;
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  padding: 0 !important;
+  font-size: 16px !important;
+  font-weight: 800;
+  color: #2c2c2a;
+  box-shadow: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+}
+.popup-redesign-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #d9d3cb;
+  margin-bottom: 14px;
+}
+.popup-redesign-seg button {
+  padding: 11px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  background: #fff;
+  color: #2c2c2a;
+  border: 0;
+}
+.popup-redesign-seg button.is-on {
+  background: #2c2c2a;
+  color: #fff;
+}
+.popup-redesign-drawer .canva-account-menu-item {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1ece6;
+  border-radius: 0;
+}
+.popup-redesign-drawer .canva-account-menu-icon {
+  background: transparent;
+  color: #6b6b67;
+}
+.popup-redesign-confirm-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: #fdf1f1;
+  color: #c41e1e;
+}
+.popup-redesign-confirm-icon svg {
+  width: 22px !important;
+  height: 22px !important;
+  max-width: 22px;
+  max-height: 22px;
+}
+@media (max-width: 639px) {
+  .canva-account-drawer.popup-redesign-drawer {
+    top: auto !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100% - 56px);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    background: #ffffff !important;
+    opacity: 1 !important;
   }
 }

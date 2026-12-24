@@ -14,10 +14,26 @@ const props = defineProps<{
   hideTitleBar?: boolean
   /** Accessible name when title is empty or title bar is hidden. */
   ariaLabel?: string
+  /**
+   * Approved keyboard-safe sheet chrome (red top border, grab handle, square close).
+   * Opt-in so the date picker and unlisted popups keep the current look.
+   */
+  popupRedesign?: boolean
+  /** Secondary line under the redesign title. */
+  subtitle?: string
+  /** Show the redesign back chevron (auth / nested owner steps). */
+  showBack?: boolean
+  /** Wider desktop dialog (owner reserve / package form). */
+  redesignWide?: boolean
+  /** Beige scroll body (owner more grid). */
+  redesignBeige?: boolean
+  /** Fill the sheet to the mockup tall height; body scrolls, footer stays pinned. */
+  redesignTall?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
+  back: []
 }>()
 
 const dialogRef = ref<HTMLElement | null>(null)
@@ -228,11 +244,27 @@ function setKeyboardOpenFlag(open: boolean) {
 
 function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const sheetDialog = field.closest('.canva-sheet-dialog') as HTMLElement | null
+  const redesignBody = field.closest('.popup-redesign-body') as HTMLElement | null
   const panelBody = field.closest('.venus-modal-panel-body') as HTMLElement | null
   const authBody = field.closest('.canva-auth-body') as HTMLElement | null
   const panel = field.closest('.venus-modal-panel') as HTMLElement | null
   const confirmBook = field.closest('.canva-confirm-book') as HTMLElement | null
   const appBody = field.closest('.app-modal-body-sheet') as HTMLElement | null
+
+  if (redesignBody) {
+    // Reserve / checkout sheets pin the footer and scroll an inner body.
+    // The redesign wrapper is overflow:hidden there, so focusing a field must
+    // scroll the inner surface or the field stays under the keyboard.
+    const innerScrollers = [
+      field.closest('.venus-modal-panel-body'),
+      field.closest('.canva-confirm-book .canva-auth-body'),
+    ].filter((el): el is HTMLElement => el instanceof HTMLElement && redesignBody.contains(el))
+    for (const inner of innerScrollers) {
+      const { overflowY } = getComputedStyle(inner)
+      if (overflowY === 'auto' || overflowY === 'scroll') return inner
+    }
+    return redesignBody
+  }
 
   const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
   const phoneSheet = Boolean(sheetDialog && window.matchMedia('(max-width: 639px)').matches)
@@ -421,9 +453,13 @@ onUnmounted(() => {
       -->
       <div
         v-if="open"
-        class="fixed inset-0 flex flex-col p-4 pb-[max(1rem,var(--sz-safe-bottom))] sm:p-6"
+        class="fixed inset-0 flex flex-col"
         :class="[
-          sheet ? 'overflow-hidden overscroll-none' : 'overflow-y-auto overscroll-contain',
+          popupRedesign
+            ? 'popup-redesign-overlay overflow-hidden overscroll-none p-0 sm:p-6'
+            : 'p-4 pb-[max(1rem,var(--sz-safe-bottom))] sm:p-6',
+          !popupRedesign && sheet ? 'overflow-hidden overscroll-none' : '',
+          !popupRedesign && !sheet ? 'overflow-y-auto overscroll-contain' : '',
           overlayClass || 'z-[55]',
         ]"
         role="presentation"
@@ -433,12 +469,13 @@ onUnmounted(() => {
       >
         <!-- Dedicated backdrop: always inset-0. Do not size via visualViewport (Safari hit-test bug). -->
         <div
-          class="absolute inset-0 z-0 bg-[#2c2c2a]/60 backdrop-blur-[2px]"
+          class="absolute inset-0 z-0"
+          :class="popupRedesign ? 'bg-[rgba(44,44,42,0.55)]' : 'bg-[#2c2c2a]/60 backdrop-blur-[2px]'"
           aria-hidden="true"
         />
         <div
           class="relative z-[1] flex min-h-0 w-full flex-1 justify-center"
-          :class="sheet ? 'min-h-0 items-end sm:items-center' : 'items-center'"
+          :class="(sheet || popupRedesign) ? 'min-h-0 items-end sm:items-center' : 'items-center'"
         >
           <div
             ref="dialogRef"
@@ -446,20 +483,64 @@ onUnmounted(() => {
             aria-modal="true"
             :aria-label="ariaLabel || title"
             tabindex="-1"
-            class="flex min-h-0 w-full flex-col border border-brand-gray-200 shadow-tail-md outline-none animate-venus-fade-up"
-            :class="[
-              maxWidthClass || 'max-w-md',
-              patterned ? 'canva-auth-sheet' : 'bg-brand-cream',
-              /* LOCKED: Canva phone frames ≤2px — never rounded-xl soft card */
-              sheet
-                ? 'canva-sheet-dialog overflow-x-hidden'
-                : (patterned ? 'canva-modal-frame overflow-hidden rounded-xl' : 'overflow-hidden rounded-xl'),
-            ]"
+            class="flex min-h-0 w-full flex-col outline-none animate-venus-fade-up"
+            :class="popupRedesign
+              ? [
+                  'popup-redesign canva-sheet-dialog overflow-x-hidden',
+                  redesignWide ? 'popup-redesign-wide' : '',
+                  redesignTall ? 'popup-redesign-tall' : '',
+                  maxWidthClass || '',
+                ]
+              : [
+                  'border border-brand-gray-200 shadow-tail-md',
+                  maxWidthClass || 'max-w-md',
+                  patterned ? 'canva-auth-sheet' : 'bg-brand-cream',
+                  /* LOCKED: Canva phone frames ≤2px — never rounded-xl soft card */
+                  sheet
+                    ? 'canva-sheet-dialog overflow-x-hidden'
+                    : (patterned ? 'canva-modal-frame overflow-hidden rounded-xl' : 'overflow-hidden rounded-xl'),
+                ]"
             @pointerdown.stop
             @click.stop
             @focusin="onDialogFocusIn"
           >
-            <div class="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden">
+            <template v-if="popupRedesign">
+              <div class="popup-redesign-grab" aria-hidden="true"><span /></div>
+              <slot name="photo" />
+              <div v-if="!hideTitleBar" class="popup-redesign-head">
+                <button
+                  v-if="showBack"
+                  type="button"
+                  class="popup-redesign-back"
+                  :aria-label="$t('common.back')"
+                  @click.stop.prevent="emit('back')"
+                >
+                  <AppIcon name="chevron_right" size="sm" />
+                </button>
+                <div class="popup-redesign-head-text">
+                  <h2 v-if="title">{{ title }}</h2>
+                  <small v-if="subtitle">{{ subtitle }}</small>
+                </div>
+                <button
+                  type="button"
+                  class="popup-redesign-close"
+                  :aria-label="$t('common.close')"
+                  @click.stop.prevent="close"
+                >
+                  <AppIcon name="close" size="sm" />
+                </button>
+              </div>
+              <div
+                class="popup-redesign-body app-modal-body app-modal-body-sheet overflow-visible"
+                :class="redesignBeige ? 'popup-redesign-body-beige' : ''"
+              >
+                <slot />
+              </div>
+              <div v-if="$slots.footer" class="popup-redesign-foot">
+                <slot name="footer" />
+              </div>
+            </template>
+            <div v-else class="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden">
               <div v-if="sheet" class="flex shrink-0 justify-center pt-3" aria-hidden="true">
                 <span class="canva-sheet-handle" />
               </div>

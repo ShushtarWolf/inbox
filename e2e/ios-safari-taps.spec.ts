@@ -9,7 +9,7 @@ async function loginWithPhoneOtp(page: Page, phone: string, destination: RegExp)
   await page.goto('/login')
   await expect(page.locator('#login-phone')).toBeVisible({ timeout: 15_000 })
   await page.locator('#login-phone').fill(phone)
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button[type="submit"]').filter({ visible: true }).click()
   await expect(page.locator('#login-otp')).toBeVisible({ timeout: 15_000 })
   // Log/dry-run autofills; if rate-limited or live SMS, pull the on-screen debug code.
   const otp = page.locator('#login-otp')
@@ -30,7 +30,7 @@ async function loginWithPhoneOtp(page: Page, phone: string, destination: RegExp)
     }
     return ''
   }, { timeout: 15_000 }).not.toEqual('')
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button[type="submit"]').filter({ visible: true }).click()
   await page.getByRole('button', { name: 'متوجه شدم' }).click({ timeout: 15_000 })
   await page.waitForURL(destination)
 }

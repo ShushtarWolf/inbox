@@ -125,7 +125,7 @@ type AuthPhotoHeader = { image: string; titleKey: string; subKey: string }
 const authPhotoHeader = computed((): AuthPhotoHeader | null => {
   if (step.value === 'gate' || step.value === 'welcome' || step.value === 'role') return null
   if (step.value === 'otp') {
-    return { image: '/hero/tennis-court.jpg', titleKey: 'auth.photoOtpTitle', subKey: 'auth.photoOtpSub' }
+    return { image: '/hero/padel-court.jpg', titleKey: 'auth.photoLoginTitle', subKey: 'auth.photoLoginSub' }
   }
   if (step.value === 'login') {
     return { image: '/hero/padel-court.jpg', titleKey: 'auth.photoLoginTitle', subKey: 'auth.photoLoginSub' }
@@ -159,6 +159,23 @@ const title = computed(() => {
   return t('auth.registerAthleteTitle')
 })
 
+const authSheetTitle = computed(() => {
+  if (step.value === 'welcome') return ''
+  if (step.value === 'gate') return t('auth.gateWelcomeTitle')
+  if (summary.value && (step.value === 'login' || step.value === 'otp' || step.value === 'register' || step.value === 'role')) {
+    return t('auth.loginToContinueReserve')
+  }
+  if (step.value === 'login') {
+    return channel.value === 'otp' ? t('auth.loginWithPhone') : t('auth.loginToInboxSheet')
+  }
+  return title.value
+})
+
+const authSheetSubtitle = computed(() => {
+  if (step.value === 'gate') return t('auth.gateWelcomeSub')
+  return ''
+})
+
 const otpHint = computed(() => {
   if (smsMode.value === 'live' && smsPhase.value === 'MULTI') {
     return t('auth.otpSentHint', { phone: maskedPhone.value })
@@ -172,6 +189,31 @@ const otpHint = computed(() => {
 const safeReturnTo = computed(
   () => returnTo.value || (typeof route.query.returnTo === 'string' ? route.query.returnTo : ''),
 )
+
+/** Club booking login passes "club — details — ۳ دی پنجشنبه". */
+const summaryParts = computed(() => {
+  const text = (summary.value || '').trim()
+  if (!text) return { club: '', detail: '', date: null as null | { day: string; month: string } }
+  const chunks = text.split(' — ').map((part) => part.trim()).filter(Boolean)
+  const tail = chunks[chunks.length - 1] || ''
+  const tokens = tail.split(/\s+/)
+  const date = tokens.length >= 2 && /^[۰-۹0-9]+$/.test(tokens[0] || '')
+    ? { day: tokens[0]!, month: tokens[1]! }
+    : null
+  const weekday = date && tokens.length > 2 ? tokens.slice(2).join(' ') : ''
+  const club = chunks.length > 1 ? chunks[0]! : ''
+  let detail = chunks.length > 1 ? chunks.slice(1).join(' — ') : text
+  if (date) {
+    detail = detail.replace(new RegExp(`\\s*—\\s*${date.day}\\s+${date.month}.*$`), '')
+  }
+  detail = detail.replace(/^رزرو شما:\s*/, '').replace(/،\s*/g, ' · ')
+  if (weekday) detail = [detail, weekday].filter(Boolean).join(' · ')
+  return { club, detail, date }
+})
+const summaryClub = computed(() => summaryParts.value.club)
+const summaryDetail = computed(() => summaryParts.value.detail)
+const summaryDate = computed(() => summaryParts.value.date)
+const loginPhonePlaceholder = computed(() => (summary.value ? t('auth.phonePlaceholder') : '۰۹xxxxxxxxx'))
 
 function resetForm() {
   name.value = ''
@@ -800,12 +842,23 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppModal :open="open" patterned max-width-class="max-w-sm" overlay-class="z-[70]" @close="step === 'welcome' ? dismissWelcome() : handleClose()">
-    <div class="relative z-[1] min-w-0 overflow-x-hidden">
-      <div class="canva-auth-accent" />
+  <AppModal
+    :open="open"
+    :patterned="step === 'welcome'"
+    :popup-redesign="step !== 'welcome'"
+    :redesign-tall="step === 'register'"
+    :sheet="step !== 'welcome'"
+    :title="authSheetTitle"
+    :subtitle="authSheetSubtitle"
+    :show-back="step !== 'welcome' && step !== 'gate'"
+    max-width-class="max-w-sm"
+    overlay-class="z-[70]"
+    @close="step === 'welcome' ? dismissWelcome() : handleClose()"
+    @back="goBack"
+  >
+    <template v-if="step !== 'welcome' && authPhotoHeader && !summary" #photo>
       <div
-        v-if="authPhotoHeader"
-        class="canva-auth-photo"
+        class="canva-auth-photo popup-redesign-photo"
         :style="{ backgroundImage: `url(${authPhotoHeader.image})` }"
       >
         <InboxBrandLockup on-dark height-class="h-6" />
@@ -814,12 +867,16 @@ onMounted(() => {
           <small>{{ t(authPhotoHeader.subKey) }}</small>
         </div>
       </div>
-      <div v-if="step === 'gate' || step === 'welcome'" class="canva-auth-header">
+    </template>
+    <div class="relative z-[1] min-w-0 overflow-x-hidden">
+      <template v-if="step === 'welcome'">
+      <div class="canva-auth-accent" />
+      <div class="canva-auth-header">
         <button
           type="button"
           class="relative z-10 inline-flex min-h-11 min-w-11 items-center gap-1 text-xs font-bold text-brand-gray-600"
           style="pointer-events: auto; -webkit-tap-highlight-color: transparent;"
-          @click.stop.prevent="step === 'welcome' ? dismissWelcome() : handleClose()"
+          @click.stop.prevent="dismissWelcome()"
         >
           <AppIcon name="close" size="sm" />
           {{ t('common.close') }}
@@ -833,26 +890,27 @@ onMounted(() => {
           <InboxBrandLockup height-class="h-7" />
         </NuxtLink>
       </div>
-      <div v-else class="relative z-[1] flex items-center justify-center px-4 py-3">
-        <AppBackButton class="absolute left-4" @click="goBack" />
-        <span class="h-7" />
-      </div>
+      </template>
 
       <div class="canva-auth-body">
-        <h2 v-if="title" class="text-center text-lg font-bold text-brand-primary">{{ title }}</h2>
+        <h2 v-if="title && step === 'welcome'" class="text-center text-lg font-bold text-brand-primary">{{ title }}</h2>
         <div
           v-if="summary && step !== 'welcome'"
-          class="border border-brand-primary/30 bg-brand-primary-soft px-3 py-2 text-start text-xs text-brand-navy"
-          style="border-radius: var(--sz-canva-radius);"
+          class="popup-redesign-summary"
           data-testid="auth-booking-summary"
         >
-          <p class="font-bold">{{ t('auth.bookingSummaryTitle') }}</p>
-          <p class="mt-0.5 break-words leading-relaxed">{{ summary }}</p>
+          <div v-if="summaryDate" class="popup-redesign-summary-dt" aria-hidden="true">
+            <b>{{ summaryDate.day }}</b>
+            <small>{{ summaryDate.month }}</small>
+          </div>
+          <div class="popup-redesign-summary-tx">
+            <b>{{ summaryClub || t('auth.bookingSummaryTitle') }}</b>
+            <small>{{ summaryDetail || summary }}</small>
+          </div>
         </div>
         <p
           v-if="notice && step !== 'welcome'"
-          class="border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-900"
-          style="border-radius: var(--sz-canva-radius);"
+          class="popup-redesign-note popup-redesign-note-y text-start"
         >
           {{ notice }}
         </p>
@@ -876,13 +934,11 @@ onMounted(() => {
         </div>
 
         <template v-else-if="step === 'gate'">
+          <div class="space-y-2">
+            <button type="button" class="canva-gate-btn-primary" @click="goRole">{{ t('auth.register') }}</button>
+            <button type="button" class="canva-gate-btn-secondary" @click="goLogin">{{ t('auth.login') }}</button>
+          </div>
           <!-- Intentional: SMS/password only — no Google (product exclusion). -->
-          <button type="button" class="canva-gate-btn-primary" @click="goRole">
-            {{ t('auth.register') }}
-          </button>
-          <button type="button" class="canva-gate-btn-secondary" @click="goLogin">
-            {{ t('auth.login') }}
-          </button>
           <div
             v-if="stagingPhoneLoginEnabled"
             class="space-y-3 border border-emerald-400 bg-emerald-50 p-4"
@@ -915,13 +971,6 @@ onMounted(() => {
               {{ pending ? t('common.loading') : t('auth.stagingQuickLoginButton') }}
             </button>
           </div>
-          <p
-            v-if="!smsLive"
-            class="border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-900"
-            style="border-radius: var(--sz-canva-radius);"
-          >
-            {{ t('auth.otpLogModeBanner') }}
-          </p>
         </template>
 
         <template v-else-if="step === 'role'">
@@ -944,28 +993,23 @@ onMounted(() => {
               <p class="mt-0.5 text-xs text-brand-gray-600">{{ t(item.body) }}</p>
             </div>
           </button>
-          <button type="button" class="canva-gate-btn-primary" @click="continueRole">
-            {{ t('auth.continue') }}
-          </button>
         </template>
 
         <!-- Phone OTP register (Canva primary) — password is desk fallback only -->
         <form
           novalidate
           v-else-if="step === 'register' && channel === 'otp'"
+          id="auth-register-otp"
           class="space-y-4"
           @submit.prevent="requestOtp"
         >
+          <div class="popup-redesign-steps" aria-hidden="true"><i class="on" /><i class="on" /><i /></div>
           <!-- Single notice banner: when a caller notice is shown, demote this hint to plain text. -->
           <p
             v-if="!notice"
-            class="border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-900"
-            style="border-radius: var(--sz-canva-radius);"
+            class="popup-redesign-note popup-redesign-note-y text-start"
           >
-            {{ smsLive ? t('auth.phoneLoginHintMulti') : t('auth.otpLogModeBanner') }}
-          </p>
-          <p v-else class="text-start text-xs text-brand-gray-600">
-            {{ smsLive ? t('auth.phoneLoginHintMulti') : t('auth.otpLogModeBanner') }}
+            {{ t('auth.phoneLoginHintMulti') }}
           </p>
           <template v-if="role === 'CLUB_ADMIN'">
             <AppFormField field-id="auth-otp-club" :label="t('auth.clubName')">
@@ -986,7 +1030,7 @@ onMounted(() => {
                 inputmode="tel"
                 class="neo-input bg-white/95"
                 :class="phoneLocked ? 'opacity-80' : ''"
-                placeholder="09xxxxxxxxx"
+                placeholder="۰۹xxxxxxxxx"
                 autocomplete="tel"
                 :readonly="phoneLocked"
                 required
@@ -1052,7 +1096,7 @@ onMounted(() => {
                 inputmode="tel"
                 class="neo-input bg-white/95"
                 :class="phoneLocked ? 'opacity-80' : ''"
-                placeholder="09xxxxxxxxx"
+                placeholder="۰۹xxxxxxxxx"
                 autocomplete="tel"
                 :readonly="phoneLocked"
                 required
@@ -1140,7 +1184,7 @@ onMounted(() => {
                 inputmode="tel"
                 class="neo-input bg-white/95"
                 :class="phoneLocked ? 'opacity-80' : ''"
-                placeholder="09xxxxxxxxx"
+                placeholder="۰۹xxxxxxxxx"
                 autocomplete="tel"
                 :readonly="phoneLocked"
                 required
@@ -1399,23 +1443,18 @@ onMounted(() => {
         <!-- Password login -->
         <form
           v-else-if="step === 'login' && channel === 'password'"
+          id="auth-login-password"
           class="space-y-4"
           @submit.prevent="loginWithPassword"
         >
-          <p
-            v-if="!smsLive"
-            class="border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-900"
-            style="border-radius: var(--sz-canva-radius);"
-          >
-            {{ t('auth.otpLogModeBanner') }}
-          </p>
-          <p class="text-center text-sm text-brand-gray-600">{{ t('auth.emailOrPhonePasswordHint') }}</p>
+          <p class="popup-redesign-note popup-redesign-note-y text-start">{{ t('auth.emailOrPhonePasswordHint') }}</p>
           <AppFormField field-id="login-identifier" :label="t('auth.emailOrPhone')">
             <SmoothCaretInput
               id="login-identifier"
               v-model="identifier"
               dir="ltr"
               autocomplete="username"
+              :placeholder="t('auth.emailOrPhone')"
               required
             />
           </AppFormField>
@@ -1425,6 +1464,7 @@ onMounted(() => {
               v-model="password"
               type="password"
               autocomplete="current-password"
+              :placeholder="t('auth.passwordPlaceholder')"
               required
             />
           </AppFormField>
@@ -1432,42 +1472,38 @@ onMounted(() => {
           <button type="submit" class="canva-gate-btn-primary" :disabled="pending">
             {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
           </button>
-          <button
-            type="button"
-            class="block w-full text-center text-xs font-bold text-brand-primary underline"
-            @click="goForgotPassword"
-          >
-            {{ t('auth.forgotPassword') }}
-          </button>
-          <button
-            type="button"
-            class="canva-gate-btn-secondary"
-            @click="goLoginOtp"
-          >
-            {{ t('auth.loginWithPhone') }}
-          </button>
-          <button type="button" class="canva-gate-btn-secondary" @click="goRole">
-            {{ t('auth.register') }}
-          </button>
+          <div class="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              class="popup-redesign-btn-link !w-auto"
+              @click="goForgotPassword"
+            >
+              {{ t('auth.forgotPassword') }}
+            </button>
+            <button
+              type="button"
+              class="popup-redesign-btn-link !w-auto"
+              @click="goLoginOtp"
+            >
+              {{ t('auth.loginWithPhone') }}
+            </button>
+          </div>
         </form>
 
         <!-- OTP login request -->
         <form
           novalidate
           v-else-if="step === 'login' && channel === 'otp'"
+          id="auth-login-otp"
           class="space-y-4"
           @submit.prevent="requestOtp"
         >
           <!-- Single notice banner: when a caller notice is shown, demote this hint to plain text. -->
           <p
             v-if="!notice"
-            class="border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-900"
-            style="border-radius: var(--sz-canva-radius);"
+            class="popup-redesign-note popup-redesign-note-y text-start"
           >
-            {{ smsLive ? t('auth.phoneLoginHintMulti') : t('auth.otpLogModeBanner') }}
-          </p>
-          <p v-else class="text-start text-xs text-brand-gray-600">
-            {{ smsLive ? t('auth.phoneLoginHintMulti') : t('auth.otpLogModeBanner') }}
+            {{ t('auth.phoneLoginHintMulti') }}
           </p>
           <div
             v-if="stagingPhoneLoginEnabled"
@@ -1496,7 +1532,7 @@ onMounted(() => {
               dir="ltr"
               inputmode="tel"
               class="neo-input bg-white/95"
-              :placeholder="t('auth.phonePlaceholder')"
+              :placeholder="loginPhonePlaceholder"
               autocomplete="tel"
               required
             />
@@ -1522,11 +1558,18 @@ onMounted(() => {
           </button>
         </form>
 
-        <form v-else-if="step === 'otp'" novalidate class="space-y-4" @submit.prevent="verifyOtp">
-          <p class="text-start text-sm text-brand-gray-600">
+        <form v-else-if="step === 'otp'" id="auth-otp" novalidate class="space-y-4" @submit.prevent="verifyOtp">
+          <p class="popup-redesign-note popup-redesign-note-r text-start">
             {{ otpHint }}
           </p>
-          <AppFormField field-id="login-otp" :label="t('auth.otpCode')" numeric>
+          <div class="relative">
+            <div class="popup-redesign-otp" aria-hidden="true">
+              <span
+                v-for="idx in 6"
+                :key="idx"
+                :class="{ 'is-focus': code.length === idx - 1 }"
+              >{{ code[idx - 1] ? formatNumber(code[idx - 1]) : '' }}</span>
+            </div>
             <input
               id="login-otp"
               v-model="code"
@@ -1537,11 +1580,12 @@ onMounted(() => {
               pattern="[0-9]{6}"
               maxlength="6"
               enterkeyhint="done"
-              class="neo-input bg-white/95 text-center tracking-[0.35em]"
-              :placeholder="t('auth.otpCode')"
+              class="absolute inset-0 z-[1] h-full w-full cursor-text opacity-0"
+              style="font-size: 16px;"
+              :aria-label="t('auth.otpCode')"
               autocomplete="one-time-code"
-            />
-          </AppFormField>
+            >
+          </div>
           <p
             v-if="debugCode"
             class="bg-brand-primary-soft px-3 py-2 text-center text-xs font-bold text-brand-primary"
@@ -1554,29 +1598,69 @@ onMounted(() => {
           <button type="submit" class="canva-gate-btn-primary" :disabled="pending">
             {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
           </button>
-          <button
-            type="button"
-            class="canva-gate-btn-secondary"
-            :disabled="pending || resendCooldownSec > 0"
-            @click="requestOtp"
-          >
-            {{
-              resendCooldownSec > 0
-                ? t('auth.otpResendWait', { seconds: formatNumber(resendCooldownSec) })
-                : t('auth.resendOtp')
-            }}
-          </button>
-          <button
-            v-if="purpose === 'login'"
-            type="button"
-            class="block w-full text-center text-xs font-bold text-brand-gray-600 underline"
-            @click="goLoginPassword"
-          >
-            {{ t('auth.loginWithPassword') }}
-          </button>
+          <div class="popup-redesign-otp-row">
+            <button
+              type="button"
+              class="popup-redesign-btn-link !w-auto"
+              :disabled="pending || resendCooldownSec > 0"
+              @click="requestOtp"
+            >
+              {{
+                resendCooldownSec > 0
+                  ? t('auth.otpResendWait', { seconds: formatNumber(resendCooldownSec) })
+                  : t('auth.resendOtp')
+              }}
+            </button>
+            <button
+              type="button"
+              class="popup-redesign-btn-link !w-auto"
+              @click="goBack"
+            >
+              {{ t('auth.otpEditPhone') }}
+            </button>
+          </div>
         </form>
       </div>
     </div>
+    <template v-if="step !== 'welcome' && step !== 'gate'" #footer>
+      <button v-if="step === 'role'" type="button" class="canva-gate-btn-primary" @click="continueRole">
+        {{ t('auth.continue') }}
+      </button>
+      <template v-else-if="step === 'login' && channel === 'otp'">
+        <button type="submit" form="auth-login-otp" class="canva-gate-btn-primary" :disabled="pending">
+          {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
+        </button>
+      </template>
+      <template v-else-if="step === 'login' && channel === 'password'">
+        <button type="submit" form="auth-login-password" class="canva-gate-btn-primary" :disabled="pending">
+          {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
+        </button>
+        <button type="button" class="canva-gate-btn-secondary" @click="goRole">{{ t('auth.register') }}</button>
+      </template>
+      <template v-else-if="step === 'otp'">
+        <button type="submit" form="auth-otp" class="canva-gate-btn-primary" :disabled="pending">
+          {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
+        </button>
+        <button
+          v-if="purpose === 'login'"
+          type="button"
+          class="popup-redesign-btn-link"
+          @click="goLoginPassword"
+        >
+          {{ t('auth.loginWithPassword') }}
+        </button>
+      </template>
+      <button
+        v-else-if="step === 'register'"
+        type="submit"
+        :form="channel === 'otp' ? 'auth-register-otp' : undefined"
+        class="canva-gate-btn-primary"
+        :disabled="pending || licenseUploading"
+        @click="channel === 'password' ? registerWithPassword() : undefined"
+      >
+        {{ pending ? t('common.loading') : t('auth.continueConfirm') }}
+      </button>
+    </template>
   </AppModal>
   <AppUploadSheets
     :failure-open="licenseShowFailure"

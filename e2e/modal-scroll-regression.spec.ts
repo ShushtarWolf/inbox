@@ -246,7 +246,7 @@ const MODAL_CASES: ModalCase[] = [
   {
     id: 'owner-equipment-form',
     kind: 'sheet',
-    actionSelector: '.canva-sheet-dialog .canva-black-cta, .canva-sheet-dialog button[type="submit"]',
+    actionSelector: '.canva-sheet-dialog .canva-black-cta, .canva-sheet-dialog .canva-gate-btn-primary, .canva-sheet-dialog button[type="submit"]',
     open: openOwnerEquipmentSheet,
     padTarget: '.canva-sheet-dialog .app-modal-body-sheet',
   },
@@ -296,7 +296,7 @@ const MODAL_CASES: ModalCase[] = [
   {
     id: 'owner-account-drawer',
     kind: 'drawer',
-    actionSelector: '.canva-account-drawer-close',
+    actionSelector: '.canva-account-drawer-close, .canva-account-drawer .popup-redesign-close',
     open: openOwnerAccountDrawerForScroll,
     padTarget: '.canva-account-menu',
   },
