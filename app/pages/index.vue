@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '~/assets/css/home-m3.css'
 import { serializeBrandJsonLd } from '#shared/brandJsonLd.ts'
 import { pickBookableHomeRailClubs } from '#shared/clubCatalogUi.ts'
 import { buildHomeClubDetailQuery } from '#shared/homeClubDetailQuery.ts'
@@ -24,16 +25,18 @@ const { data: sports, pending: sportsPending } = await useFetch('/api/sports', {
 /** Catalog rails from live /api/clubs only — no seed placeholders. */
 const { data: clubs, pending: clubsPending } = await useFetch('/api/clubs', { lazy: true })
 
-/** Short headline rail. Full list lives on /news. */
+/** Home news block. Full list lives on /news. */
 const { data: homeNews } = await useFetch('/api/news', { query: { limit: 12 } })
 const homeHeadlines = computed(() =>
   (homeNews.value?.items || [])
     .filter((item) => !/آیین[\s\u200c]*نامه|آئین[\s\u200c]*نامه/.test(item.titleFa))
     .slice(0, 5),
 )
+const featuredNews = computed(() => homeHeadlines.value[0] || null)
+const sideNews = computed(() => homeHeadlines.value.slice(1, 5))
 
 const railsPending = computed(() => sportsPending.value || clubsPending.value)
-const { formatDayNumber, formatMonth, formatWeekday, formatNumber } = useFormatters()
+const { formatDayNumber, formatMonth, formatWeekday, formatNumber, formatDate } = useFormatters()
 
 const cityOptions = computed(() => {
   const set = new Set<string>()
@@ -49,16 +52,7 @@ const dateFieldLabel = computed(() => {
 })
 
 /** Quick-reserve rails: bookable clubs only (no imported list-only directory rows). */
-const suggestedClubs = computed(() => pickBookableHomeRailClubs(clubs.value, { limit: 4 }))
-/** Sport rails skip clubs already shown above so the same venue never repeats on home. */
-const tennisClubs = computed(() => {
-  const seen = new Set(suggestedClubs.value.map((c) => c.id))
-  return pickBookableHomeRailClubs(clubs.value, { sportSlug: 'tennis', excludeIds: seen, limit: 4 })
-})
-const padelClubs = computed(() => {
-  const seen = new Set([...suggestedClubs.value, ...tennisClubs.value].map((c) => c.id))
-  return pickBookableHomeRailClubs(clubs.value, { sportSlug: 'padel', excludeIds: seen, limit: 4 })
-})
+const suggestedClubs = computed(() => pickBookableHomeRailClubs(clubs.value, { limit: 2 }))
 const listedSports = computed(() => {
   const set = new Set<string>()
   for (const club of clubs.value || []) {
@@ -149,6 +143,12 @@ function clubImage(club: { image?: string | null; sports?: string[] }) {
   return '/hero/fitness-venue.jpg'
 }
 
+function newsSportLabel(value?: string) {
+  if (value === 'padel') return t('news.sportPadel')
+  if (value === 'tennis') return t('news.sportTennis')
+  return t('news.sportBoth')
+}
+
 function nextHero() {
   heroSlide.value = (heroSlide.value + 1) % heroSlides.value.length
 }
@@ -187,7 +187,7 @@ useHead(() => {
         href: '/hero/tennis-court.webp',
         type: 'image/webp',
         imageSrcSet: '/hero/tennis-court.webp 750w, /hero/tennis-court-1125.webp 1125w',
-        imageSizes: '(max-width: 430px) 100vw, 430px',
+        imageSizes: '(max-width: 430px) 100vw, 1132px',
       },
       ...(base ? [{ rel: 'canonical', href: `${base}/` }] : []),
     ],
@@ -208,28 +208,80 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
 </script>
 
 <template>
-  <div class="tail-page-stack animate-fade-in tail-stagger">
+  <div class="tail-page-stack home-m3 animate-fade-in">
     <CanvaPublicChrome />
 
-    <section class="canva-hero canva-hero-home" @pointerdown="onHeroPointerDown" @pointerup="onHeroPointerUp">
-      <CanvaHeroImg
-        :key="activeHero?.image"
-        :src="activeHero?.image || '/hero/tennis-court.jpg'"
-        :alt="activeHero?.title ? t('home.heroImageAlt', { title: activeHero.title }) : t('home.bookCourt')"
-        img-class="canva-hero-media canva-hero-media-bw"
-        fetchpriority="high"
-      />
-      <div class="canva-hero-scrim" aria-hidden="true" />
-      <div class="canva-hero-content canva-hero-home-content">
-        <div class="space-y-2" :key="heroSlide">
-          <h1 class="canva-hero-title">
-            {{ activeHero?.title }}
-            <span v-if="activeHero?.subtitle" class="canva-hero-subtitle">{{ activeHero.subtitle }}</span>
-          </h1>
-          <p class="max-w-sm text-sm text-white/90">{{ activeHero?.body }}</p>
-        </div>
+    <section class="home-m3-book">
+      <div
+        class="canva-hero canva-hero-home home-m3-hero"
+        @pointerdown="onHeroPointerDown"
+        @pointerup="onHeroPointerUp"
+      >
+        <CanvaHeroImg
+          :key="activeHero?.image"
+          :src="activeHero?.image || '/hero/tennis-court.jpg'"
+          :alt="activeHero?.title ? t('home.heroImageAlt', { title: activeHero.title }) : t('home.bookCourt')"
+          img-class="canva-hero-media canva-hero-media-bw"
+          fetchpriority="high"
+        />
+        <div class="canva-hero-scrim" aria-hidden="true" />
+        <div class="home-m3-in">
+          <div :key="heroSlide">
+            <h1 class="canva-hero-title">
+              {{ activeHero?.title }}
+              <span v-if="activeHero?.subtitle" class="canva-hero-subtitle">{{ activeHero.subtitle }}</span>
+            </h1>
+            <p class="home-m3-hero-body">{{ activeHero?.body }}</p>
+          </div>
 
-      </div>
+          <div class="canva-search-row">
+            <NuxtLink :to="bookingLink('/clubs')" class="canva-search-cta">
+              <AppIcon name="search" size="sm" />
+              {{ t('common.search') }}
+            </NuxtLink>
+            <div class="canva-search-fields">
+              <div class="canva-search-field">
+                <label class="sr-only" for="home-date-btn">{{ t('home.heroSearchDate') }}</label>
+                <button
+                  id="home-date-btn"
+                  type="button"
+                  class="canva-search-placeholder canva-search-date-btn"
+                  :class="{ 'canva-search-placeholder-filled': date }"
+                  @click="openHomeDatePicker"
+                >
+                  <span class="min-w-0 truncate">{{ dateFieldLabel }}</span>
+                  <AppIcon name="calendar_month" size="sm" />
+                </button>
+              </div>
+              <div class="canva-search-field">
+                <label class="sr-only" for="home-city-select">{{ t('home.heroSearchWhere') }}</label>
+                <select
+                  id="home-city-select"
+                  v-model="city"
+                  class="canva-search-placeholder"
+                  :class="{ 'canva-search-placeholder-filled': city }"
+                >
+                  <option value="">{{ t('home.heroSearchWhereHint') }}</option>
+                  <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
+                </select>
+              </div>
+              <div class="canva-search-field">
+                <label class="sr-only" for="home-sport-select">{{ t('home.sportsTitle') }}</label>
+                <select
+                  id="home-sport-select"
+                  v-model="sport"
+                  class="canva-search-placeholder"
+                  :class="{ 'canva-search-placeholder-filled': sport }"
+                >
+                  <option value="">{{ t('home.sportsTitle') }}</option>
+                  <option v-for="s in sportsForSearch" :key="s.slug" :value="s.slug">
+                    {{ localizedField(s, 'nameFa', 'nameEn') }}
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="canva-hero-controls">
           <button
             type="button"
@@ -260,94 +312,26 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
             <AppIcon name="chevron_left" size="md" />
           </button>
         </div>
-    </section>
-
-    <!-- HTML .rsearch: CTA + تاریخ + شهر + ورزش (RTL: CTA on the right) -->
-    <section>
-      <div class="canva-search-row">
-        <NuxtLink :to="bookingLink('/clubs')" class="canva-search-cta">
-          <AppIcon name="search" size="sm" />
-          {{ t('common.search') }}
-        </NuxtLink>
-        <div class="canva-search-fields">
-          <div class="canva-search-field">
-            <label class="sr-only" for="home-date-btn">{{ t('home.heroSearchDate') }}</label>
-            <button
-              id="home-date-btn"
-              type="button"
-              class="canva-search-placeholder canva-search-date-btn"
-              :class="{ 'canva-search-placeholder-filled': date }"
-              @click="openHomeDatePicker"
-            >
-              <span class="min-w-0 truncate">{{ dateFieldLabel }}</span>
-              <AppIcon name="calendar_month" size="sm" />
-            </button>
-          </div>
-          <div class="canva-search-field">
-            <label class="sr-only" for="home-city-select">{{ t('home.heroSearchWhere') }}</label>
-            <select
-              id="home-city-select"
-              v-model="city"
-              class="canva-search-placeholder"
-              :class="{ 'canva-search-placeholder-filled': city }"
-            >
-              <option value="">{{ t('home.heroSearchWhereHint') }}</option>
-              <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
-            </select>
-          </div>
-          <div class="canva-search-field">
-            <label class="sr-only" for="home-sport-select">{{ t('home.sportsTitle') }}</label>
-            <select
-              id="home-sport-select"
-              v-model="sport"
-              class="canva-search-placeholder"
-              :class="{ 'canva-search-placeholder-filled': sport }"
-            >
-              <option value="">{{ t('home.sportsTitle') }}</option>
-              <option v-for="s in sportsForSearch" :key="s.slug" :value="s.slug">
-                {{ localizedField(s, 'nameFa', 'nameEn') }}
-              </option>
-            </select>
-          </div>
-        </div>
       </div>
-    </section>
 
-    <section v-if="homeHeadlines.length" class="canva-rail-section space-y-3">
-      <div class="flex items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-bold text-brand-primary">{{ t('home.newsTitle') }}</h2>
-          <p class="text-xs text-brand-gray-600">{{ t('home.newsBody') }}</p>
-        </div>
-        <NuxtLink :to="localePath('/news')" class="inline-flex items-center gap-0.5 text-xs font-medium text-brand-gray-600">
-          {{ t('home.seeAll') }}
-          <AppIcon name="chevron_left" size="sm" />
+      <div class="home-m3-tiles">
+        <NuxtLink :to="localePath('/clubs')" class="home-m3-tile">
+          <span class="home-m3-tile-icon"><AppIcon name="stadium" size="md" /></span>
+          <span>{{ t('home.tileClubs') }}<small>{{ t('home.tileClubsHint') }}</small></span>
+        </NuxtLink>
+        <NuxtLink v-if="!pilotNoCoach" :to="localePath('/coaches')" class="home-m3-tile">
+          <span class="home-m3-tile-icon"><AppIcon name="sports" size="md" /></span>
+          <span>{{ t('home.tileCoaches') }}<small>{{ t('home.tileCoachesHint') }}</small></span>
+        </NuxtLink>
+        <NuxtLink v-if="competitionsEnabled" :to="localePath('/competitions')" class="home-m3-tile">
+          <span class="home-m3-tile-icon"><AppIcon name="emoji_events" size="md" /></span>
+          <span>{{ t('home.tileCompetitions') }}<small>{{ t('home.tileCompetitionsHint') }}</small></span>
+        </NuxtLink>
+        <NuxtLink :to="localePath('/skill-assessment')" class="home-m3-tile">
+          <span class="home-m3-tile-icon"><AppIcon name="speed" size="md" /></span>
+          <span>{{ t('home.tileSkill') }}<small>{{ t('home.tileSkillHint') }}</small></span>
         </NuxtLink>
       </div>
-      <ul class="divide-y divide-brand-gray-200 border border-brand-gray-200 bg-white">
-        <li v-for="item in homeHeadlines" :key="item.slug">
-          <NuxtLink :to="localePath(`/news/${item.slug}`)" class="block px-3 py-3 text-start">
-            <p class="text-sm font-bold leading-relaxed text-brand-navy">{{ item.titleFa }}</p>
-            <p class="mt-1 text-xs text-brand-gray-500">{{ item.sourceName }}</p>
-          </NuxtLink>
-        </li>
-      </ul>
-    </section>
-
-    <section class="border border-brand-gray-200 bg-brand-gold-soft p-4 text-start">
-      <h2 class="text-base font-bold text-brand-navy">
-        {{ t('home.skillAssessmentTitle') }}
-      </h2>
-      <p class="mt-1 text-sm leading-relaxed text-brand-gray-500">
-        {{ t('home.skillAssessmentBody') }}
-      </p>
-      <NuxtLink
-        :to="localePath('/skill-assessment')"
-        class="mt-3 inline-flex items-center gap-1.5 bg-brand-primary px-4 py-2 text-sm font-bold text-white"
-      >
-        {{ t('home.skillAssessmentCta') }}
-        <AppIcon name="chevron_left" size="sm" />
-      </NuxtLink>
     </section>
 
     <AppModal
@@ -364,99 +348,109 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
     </AppModal>
 
     <AppAsyncState :pending="railsPending" skeleton-variant="stat-grid">
-      <section v-if="suggestedClubs.length" class="canva-rail-section space-y-3">
-        <div class="flex items-end justify-between gap-3">
+      <section v-if="suggestedClubs.length">
+        <div class="home-m3-sh">
           <div>
-            <h2 class="text-lg font-bold text-brand-primary">{{ t('home.suggestionsTitle') }}</h2>
-            <p class="text-xs text-brand-gray-600">{{ t('home.suggestionsBody') }}</p>
+            <h2>{{ t('home.suggestionsTitle') }}</h2>
+            <p class="home-m3-sub">{{ t('home.suggestionsBody') }}</p>
           </div>
-          <NuxtLink :to="bookingLink('/clubs')" class="inline-flex items-center gap-0.5 text-xs font-medium text-brand-gray-600">
+          <NuxtLink :to="bookingLink('/clubs')" class="home-m3-more">
             {{ t('home.seeAll') }}
             <AppIcon name="chevron_left" size="sm" />
           </NuxtLink>
         </div>
-        <div class="canva-venue-grid">
+        <div class="home-m3-clubs">
           <NuxtLink
             v-for="club in suggestedClubs"
             :key="club.id"
             :to="clubHref(club.slug)"
-            class="canva-venue-card"
+            class="home-m3-club"
           >
             <CanvaHeroImg :src="clubImage(club)" :alt="clubImageAlt(club)" loading="lazy" />
-            <div class="canva-venue-card-body">
-              <div class="canva-venue-card-copy">
-                <p class="canva-venue-card-title">{{ localizedField(club, 'nameFa', 'nameEn') }}</p>
-                <p class="canva-venue-card-meta">{{ clubMeta(club) }}</p>
-              </div>
-              <span class="canva-venue-card-cta">{{ t('home.bookNow') }}</span>
+            <div class="home-m3-club-body">
+              <p class="home-m3-club-title">{{ localizedField(club, 'nameFa', 'nameEn') }}</p>
+              <p class="home-m3-club-meta">{{ clubMeta(club) }}</p>
+              <span class="home-m3-club-cta">{{ t('home.bookNow') }}</span>
             </div>
           </NuxtLink>
         </div>
       </section>
 
-      <section v-if="tennisClubs.length" class="canva-rail-section space-y-3">
-        <div class="flex items-end justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold text-brand-primary">{{ t('home.tennisTitle') }}</h2>
-            <p class="text-xs text-brand-gray-600">{{ t('home.clubSectionBody') }}</p>
-          </div>
-          <NuxtLink :to="bookingLink('/clubs', 'tennis')" class="inline-flex items-center gap-0.5 text-xs font-medium text-brand-gray-600">
-            {{ t('home.seeAll') }}
-            <AppIcon name="chevron_left" size="sm" />
-          </NuxtLink>
-        </div>
-        <div class="canva-venue-grid">
-          <NuxtLink
-            v-for="club in tennisClubs"
-            :key="`tennis-${club.id}`"
-            :to="clubHref(club.slug)"
-            class="canva-venue-card"
-          >
-            <CanvaHeroImg :src="clubImage(club)" :alt="clubImageAlt(club)" loading="lazy" />
-            <div class="canva-venue-card-body">
-              <div class="canva-venue-card-copy">
-                <p class="canva-venue-card-title">{{ localizedField(club, 'nameFa', 'nameEn') }}</p>
-                <p class="canva-venue-card-meta">{{ clubMeta(club) }}</p>
-              </div>
-              <span class="canva-venue-card-cta">{{ t('home.bookNow') }}</span>
-            </div>
-          </NuxtLink>
-        </div>
-      </section>
-
-      <section v-if="padelClubs.length" class="canva-rail-section space-y-3">
-        <div class="flex items-end justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold text-brand-primary">{{ t('home.padelTitle') }}</h2>
-            <p class="text-xs text-brand-gray-600">{{ t('home.clubSectionBody') }}</p>
-          </div>
-          <NuxtLink :to="bookingLink('/clubs', 'padel')" class="inline-flex items-center gap-0.5 text-xs font-medium text-brand-gray-600">
-            {{ t('home.seeAll') }}
-            <AppIcon name="chevron_left" size="sm" />
-          </NuxtLink>
-        </div>
-        <div class="canva-venue-grid">
-          <NuxtLink
-            v-for="club in padelClubs"
-            :key="`padel-${club.id}`"
-            :to="clubHref(club.slug)"
-            class="canva-venue-card"
-          >
-            <CanvaHeroImg :src="clubImage(club)" :alt="clubImageAlt(club)" loading="lazy" />
-            <div class="canva-venue-card-body">
-              <div class="canva-venue-card-copy">
-                <p class="canva-venue-card-title">{{ localizedField(club, 'nameFa', 'nameEn') }}</p>
-                <p class="canva-venue-card-meta">{{ clubMeta(club) }}</p>
-              </div>
-              <span class="canva-venue-card-cta">{{ t('home.bookNow') }}</span>
-            </div>
-          </NuxtLink>
-        </div>
-      </section>
+      <HomeClubMap
+        :clubs="clubs || []"
+        :city="city"
+        :sport="sport"
+      />
 
       <CoachDiscoveryRail v-if="!pilotNoCoach" />
-      <CompetitionDiscoveryRail v-if="competitionsEnabled" />
     </AppAsyncState>
+
+    <section class="home-m3-skill">
+      <div>
+        <h2>{{ t('home.skillAssessmentTitle') }}</h2>
+        <p>{{ t('home.skillAssessmentBody') }}</p>
+      </div>
+      <NuxtLink :to="localePath('/skill-assessment')" class="home-m3-skill-cta">
+        {{ t('home.skillAssessmentCta') }}
+        <AppIcon name="chevron_left" size="sm" />
+      </NuxtLink>
+    </section>
+
+    <section v-if="featuredNews">
+      <div class="home-m3-sh">
+        <div>
+          <h2>{{ t('home.newsTitle') }}</h2>
+          <p class="home-m3-sub">{{ t('home.newsBody') }}</p>
+        </div>
+        <NuxtLink :to="localePath('/news')" class="home-m3-more">
+          {{ t('home.seeAll') }}
+          <AppIcon name="chevron_left" size="sm" />
+        </NuxtLink>
+      </div>
+      <div class="home-m3-news">
+        <NuxtLink :to="localePath(`/news/${featuredNews.slug}`)" class="home-m3-news-feature">
+          <NewsListPhoto
+            :src="featuredNews.imageUrl"
+            :sport="featuredNews.sport"
+            :source-name="featuredNews.sourceName"
+            :alt="featuredNews.titleFa"
+            eager
+          />
+          <div class="home-m3-news-feature-body">
+            <div class="home-m3-news-chips">
+              <span class="home-m3-news-chip is-red">{{ t('home.newsFeatured') }}</span>
+              <span class="home-m3-news-chip is-ghost">{{ newsSportLabel(featuredNews.sport) }}</span>
+            </div>
+            <h3>{{ featuredNews.titleFa }}</h3>
+            <p>{{ featuredNews.summaryFa }}</p>
+            <p>{{ featuredNews.sourceName }} · {{ formatDate(featuredNews.publishedAt) }}</p>
+          </div>
+        </NuxtLink>
+        <NuxtLink
+          v-for="item in sideNews"
+          :key="item.slug"
+          :to="localePath(`/news/${item.slug}`)"
+          class="home-m3-news-card"
+        >
+          <div class="home-m3-news-card-media">
+            <NewsListPhoto
+              :src="item.imageUrl"
+              :sport="item.sport"
+              :source-name="item.sourceName"
+              :alt="item.titleFa"
+            />
+            <span class="home-m3-news-tag" :class="{ 'is-padel': item.sport === 'padel' }">
+              {{ newsSportLabel(item.sport) }}
+            </span>
+          </div>
+          <div class="home-m3-news-card-body">
+            <p class="home-m3-news-kicker">{{ item.sourceName }}</p>
+            <h3>{{ item.titleFa }}</h3>
+            <p class="home-m3-news-date">{{ formatDate(item.publishedAt) }}</p>
+          </div>
+        </NuxtLink>
+      </div>
+    </section>
 
     <LegalFaq class="max-w-none px-0" faq-key="legal.sitewideFaq" page-url-path="/" with-hub-discovery />
   </div>
