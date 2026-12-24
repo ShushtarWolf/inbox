@@ -1885,6 +1885,8 @@ model NewsArticle {
   sourceUrl      String   @unique
   sourceLanguage String
   originalTitle  String
+  /** Source photo URL for the public /news list. Null when the story has no usable image. */
+  imageUrl       String?
   publishedAt    DateTime
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

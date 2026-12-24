@@ -3,6 +3,8 @@ import { toPersianDigits } from '#shared/jalali.ts'
 import { clipNewsSummary, parseNewsFeed, parseVarzesh3News } from '#shared/newsRss.ts'
 import { mentionsRacketSport, NEWS_SOURCES } from '#shared/newsSources.ts'
 import { prisma } from './prisma'
+import { resolveNewsImageUrl } from './newsImageResolve'
+import { runNewsImageBackfill } from './newsImageBackfill'
 import { newsTranslationConfigured, translateNewsToFa } from './newsTranslate'
 
 const STALE_MS = 30 * 60 * 1000
@@ -105,6 +107,15 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
       : await fetchFeed(source.feedUrl),
   })))
 
+  const feedImages = new Map<string, string | null>()
+  for (const { source, body } of feeds) {
+    if (!body) continue
+    const parsed = source.format === 'varzesh3' ? parseVarzesh3News(body) : parseNewsFeed(body)
+    for (const item of parsed) {
+      if (!feedImages.has(item.url)) feedImages.set(item.url, item.imageUrl)
+    }
+  }
+
   for (const { source, body } of feeds) {
     if (!body) {
       skipped += 1
@@ -154,6 +165,10 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
       }
 
       try {
+        const imageUrl = await resolveNewsImageUrl({
+          sourceUrl: prepared.sourceUrl,
+          feedImageUrl: prepared.imageUrl,
+        })
         await prisma.newsArticle.create({
           data: {
             slug: prepared.slug,
@@ -164,6 +179,7 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
             sourceUrl: prepared.sourceUrl,
             sourceLanguage: prepared.sourceLanguage,
             originalTitle: prepared.originalTitle,
+            imageUrl,
             publishedAt: prepared.publishedAt,
           },
         })
@@ -180,6 +196,8 @@ export async function ingestNewsFeeds(): Promise<{ published: number; skipped: n
     create: { id: 'default', lastFinishedAt: new Date(), lastError: null },
     update: { lastFinishedAt: new Date(), lastError: null },
   })
+
+  void runNewsImageBackfill(feedImages)
 
   return { published, skipped, held }
 }
@@ -206,10 +224,19 @@ export async function ensureNewsFresh(): Promise<void> {
   const state = await prisma.newsSyncState.findUnique({ where: { id: 'default' } })
   const fresh = state?.lastFinishedAt && Date.now() - state.lastFinishedAt.getTime() < STALE_MS
   const count = await prisma.newsArticle.count()
-  if (fresh && count >= MIN_CATALOG) return
+  if (fresh && count >= MIN_CATALOG) {
+    void ensureNewsImages()
+    return
+  }
   if (count >= MIN_CATALOG) {
     void runIngest()
     return
   }
   await runIngest()
+}
+
+async function ensureNewsImages() {
+  const missing = await prisma.newsArticle.count({ where: { imageUrl: null } })
+  if (!missing) return
+  void runNewsImageBackfill()
 }

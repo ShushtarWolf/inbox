@@ -18,6 +18,7 @@ export type PreparedNewsItem = {
   excerpt: string
   publishedAt: Date
   needsTranslation: boolean
+  imageUrl: string | null
 }
 
 const BOOKING_CTA_RE = /رزرو آنلاین زمین|book a court online|prenota un campo|réserver un court/i
@@ -47,5 +48,6 @@ export function prepareNewsItem(source: NewsSource, item: NewsFeedItem, now = ne
     excerpt: clipNewsSummary(item.summary || item.title),
     publishedAt,
     needsTranslation: !looksPersian(`${item.title} ${item.summary}`),
+    imageUrl: item.imageUrl || null,
   }
 }

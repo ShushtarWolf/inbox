@@ -13,6 +13,7 @@ describe('news feed filter', () => {
       url: 'https://www.varzesh3.ir/news/1',
       summary: 'تیم ملی تنیس زنان ایران به گروه دوم صعود کرد.',
       publishedAt: new Date('2026-12-20T10:00:00Z'),
+      imageUrl: null,
     })
     expect(prepared?.sport).toBe('tennis')
     expect(prepared?.needsTranslation).toBe(false)
@@ -24,6 +25,7 @@ describe('news feed filter', () => {
       url: 'https://www.varzesh3.ir/news/2',
       summary: 'فوتبال',
       publishedAt: null,
+      imageUrl: null,
     })).toBeNull()
 
     expect(isBlockedNewsUrl('https://raqetzone.com/news')).toBe(true)
@@ -32,6 +34,7 @@ describe('news feed filter', () => {
       url: 'https://playtomic.io/blog/club',
       summary: 'A new padel club',
       publishedAt: null,
+      imageUrl: null,
     })).toBeNull()
   })
 
@@ -41,6 +44,7 @@ describe('news feed filter', () => {
       url: 'https://thepadelpaper.com/spain-final/',
       summary: 'Spain beat Argentina in the padel final.',
       publishedAt: new Date('2026-12-18T10:00:00Z'),
+      imageUrl: null,
     })
     expect(prepared?.needsTranslation).toBe(true)
     expect(looksPersian('قهرمانی پدل')).toBe(true)
@@ -64,6 +68,7 @@ describe('news feed filter', () => {
       url: 'https://www.varzesh3.ir/news/3',
       summary: 'آب مبادله‌شده برای پایداری آبخوان',
       publishedAt: null,
+      imageUrl: null,
     })).toBeNull()
   })
 
@@ -78,5 +83,6 @@ describe('news feed filter', () => {
     }))
     expect(items).toHaveLength(1)
     expect(items[0]?.title).toContain('آلکاراس')
+    expect(items[0]?.imageUrl).toBeNull()
   })
 })
