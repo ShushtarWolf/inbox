@@ -1114,10 +1114,22 @@ function seriesLedgerPeersFor(slot: OwnerCalendarSlot | null | undefined) {
       || rowMeta.groupPrimaryBookingId?.trim()
       || row.id
     if (row.id === primaryId || rowPrimary === primaryId || rowMeta.coveredByBookingId === primaryId) {
-      peers.push({ id: row.id, status: row.status, payment: row.payment ?? null })
+      peers.push({
+        id: row.id,
+        status: row.status,
+        payment: row.payment ?? null,
+        listPrice: candidate.price ?? 0,
+      })
     }
   }
-  return peers.length ? peers : [{ id: booking.id, status: booking.status, payment: booking.payment ?? null }]
+  return peers.length
+    ? peers
+    : [{
+        id: booking.id,
+        status: booking.status,
+        payment: booking.payment ?? null,
+        listPrice: slot?.price ?? 0,
+      }]
 }
 
 function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {

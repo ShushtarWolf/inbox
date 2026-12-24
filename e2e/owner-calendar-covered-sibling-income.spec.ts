@@ -10,14 +10,16 @@ function todayIsoTehran(): string {
   }).format(new Date())
 }
 
-const primaryId = 'b-primary-mock-ib101'
-const siblingId = 'b-sibling-mock-ib101'
-const slotPrimary = 'slot-primary-mock-ib101'
-const slotSibling = 'slot-sibling-mock-ib101'
-const courtId = 'court-mock-ib101'
+const primaryId = 'b-primary-mock-ib113'
+const siblingId = 'b-sibling-mock-ib113'
+const slotPrimary = 'slot-primary-mock-ib113'
+const slotSibling = 'slot-sibling-mock-ib113'
+const courtId = 'court-mock-ib113'
 
 function buildMockCalendar(date: string) {
   const collected = 145_000
+  const listPerSession = 5000
+  const perSessionIncome = 72_500
   const primaryMeta = JSON.stringify({
     groupPrimaryBookingId: primaryId,
     groupSiblingBookingIds: [siblingId],
@@ -25,17 +27,17 @@ function buildMockCalendar(date: string) {
   })
   const siblingMeta = JSON.stringify({
     coveredByBookingId: primaryId,
-    sessionPrice: 5000,
+    sessionPrice: listPerSession,
   })
   const paymentPrimary = {
-    id: 'pay-primary-ib101',
+    id: 'pay-primary-ib113',
     amount: collected,
     status: 'PAID',
     method: 'IPG',
     metadataJson: primaryMeta,
   }
   const paymentSibling = {
-    id: 'pay-sibling-ib101',
+    id: 'pay-sibling-ib113',
     amount: 0,
     status: 'PAID',
     method: 'IPG',
@@ -55,7 +57,7 @@ function buildMockCalendar(date: string) {
         id: slotPrimary,
         courtId,
         date,
-        price: 5000,
+        price: listPerSession,
         startTime: '14:00',
         endTime: '15:00',
         displayStatus: 'PUBLIC',
@@ -73,7 +75,7 @@ function buildMockCalendar(date: string) {
         id: slotSibling,
         courtId,
         date,
-        price: 5000,
+        price: listPerSession,
         startTime: '15:00',
         endTime: '16:00',
         displayStatus: 'PUBLIC',
@@ -98,7 +100,22 @@ function bookingDetailRoot(page: import('@playwright/test').Page) {
   return page.getByRole('dialog', { name: 'رزرو فعلی' })
 }
 
-test.describe('owner calendar covered sibling income (IB-101)', () => {
+async function assertPerSessionIncome(page: import('@playwright/test').Page, slotId: string, perSessionLabel: string) {
+  const cell = page.locator(`button[data-owner-cal-slot="${slotId}"]`)
+  await expect(cell).toBeVisible({ timeout: 20_000 })
+  await cell.scrollIntoViewIfNeeded()
+  await cell.click()
+
+  const panel = bookingDetailRoot(page)
+  await expect(panel).toBeVisible({ timeout: 10_000 })
+  await expect(panel.getByText('پرداخت‌شده')).toBeVisible()
+  await expect(panel.getByText(perSessionLabel, { exact: false })).toBeVisible()
+  await expect(panel.getByText('۱۴۵٬۰۰۰', { exact: false })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'بستن' }).click()
+  await expect(panel).toBeHidden()
+}
+
+test.describe('owner calendar per-session income (IB-113)', () => {
   test.beforeEach(async ({ page }) => {
     const mockDate = todayIsoTehran()
     await page.route('**/api/owner/calendar**', async (route) => {
@@ -112,16 +129,11 @@ test.describe('owner calendar covered sibling income (IB-101)', () => {
     await loginOwnerPassword(page)
   })
 
-  test('second covered slot shows primary collected income in booking detail', async ({ page }) => {
-    const cell = page.locator(`button[data-owner-cal-slot="${slotSibling}"]`)
-    await expect(cell).toBeVisible({ timeout: 20_000 })
-    await cell.scrollIntoViewIfNeeded()
-    await cell.click()
+  test('covered sibling slot shows per-session income, not checkout total', async ({ page }) => {
+    await assertPerSessionIncome(page, slotSibling, '۷۲٬۵۰۰')
+  })
 
-    const panel = bookingDetailRoot(page)
-    await expect(panel).toBeVisible({ timeout: 10_000 })
-    await expect(panel.getByText('پرداخت‌شده')).toBeVisible()
-    await expect(panel.getByText('۱۴۵٬۰۰۰', { exact: false })).toBeVisible()
-    await expect(panel.getByText('۰ تومان', { exact: true })).toHaveCount(0)
+  test('primary slot shows per-session income, not checkout total', async ({ page }) => {
+    await assertPerSessionIncome(page, slotPrimary, '۷۲٬۵۰۰')
   })
 })
