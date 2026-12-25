@@ -28,11 +28,12 @@ const href = computed(() => {
 
 <template>
   <div class="max-[430px]:space-y-1">
-    <header class="canva-home-chrome hidden max-[430px]:flex">
-      <div class="flex min-w-0 items-center gap-1">
+    <!-- LOCKED: logo + back share the RTL start cluster (see CanvaPublicChrome); never justify-between + ms-auto back. -->
+    <header class="canva-subpage-chrome canva-home-chrome hidden max-[430px]:flex py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))]">
+      <div class="flex min-w-0 items-center gap-2">
         <InboxBrandLockup home-link height-class="h-7" />
+        <AppBackButton :to="href" />
       </div>
-      <AppBackButton :to="href" />
     </header>
     <h1
       v-if="title"
@@ -48,3 +49,9 @@ const href = computed(() => {
     </p>
   </div>
 </template>
+
+<style scoped>
+.canva-subpage-chrome :deep(.inbox-back-btn) {
+  margin-inline-start: 0;
+}
+</style>

@@ -18,6 +18,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-bookings-history.spec.ts',
   'owner-chat-inbox.spec.ts',
   'owner-season-multi-hour.spec.ts',
+  'owner-season-reserve-layout-ib111.spec.ts',
   /** IB-88 — enable when block/guest autofill lands on main. */
   'owner-block-guest-autofill.spec.ts',
 ] as const
