@@ -1,3 +1,5 @@
+import { slotActiveBooking } from './slotActiveBooking.ts'
+
 /** Normalize slot times to HH:MM for comparison. Accepts HH:MM strings or bare hour numbers. */
 export function normalizeSlotTime(time: string | number): string {
   if (typeof time === 'number' && Number.isFinite(time)) {

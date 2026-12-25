@@ -25,7 +25,7 @@ const state = vi.hoisted(() => ({
       startTime: '14:00',
       endTime: '15:00',
       displayStatus: 'FREE',
-      booking: null,
+      bookings: [],
       court: {} as Record<string, unknown>,
     },
     {
@@ -35,7 +35,7 @@ const state = vi.hoisted(() => ({
       startTime: '15:00',
       endTime: '16:00',
       displayStatus: 'FREE',
-      booking: null,
+      bookings: [],
       court: {} as Record<string, unknown>,
     },
   ],
@@ -88,8 +88,10 @@ vi.mock('../../utils/bookingNotify', () => ({
   personNotifyName: () => 'Ali Test',
 }))
 vi.mock('../../utils/contactSync', () => ({ syncClubContactForBooking: vi.fn() }))
-vi.mock('../../utils/reservations', () => ({ assertSlotBookable: vi.fn() }))
-vi.mock('../../utils/staleBooking', () => ({ deleteStaleCancelledBooking: vi.fn() }))
+vi.mock('../../utils/reservations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/reservations')>()
+  return { ...actual, assertSlotBookable: vi.fn() }
+})
 vi.mock('../../utils/prismaErrors', () => ({
   rethrowSlotConflict: (e: unknown) => { throw e },
   SlotNotAvailableError: class SlotNotAvailableError extends Error {},

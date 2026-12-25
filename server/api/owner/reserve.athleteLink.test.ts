@@ -27,7 +27,7 @@ vi.stubGlobal('prisma', {
       displayStatus: 'FREE',
       courtId: 'court-1',
       court: { id: 'court-1', nameFa: 'زمین ۱', clubId: 'club-1' },
-      booking: null,
+      bookings: [],
     }),
   },
   coach: { findFirst: async () => null },
@@ -59,7 +59,10 @@ vi.mock('../../utils/bookingNotify', () => ({
 vi.mock('../../utils/prismaErrors', () => ({ rethrowSlotConflict: (e: unknown) => { throw e } }))
 vi.mock('../../utils/payPin', () => ({ assignBookingPayPin: async () => 'PIN' }))
 vi.mock('../../utils/receipt', () => ({ payUrlForPin: () => '/pay' }))
-vi.mock('../../utils/reservations', () => ({ activeSlotBooking: () => null }))
+vi.mock('../../utils/reservations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/reservations')>()
+  return { ...actual, activeSlotBooking: () => null }
+})
 vi.mock('../../utils/onlinePaymentHold', () => ({ releaseExpiredOnlinePaymentHolds: vi.fn() }))
 vi.mock('../../utils/settlement', () => ({ clawbackOwnerForPayment: vi.fn(), creditOwnerForPaidPayment: vi.fn() }))
 vi.mock('../../utils/discountCodes', () => ({
@@ -67,7 +70,6 @@ vi.mock('../../utils/discountCodes', () => ({
   findDiscountCodeByInput: vi.fn(),
 }))
 vi.mock('../../utils/contactSync', () => ({ syncClubContactForBooking: vi.fn() }))
-vi.mock('../../utils/staleBooking', () => ({ deleteStaleCancelledBooking: vi.fn() }))
 vi.mock('#shared/payments.ts', () => ({ getPaymentsMode: () => 'pay_at_club' }))
 vi.mock('#shared/deskPaidGuard.ts', () => ({
   resolveDeskPaymentWrite: () => ({ method: 'CASH', status: 'PAY_AT_CLUB', error: null }),

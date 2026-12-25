@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
     displayStatus: 'FREE',
     date: '2099-06-08',
     startTime: '10:00',
-    booking: null,
+    bookings: [],
     court: { club: { id: 'club-1', rescheduleWindowHours: 24, bookingHorizonDays: 14 } },
   },
 }))
@@ -47,11 +47,14 @@ vi.stubGlobal('prisma', {
   },
   $transaction: vi.fn(),
 })
-vi.mock('../../../utils/reservations', () => ({
-  canManageReservation: () => true,
-  assertSlotBookable: vi.fn(),
-}))
-vi.mock('../../../utils/staleBooking', () => ({ deleteStaleCancelledBooking: vi.fn() }))
+vi.mock('../../../utils/reservations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../utils/reservations')>()
+  return {
+    ...actual,
+    canManageReservation: () => true,
+    assertSlotBookable: vi.fn(),
+  }
+})
 
 describe('bookings/[id]/reschedule.patch', () => {
   beforeEach(() => {
