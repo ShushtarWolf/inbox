@@ -734,6 +734,42 @@
     height: 46px;
     padding: 0 12px;
   }
+
+  /* Light 50% translucent stacked search bar (mobile only). */
+  .home-m3 .canva-search-row {
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.45);
+    overflow: hidden;
+  }
+
+  .home-m3 .canva-search-fields {
+    background: transparent;
+  }
+
+  .home-m3 .canva-search-field {
+    background: rgba(255, 255, 255, 0.50);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .home-m3 .canva-search-field + .canva-search-field {
+    border-top-color: rgba(0, 0, 0, 0.12);
+  }
+
+  .home-m3 .canva-search-field .canva-search-placeholder,
+  .home-m3 .canva-search-field .canva-search-date-btn,
+  .home-m3 .canva-search-field .canva-search-date-btn span,
+  .home-m3 .canva-search-date-btn .app-icon-sot,
+  .home-m3 .canva-search-date-btn svg {
+    color: #111;
+  }
+
+  .home-m3 .canva-search-cta {
+    background: rgba(198, 28, 28, 0.82);
+    color: #fff;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
 }
 
 @media (min-width: 431px) {
