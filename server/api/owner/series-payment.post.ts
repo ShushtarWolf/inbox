@@ -13,7 +13,7 @@ import {
 } from '../../utils/bookingNotify'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { loadOwnerSeriesBookings } from '../../utils/ownerSeriesCancel'
-import { activeSlotBooking } from '../../utils/reservations'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 
 /**
  * Desk cash for a whole season/class package in one go.
@@ -29,9 +29,9 @@ export default defineEventHandler(async (event) => {
   await releaseExpiredOnlinePaymentHolds({ clubId: club.id })
   const slot = await prisma.slot.findFirst({
     where: { id: body.slotId, court: { clubId: club.id } },
-    include: { booking: true },
+    include: { bookings: true },
   })
-  const booking = activeSlotBooking(slot?.booking)
+  const booking = slotActiveBooking(slot)
   if (!booking) throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
   const series = await loadOwnerSeriesBookings(club.id, booking.id)

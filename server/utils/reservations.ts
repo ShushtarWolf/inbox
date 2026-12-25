@@ -1,15 +1,12 @@
 import { isDateBeyondBookingHorizon } from '#shared/bookingHorizon.ts'
 import { canManageReservation, minutesUntilSlotStart, todayDateString } from '#shared/localDate.ts'
+import {
+  activeSlotBooking,
+  isSlotOpenForOccupancy,
+  slotActiveBooking,
+} from '#shared/slotActiveBooking.ts'
 
-export { canManageReservation }
-
-/** Cancel leaves Booking row on the slot (unique slotId). Treat CANCELLED as absent for desk ops. */
-export function activeSlotBooking<T extends { status: string }>(
-  booking: T | null | undefined,
-): T | null {
-  if (!booking || booking.status === 'CANCELLED') return null
-  return booking
-}
+export { canManageReservation, activeSlotBooking, slotActiveBooking, isSlotOpenForOccupancy }
 
 export function toDateTime(date: string, time: string) {
   return new Date(`${date}T${time}:00`)

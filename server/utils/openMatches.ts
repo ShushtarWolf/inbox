@@ -20,9 +20,8 @@ import {
 } from '#shared/openMatch.ts'
 import { minutesUntilSlotStart } from '#shared/localDate.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
-import { assertSlotBookable } from './reservations'
+import { assertSlotBookable, isSlotOpenForOccupancy } from './reservations'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
-import { deleteStaleCancelledBooking } from './staleBooking'
 import { rethrowSlotConflict, SlotNotAvailableError } from './prismaErrors'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { shouldPreserveUnsettledCapture } from '#shared/paymentInFlight.ts'
@@ -204,10 +203,7 @@ export async function createOpenMatch(opts: {
         }
         bookingId = booking.id
       } else {
-        const staleCancelledBooking = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'
-          ? slot.booking
-          : null
-        if (slot.displayStatus !== 'FREE' || (slot.booking && !staleCancelledBooking)) {
+        if (!isSlotOpenForOccupancy(slot.displayStatus, slot)) {
           throw new SlotNotAvailableError()
         }
 
@@ -216,7 +212,6 @@ export async function createOpenMatch(opts: {
           data: { displayStatus: 'PUBLIC' },
         })
         if (claimed.count !== 1) throw new SlotNotAvailableError()
-        if (staleCancelledBooking) await deleteStaleCancelledBooking(tx, staleCancelledBooking.id)
 
         const guest = userToGuestNamePair(host)
         const paymentFields = opts.paymentMode === 'HOST_PAYS'

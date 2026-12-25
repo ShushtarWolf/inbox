@@ -11,6 +11,7 @@ import { IRAN_WEEKDAY_ORDER } from '#shared/recurringSessions.ts'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
 import { requireActiveClub } from './coachClubLinks'
 import { prisma } from './prisma'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { ensureSlotsForDate } from './slots'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -90,7 +91,7 @@ export async function resolveCoachSeries(opts: {
   const wantedCourts = [...new Set(rules.map((rule) => rule.courtId))]
   const slots = await prisma.slot.findMany({
     where: { date: { in: dates }, courtId: { in: wantedCourts } },
-    include: { court: true, booking: { select: { id: true, status: true } } },
+    include: { court: true, bookings: { select: { id: true, status: true } } },
   })
   const coachSessions = await prisma.coachSession.findMany({
     where: {
@@ -107,7 +108,6 @@ export async function resolveCoachSeries(opts: {
       startTime: slot.startTime,
       pricingJson: slot.court.pricingJson,
     })
-    const staleCancelled = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'
     return {
       id: slot.id,
       courtId: slot.courtId,
@@ -115,8 +115,8 @@ export async function resolveCoachSeries(opts: {
       startTime: slot.startTime.slice(0, 5),
       endTime: (slot.endTime || '').slice(0, 5),
       displayStatus: slot.displayStatus,
-      bookingActive: Boolean(slot.booking && !staleCancelled),
-      staleCancelledBookingId: staleCancelled ? slot.booking!.id : null,
+      bookingActive: Boolean(slotActiveBooking(slot)),
+      staleCancelledBookingId: null,
       charge: price.charge,
       courtPrice: slot.court.price,
       pricingJson: slot.court.pricingJson,

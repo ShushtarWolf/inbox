@@ -10,7 +10,6 @@ import {
 import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { formatHour, hourEnd, addMinutes } from './slots'
-import { deleteStaleCancelledBooking } from './staleBooking'
 import { isSlotStartInPast } from '#shared/localDate.ts'
 import {
   calculateSessionTotal,
@@ -135,7 +134,7 @@ export async function generateRecurringCourtSlots(opts: GenerateOpts): Promise<R
         : slotPrice
       const existing = await prisma.slot.findFirst({
         where: { courtId: court.id, date, startTime, displayStatus: { not: 'CANCELLED' } },
-        include: { booking: true },
+        include: { bookings: true },
       })
 
       // Never overwrite PLATFORM/live bookings or non-FREE desk holds.
@@ -160,12 +159,10 @@ export async function generateRecurringCourtSlots(opts: GenerateOpts): Promise<R
           : null
         const claimed = await prisma.$transaction(async (tx) => {
           let slotId: string
-          let staleCancelledId: string | null = null
-
           if (existing) {
             const fresh = await tx.slot.findFirst({
               where: { id: existing.id },
-              include: { booking: true },
+              include: { bookings: true },
             })
             if (!canClaimExistingSlotForRecurring(fresh)) return null
             // Atomic FREE claim — loses the race if another writer took the slot.
@@ -175,7 +172,6 @@ export async function generateRecurringCourtSlots(opts: GenerateOpts): Promise<R
             })
             if (claimedRows.count !== 1) return null
             slotId = existing.id
-            if (fresh?.booking?.status === 'CANCELLED') staleCancelledId = fresh.booking.id
             const liveBooking = await tx.booking.findFirst({
               where: { slotId, status: { not: 'CANCELLED' } },
             })
@@ -203,10 +199,6 @@ export async function generateRecurringCourtSlots(opts: GenerateOpts): Promise<R
           }
 
           if (!guest) return { slotId, bookingId: null as string | null }
-
-          if (staleCancelledId) {
-            await deleteStaleCancelledBooking(tx, staleCancelledId)
-          }
           const linkedUserId = linkedUser?.id ?? null
           const guestNamePair = linkedUser?.name?.trim()
             ? userToGuestNamePair(linkedUser)

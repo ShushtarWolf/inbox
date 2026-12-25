@@ -12,11 +12,10 @@ import { isSlotStartInPast } from '#shared/localDate.ts'
 import { clampWeeklyWeeks } from '#shared/weeklyOccurrences.ts'
 import { SlotNotAvailableError } from './prismaErrors'
 import { prisma } from './prisma'
-import { activeSlotBooking } from './reservations'
+import { activeSlotBooking, slotActiveBooking } from './reservations'
 import { hourFromTime } from './seasonSlots'
 import { ensureSlotsForDate, formatHour } from './slots'
 import { isClubDeskHoldBooking } from '#shared/deskHoldBooking.ts'
-import { deleteStaleCancelledBooking } from './staleBooking'
 import { cancelCourtBooking } from './cancellations'
 
 export type WeeklyBlockPreviewResult = {
@@ -100,7 +99,7 @@ export async function previewWeeklyBlock(opts: {
     await ensureSlotsForDate(opts.clubId, date)
     const existing = await prisma.slot.findFirst({
       where: { courtId: court.id, date, startTime, displayStatus: { not: 'CANCELLED' } },
-      include: { booking: true },
+      include: { bookings: true },
     })
     if (!existing) {
       conflicts.push({ date, startTime, courtId: court.id, reason: 'MISSING' })
@@ -109,8 +108,8 @@ export async function previewWeeklyBlock(opts: {
 
     const verdict = classifyBlockCandidate({
       displayStatus: existing.displayStatus,
-      bookingSource: existing.booking?.source,
-      bookingStatus: existing.booking?.status,
+      bookingSource: slotActiveBooking(existing)?.source,
+      bookingStatus: slotActiveBooking(existing)?.status,
     })
     if (verdict !== 'BLOCKABLE') {
       conflicts.push({ date, startTime, courtId: court.id, slotId: existing.id, reason: 'OCCUPIED' })
@@ -152,7 +151,7 @@ export async function previewWeeklyUnblock(opts: {
     await ensureSlotsForDate(opts.clubId, date)
     const existing = await prisma.slot.findFirst({
       where: { courtId: row.courtId, date, startTime, displayStatus: { not: 'CANCELLED' } },
-      include: { booking: true },
+      include: { bookings: true },
     })
     if (!existing) {
       conflicts.push({ date, startTime, courtId: row.courtId, reason: 'MISSING' })
@@ -161,8 +160,8 @@ export async function previewWeeklyUnblock(opts: {
 
     const verdict = classifyUnblockCandidate({
       displayStatus: existing.displayStatus,
-      bookingSource: existing.booking?.source,
-      bookingStatus: existing.booking?.status,
+      bookingSource: slotActiveBooking(existing)?.source,
+      bookingStatus: slotActiveBooking(existing)?.status,
     })
     if (verdict === 'UNBLOCKABLE') {
       willUnblock.push({ date, startTime, courtId: row.courtId, slotId: existing.id })
@@ -190,20 +189,19 @@ export async function previewWeeklyUnblock(opts: {
 async function blockOneSlot(slotId: string, clubId: string, guestData: GuestBlockData) {
   const slot = await prisma.slot.findFirst({
     where: { id: slotId, court: { clubId } },
-    include: { booking: true },
+    include: { bookings: true },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Slot not found' })
 
   if (classifyBlockCandidate({
     displayStatus: slot.displayStatus,
-    bookingSource: slot.booking?.source,
-    bookingStatus: slot.booking?.status,
+    bookingSource: slotActiveBooking(slot)?.source,
+    bookingStatus: slotActiveBooking(slot)?.status,
   }) !== 'BLOCKABLE') {
     throw createError({ statusCode: 409, statusMessage: 'SLOT_NOT_BLOCKABLE' })
   }
 
-  const existing = activeSlotBooking(slot.booking)
-  const staleCancelled = slot.booking?.status === 'CANCELLED' ? slot.booking : null
+  const existing = slotActiveBooking(slot)
 
   if (existing) {
     if (existing.source !== 'CLUB') {
@@ -223,9 +221,6 @@ async function blockOneSlot(slotId: string, clubId: string, guestData: GuestBloc
   }
 
   await prisma.$transaction(async (tx) => {
-    if (staleCancelled) {
-      await deleteStaleCancelledBooking(tx, staleCancelled.id)
-    }
     const claimed = await tx.slot.updateMany({
       where: { id: slot.id, displayStatus: 'FREE' },
       data: { displayStatus: 'BLOCKED' },
@@ -248,37 +243,38 @@ async function blockOneSlot(slotId: string, clubId: string, guestData: GuestBloc
 async function unblockOneSlot(slotId: string, clubId: string) {
   const slot = await prisma.slot.findFirst({
     where: { id: slotId, court: { clubId }, displayStatus: 'BLOCKED' },
-    include: { booking: { include: { payment: true } } },
+    include: { bookings: { include: { payment: true } } },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Blocked slot not found' })
 
   if (classifyUnblockCandidate({
     displayStatus: slot.displayStatus,
-    bookingSource: slot.booking?.source,
-    bookingStatus: slot.booking?.status,
+    bookingSource: slotActiveBooking(slot)?.source,
+    bookingStatus: slotActiveBooking(slot)?.status,
   }) !== 'UNBLOCKABLE') {
     throw createError({ statusCode: 409, statusMessage: 'SLOT_NOT_UNBLOCKABLE' })
   }
 
-  if (slot.booking) {
+  const liveBooking = slotActiveBooking(slot)
+  if (liveBooking) {
     if (isClubDeskHoldBooking({
-      source: slot.booking.source,
-      payment: slot.booking.payment,
-      packageDraftId: slot.booking.packageDraftId,
-      coachId: slot.booking.coachId,
+      source: liveBooking.source,
+      payment: liveBooking.payment,
+      packageDraftId: liveBooking.packageDraftId,
+      coachId: liveBooking.coachId,
     })) {
       await prisma.$transaction(async (tx) => {
-        await tx.booking.delete({ where: { id: slot.booking!.id } })
+        await tx.booking.delete({ where: { id: liveBooking.id } })
         await tx.slot.update({ where: { id: slot.id }, data: { displayStatus: 'FREE' } })
       })
     }
     else {
       await cancelCourtBooking({
-        bookingId: slot.booking.id,
+        bookingId: liveBooking.id,
         slotId: slot.id,
         reason: 'owner-unblock',
-        paymentId: slot.booking.payment?.id,
-        userId: slot.booking.userId,
+        paymentId: liveBooking.payment?.id,
+        userId: liveBooking.userId,
       })
     }
   } else {

@@ -4,7 +4,8 @@ import { notifyBookingConfirmed, clubNotifyLocation, clubNotifyName, personNotif
 import { requireActiveClub, requireApprovedCoach } from '../../utils/coachClubLinks'
 import { bookCoachLessonsAtomic, ensureCoachStudent } from '../../utils/coachLessonBook'
 import { syncClubContactForBooking } from '../../utils/contactSync'
-import { addOneHour } from '../../utils/reservations'
+import { addOneHour, isSlotOpenForOccupancy } from '../../utils/reservations'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
 import { getWalletBalance } from '../../utils/wallet'
 import { assertExternalBookingAllowedIfEnabled } from '../../utils/externalBookingGuard'
@@ -29,17 +30,14 @@ export default defineEventHandler(async (event) => {
 
   const slot = await prisma.slot.findUnique({
     where: { id: slotId },
-    include: { court: { include: { club: true } }, booking: true },
+    include: { court: { include: { club: true } }, bookings: true },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Slot not found' })
 
   await requireActiveClub(slot.court.clubId)
   // Coaches may book elapsed hours for backfill / finance; athletes still hit assertSlotBookable.
 
-  const staleCancelledBooking = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'
-    ? slot.booking
-    : null
-  if (slot.displayStatus !== 'FREE' || (slot.booking && !staleCancelledBooking)) {
+  if (!isSlotOpenForOccupancy(slot.displayStatus, slot)) {
     throw createError({ statusCode: 409, statusMessage: 'Slot not available' })
   }
 
@@ -94,7 +92,7 @@ export default defineEventHandler(async (event) => {
       endTime: endTime.slice(0, 5),
       courtPrice: slot.court.price,
       pricingJson: slot.court.pricingJson,
-      staleCancelledBookingId: staleCancelledBooking?.id || null,
+      staleCancelledBookingId: null,
     }],
   })
   if (!created) throw createError({ statusCode: 409, statusMessage: 'Slot not available' })

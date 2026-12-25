@@ -315,9 +315,8 @@ suite('money integration (real Postgres)', () => {
     expect(meta.deskCashReturn).toBe('returned')
   })
 
-  it('desk cash ack still works after cancelled booking detached for re-book', async () => {
+  it('desk cash ack still works after re-booking a slot with a cancelled booking row', async () => {
     const f = await fixtures()
-    const staleBooking = await import('./staleBooking')
     const { slot, booking, payment } = await paidBooking(f, { date: future, amount: 350_000, method: 'CASH' })
     await db.payment.update({
       where: { id: payment.id },
@@ -327,11 +326,8 @@ suite('money integration (real Postgres)', () => {
       },
     })
     await db.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } })
-    await db.$transaction(async (tx) => {
-      await staleBooking.deleteStaleCancelledBooking(tx, booking.id)
-      await tx.booking.create({ data: { slotId: slot.id, status: 'CONFIRMED' } })
-    })
-    expect((await db.payment.findUniqueOrThrow({ where: { id: payment.id } })).bookingId).toBeNull()
+    await db.booking.create({ data: { slotId: slot.id, status: 'CONFIRMED', source: 'CLUB' } })
+    expect((await db.payment.findUniqueOrThrow({ where: { id: payment.id } })).bookingId).toBe(booking.id)
     await m.deskCash.acknowledgeDeskCashReturn({ paymentId: payment.id, clubId: f.club.id })
     const after = await db.payment.findUniqueOrThrow({ where: { id: payment.id } })
     expect(readDeskCashReturn(JSON.parse(after.metadataJson || '{}'))).toBe('returned')
@@ -355,7 +351,7 @@ suite('money integration (real Postgres)', () => {
     expect(await db.wallet.count({ where: { userId: f.athlete.id } })).toBe(0)
   })
 
-  it('re-booking a cancelled slot keeps the old payment (detached, not cascaded)', async () => {
+  it('re-booking a cancelled slot keeps payment linked to the cancelled booking', async () => {
     const f = await fixtures()
     const { slot, booking, payment } = await paidBooking(f, { date: future, amount: 450_000, method: 'IPG' })
     await m.cancellations.cancelCourtBooking({
@@ -366,14 +362,12 @@ suite('money integration (real Postgres)', () => {
       userId: f.athlete.id,
       moneyOutcome: 'zero_refund',
     })
-    await db.$transaction(async (tx) => {
-      await m.staleBooking.deleteStaleCancelledBooking(tx, booking.id)
-      await tx.booking.create({ data: { slotId: slot.id, status: 'CONFIRMED' } })
-    })
+    const replacement = await db.booking.create({ data: { slotId: slot.id, status: 'CONFIRMED', source: 'PLATFORM' } })
     const kept = await db.payment.findUniqueOrThrow({ where: { id: payment.id } })
-    expect(kept.bookingId).toBeNull()
+    expect(kept.bookingId).toBe(booking.id)
     expect(kept.status).toBe('PAID')
-    expect(JSON.parse(kept.metadataJson || '{}').detachedClubId).toBe(f.club.id)
+    expect(replacement.id).not.toBe(booking.id)
+    expect(await db.booking.count({ where: { slotId: slot.id } })).toBe(2)
   })
 
   it('club withdraw: only after class, partial series clawback reduces it, paid withdraw balances', async () => {
@@ -856,6 +850,72 @@ suite('money integration (real Postgres)', () => {
     })
     expect((await db.wallet.findUniqueOrThrow({ where: { userId: f.athlete.id } })).balance).toBe(52_000)
     expect(await db.wallet.findUnique({ where: { userId: other.id } })).toBeNull()
+  })
+
+  it('IB-116: cancel then block keeps the cancelled booking row visible to owner history', async () => {
+    const f = await fixtures()
+    const { slot, booking, payment } = await paidBooking(f, { date: future, amount: 960_000, method: 'IPG' })
+    await m.cancellations.cancelCourtBooking({
+      bookingId: booking.id,
+      slotId: slot.id,
+      reason: 'owner-cancel',
+      paymentId: payment.id,
+      userId: f.athlete.id,
+      moneyOutcome: 'full_wallet_refund',
+    })
+    const { applyBlockSlotIds } = await import('./blockWeekly')
+    await applyBlockSlotIds({
+      clubId: f.club.id,
+      slotIds: [slot.id],
+      guestData: {
+        guestName: 'بلوک',
+        guestFamily: 'تست',
+        guestMobile: '09121234567',
+      },
+    })
+    expect(await db.booking.findUnique({ where: { id: booking.id } })).toMatchObject({ status: 'CANCELLED' })
+    const slotBookings = await db.booking.findMany({ where: { slotId: slot.id }, orderBy: { createdAt: 'asc' } })
+    expect(slotBookings).toHaveLength(2)
+    expect(slotBookings.some((b) => b.status === 'CONFIRMED' && b.source === 'CLUB')).toBe(true)
+    const ownerHistory = await db.booking.findMany({
+      where: {
+        slot: { court: { clubId: f.club.id } },
+        OR: [{ status: 'CANCELLED' }, { slot: { displayStatus: { not: 'BLOCKED' } } }],
+      },
+    })
+    expect(ownerHistory.some((b) => b.id === booking.id)).toBe(true)
+    const athleteHistory = await db.booking.findMany({ where: { userId: f.athlete.id } })
+    expect(athleteHistory.some((b) => b.id === booking.id)).toBe(true)
+    const paymentAfter = await db.payment.findUniqueOrThrow({ where: { id: payment.id } })
+    expect(paymentAfter.bookingId).toBe(booking.id)
+  })
+
+  it('IB-116: cancel then re-book same slot keeps payment on cancelled row without double refund', async () => {
+    const f = await fixtures()
+    const { slot, booking, payment } = await paidBooking(f, { date: future, amount: 500_000, method: 'IPG' })
+    await m.cancellations.cancelCourtBooking({
+      bookingId: booking.id,
+      slotId: slot.id,
+      reason: 'athlete-cancel',
+      paymentId: payment.id,
+      userId: f.athlete.id,
+      moneyOutcome: 'full_wallet_refund',
+    })
+    const walletAfterCancel = (await db.wallet.findUniqueOrThrow({ where: { userId: f.athlete.id } })).balance
+    const replacement = await db.booking.create({
+      data: {
+        slotId: slot.id,
+        userId: f.athlete.id,
+        status: 'CONFIRMED',
+        source: 'PLATFORM',
+        paymentStatus: 'PENDING_ONLINE',
+      },
+    })
+    expect(replacement.id).not.toBe(booking.id)
+    expect(await db.booking.count({ where: { slotId: slot.id } })).toBe(2)
+    expect((await db.payment.findUniqueOrThrow({ where: { id: payment.id } })).bookingId).toBe(booking.id)
+    expect((await db.wallet.findUniqueOrThrow({ where: { userId: f.athlete.id } })).balance).toBe(walletAfterCancel)
+    expect(await db.walletTransaction.count({ where: { paymentId: payment.id, type: 'REFUND_CREDIT' } })).toBe(1)
   })
 
   it('cancel twice after a wallet refund never double-credits', async () => {

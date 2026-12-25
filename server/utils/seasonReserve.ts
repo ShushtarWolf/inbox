@@ -18,8 +18,6 @@ import {
   seasonSessionPaymentAmount,
 } from './seasonDiscount'
 import { prisma } from './prisma'
-import { deleteStaleCancelledBooking } from './staleBooking'
-
 export type SeasonPreviewItem = SeasonSessionOccurrence & {
   price: number
   endTime: string
@@ -96,7 +94,7 @@ export async function previewSeasonSessions(opts: {
     const existing = await prisma.slot.findFirst({
       where: { courtId: court.id, date: session.date, startTime, displayStatus: { not: 'CANCELLED' } },
       include: {
-        booking: {
+        bookings: {
           select: {
             id: true,
             status: true,
@@ -303,7 +301,7 @@ export async function createSeasonSessions(opts: CreateSeasonSessionsOpts): Prom
           displayStatus: { not: 'CANCELLED' },
         },
         include: {
-          booking: {
+          bookings: {
             select: {
               id: true,
               status: true,
@@ -353,12 +351,6 @@ export async function createSeasonSessions(opts: CreateSeasonSessionsOpts): Prom
             data: { displayStatus: holdDisplay.displayStatus },
           })
           if (claimedRows.count !== 1) return null
-          const staleCancelledId = existing.booking?.status === 'CANCELLED'
-            ? existing.booking.id
-            : null
-          if (staleCancelledId) {
-            await deleteStaleCancelledBooking(tx, staleCancelledId)
-          }
           slotId = existing.id
         }
         else {

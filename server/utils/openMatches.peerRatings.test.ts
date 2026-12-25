@@ -51,9 +51,11 @@ vi.mock('./splitPayWallet', () => ({ releaseSplitWalletDebit: vi.fn() }))
 vi.mock('./cancellations', () => ({ cancelCourtBooking: vi.fn() }))
 vi.mock('./refunds', () => ({ refundPaymentForCancellation: vi.fn() }))
 vi.mock('./notify', () => ({ createInAppNotification: vi.fn() }))
-vi.mock('./reservations', () => ({ assertSlotBookable: vi.fn() }))
+vi.mock('./reservations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./reservations')>()
+  return { ...actual, assertSlotBookable: vi.fn() }
+})
 vi.mock('./externalBookingGuard', () => ({ assertExternalBookingAllowedIfEnabled: vi.fn() }))
-vi.mock('./staleBooking', () => ({ deleteStaleCancelledBooking: vi.fn() }))
 vi.mock('./prismaErrors', () => ({
   rethrowSlotConflict: vi.fn(),
   SlotNotAvailableError: class extends Error {},

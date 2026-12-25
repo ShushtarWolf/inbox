@@ -687,7 +687,7 @@ model Slot {
   courtId String
   court   Court  @relation(fields: [courtId], references: [id], onDelete: Cascade)
 
-  booking   Booking?
+  bookings  Booking[]
   openMatch OpenMatch?
 
   @@unique([courtId, date, startTime])
@@ -787,7 +787,7 @@ model Booking {
 
   userId String?
   user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
-  slotId String @unique
+  slotId String
   slot   Slot   @relation(fields: [slotId], references: [id], onDelete: Cascade)
   coachId String?
   coach   Coach? @relation(fields: [coachId], references: [id], onDelete: SetNull)
@@ -804,6 +804,7 @@ model Booking {
   clubMarketingLinkId String?
   clubMarketingLink   ClubMarketingLink? @relation(fields: [clubMarketingLinkId], references: [id], onDelete: SetNull)
 
+  @@index([slotId])
   @@index([packageDraftId])
   @@index([clubMarketingLinkId])
 }

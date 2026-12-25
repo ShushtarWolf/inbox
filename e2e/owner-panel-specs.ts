@@ -16,6 +16,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-programs-list-tiers.spec.ts',
   'owner-discount-members-proof.spec.ts',
   'owner-bookings-history.spec.ts',
+  'owner-cancelled-after-block.spec.ts',
   'owner-chat-inbox.spec.ts',
   'owner-season-multi-hour.spec.ts',
   /** IB-88 — enable when block/guest autofill lands on main. */
