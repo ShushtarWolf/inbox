@@ -2,6 +2,7 @@ import { MANUAL_REFUND_MARKER } from '#shared/cancelRefund.ts'
 import { shouldExpectSettlementLedgerEntry } from '#shared/deskPaidGuard.ts'
 import { prisma } from './prisma'
 import { notifyAdminMoneyOps } from './adminNotify'
+import { computeMoneyAuditAlert, moneyAuditAlertSmsPayload } from './moneyAuditAlert'
 
 /** Owed guest/desk refunds older than this raise SLA alert (hours). */
 export const OWED_REFUND_SLA_HOURS = 48
@@ -246,35 +247,15 @@ export async function runMoneyAudit(): Promise<MoneyAuditSummary> {
     cancelledOnlineWithoutRefundCredit,
     alert: false,
   }
-  summary.alert = (
-    summary.openCashSettlements
-    + summary.refundedOpenSettlements
-    + summary.manualBankRefundsOwed
-    + summary.manualBankRefundsOwedAged
-    + summary.deskCashReturnsOwedAged
-    + summary.userWalletsNegative
-    + summary.clubWalletsNegative
-    + summary.userBalanceDrift
-    + summary.clubBalanceDrift
-    + summary.paidWithoutSettlement
-    + summary.paidTopUpWithoutCredit
-    + summary.paidTopUpOrphanNoUser
-    + summary.failedMoneyJobs
-    + summary.reversePendingPayments
-    + summary.reversedStillPaid
-    + summary.cancelledOnlineWithoutRefundCredit
-  ) > 0
+  summary.alert = computeMoneyAuditAlert(summary)
   return summary
 }
 
 export async function runMoneyAuditAndAlert(opts?: { notify?: boolean }) {
   const summary = await runMoneyAudit()
-  if (opts?.notify !== false && summary.alert) {
-    notifyAdminMoneyOps({
-      label: 'هشدار ممیزی مالی',
-      detail: `تسویه باز ${summary.openCashSettlements} | کیف باشگاه منفی ${summary.clubWalletsNegative}`,
-      dedupeKey: `money-audit:${summary.openCashSettlements}:${summary.clubWalletsNegative}:${summary.userBalanceDrift}`,
-    })
+  const smsPayload = moneyAuditAlertSmsPayload(summary)
+  if (opts?.notify !== false && smsPayload) {
+    notifyAdminMoneyOps(smsPayload)
   }
   return summary
 }
