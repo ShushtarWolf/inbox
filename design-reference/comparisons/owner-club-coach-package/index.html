@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>پیش‌نمایش کلیک‌پذیر — مربی خارج از فهرست</title>
+  <link rel="icon" href="data:," />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --crimson: #C41E1E;
+      --charcoal: #2c2c2a;
+      --mustard: #b68a3b;
+      --silver: #8f8f8b;
+      --off: #f4efe9;
+      --green: #2e7d4f;
+      --green-soft: #dcebe1;
+      --mustard-soft: #f3e9d3;
+      --line: rgba(44,44,42,.08);
+    }
+    *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+    html, body { margin: 0; overflow-x: hidden; }
+    body {
+      font-family: Vazirmatn, sans-serif;
+      background: #e8e2da;
+      color: var(--charcoal);
+      letter-spacing: 0;
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; }
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 12px 32px;
+    }
+    .banner {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .banner h1 { margin: 0 0 6px; font-size: 1.1rem; }
+    .banner p { margin: 0; color: var(--silver); font-size: .85rem; line-height: 1.7; }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 430px);
+      gap: 16px;
+      justify-content: center;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      .rail { order: 2; }
+    }
+    .rail {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 14px;
+    }
+    .rail h2 { margin: 0 0 8px; font-size: .95rem; }
+    .rail ol { margin: 0; padding: 0 18px 0 0; }
+    .rail li { margin: 0 0 8px; font-size: .8rem; line-height: 1.55; color: #4a4a46; }
+    .rail li.done { color: var(--green); font-weight: 700; }
+    .rail li.now { color: var(--crimson); font-weight: 700; }
+    .hintbox {
+      margin-top: 12px;
+      background: var(--mustard-soft);
+      border: 1px solid rgba(182,138,59,.25);
+      padding: 10px;
+      font-size: .78rem;
+      line-height: 1.65;
+    }
+    .phone {
+      background: var(--off);
+      border: 1px solid var(--line);
+      min-height: 860px;
+      height: min(92vh, 920px);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 820px) {
+      .phone { height: auto; min-height: 780px; }
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--off);
+    }
+    .logo { font-weight: 700; letter-spacing: 0; }
+    .role-chip {
+      background: rgba(196,30,30,.08);
+      color: var(--crimson);
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 5px 10px;
+    }
+    .body { padding: 16px 16px 88px; flex: 1; overflow: auto; }
+    h1.screen { margin: 0 0 4px; font-size: 1.05rem; }
+    .sub { margin: 0 0 14px; color: var(--silver); font-size: .78rem; line-height: 1.6; }
+    .row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .btn {
+      border: 0;
+      padding: 10px 12px;
+      font-weight: 700;
+      font-size: .82rem;
+    }
+    .btn-primary { background: var(--crimson); color: #fff; }
+    .btn-ghost { background: #fff; color: var(--charcoal); border: 1px solid var(--line); }
+    .btn-block { width: 100%; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .card b { display: block; margin-bottom: 4px; }
+    .meta { color: var(--silver); font-size: .75rem; }
+    .tag {
+      display: inline-block;
+      font-size: .7rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+    }
+    .tag-ok { background: var(--green-soft); color: var(--green); border-color: rgba(46,125,79,.25); }
+    .tag-wait { background: var(--mustard-soft); color: var(--mustard); border-color: rgba(182,138,59,.25); }
+    .tag-local { background: #f6e6e6; color: var(--crimson); }
+    .empty {
+      background: #fff;
+      border: 1px dashed var(--line);
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--silver);
+      font-size: .82rem;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: .78rem; font-weight: 700; margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 10px 12px;
+      color: var(--charcoal);
+      font-size: .88rem;
+    }
+    .ltr { direction: ltr; text-align: left; }
+    .muted { color: var(--silver); font-size: .75rem; line-height: 1.6; }
+    .ok { color: var(--green); font-size: .8rem; }
+    .err { color: var(--crimson); font-size: .8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 10px;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+    .chip.on { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+    .chip.cr.on { background: var(--crimson); border-color: var(--crimson); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg.three { grid-template-columns: 1fr; }
+    .choice {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 10px;
+      text-align: start;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    .choice.on { outline: 2px solid var(--crimson); }
+    .nav {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #fff;
+      border-top: 1px solid var(--line);
+    }
+    .nav button {
+      border: 0;
+      background: #fff;
+      padding: 12px 4px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--silver);
+    }
+    .nav button.on { color: var(--crimson); }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(44,44,42,.45);
+      display: flex;
+      align-items: flex-end;
+      z-index: 20;
+    }
+    .overlay.center { align-items: center; padding: 16px; }
+    .sheet {
+      width: 100%;
+      background: var(--off);
+      border-top: 1px solid var(--line);
+      padding: 16px;
+      max-height: 94%;
+      overflow: auto;
+    }
+    .sheet h2 { margin: 0 0 10px; font-size: 1rem; }
+    .sheet-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .sheet-actions .btn { flex: 1; }
+    .toast-inline {
+      background: var(--charcoal);
+      color: #fff;
+      padding: 10px 12px;
+      font-size: .8rem;
+      margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+    .sum {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 10px;
+      font-size: .8rem;
+      line-height: 1.7;
+      margin: 10px 0;
+    }
+    .linkish {
+      background: none;
+      border: 0;
+      color: var(--crimson);
+      font-weight: 700;
+      font-size: .78rem;
+      padding: 0;
+    }
+    .more-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .more-grid button {
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 16px 10px;
+      font-weight: 700;
+    }
+    .moneybox {
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      margin: 0 0 12px;
+      font-size: .8rem;
+      line-height: 1.7;
+    }
+    .moneybox b { font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="banner">
+      <h1>پیش‌نمایش کلیک‌پذیر — مربی خارج از فهرست</h1>
+      <p>
+        مربی فقط با نام و موبایل اضافه می‌شود. پول فقط روی پکیج است: قیمت زمین + سود باشگاه + دستمزد مربی.
+        پرداخت باشگاه اختیاری است. داده واقعی نیست.
+      </p>
+    </div>
+    <div class="layout">
+      <aside class="rail">
+        <h2>مسیر پیشنهادی</h2>
+        <ol id="steps"></ol>
+        <div class="hintbox">
+          شماره جدید مثل <bdi dir="ltr">09123334444</bdi> مسیر کد پیامکی است. کد آزمایشی: <bdi dir="ltr">123456</bdi><br />
+          شماره <bdi dir="ltr">09121111111</bdi> مربی فهرست‌شده است و درخواست همکاری می‌سازد.
+        </div>
+        <p style="margin:12px 0 0">
+          <button class="btn btn-ghost btn-block" type="button" id="resetBtn">شروع دوباره</button>
+        </p>
+      </aside>
+
+      <div class="phone" id="app">
+        <div class="topbar">
+          <span class="logo" dir="ltr">Inbox</span>
+          <span class="role-chip">مدیر مجموعه</span>
+        </div>
+        <div class="body" id="view"></div>
+        <nav class="nav" id="nav"></nav>
+        <div id="layer"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const LISTED_PHONE = '09121111111';
+    const DEMO_OTP = '123456';
+    const COURT_PRICES = { 'زمین ۱': 200000, 'زمین ۲': 280000 };
+
+    const state = {
+      screen: 'coaches',
+      moreOpen: false,
+      sheet: null,
+      toast: '',
+      coaches: [],
+      packages: [],
+      invite: { name: '', phone: '', otp: '', error: '', mode: '' },
+      form: emptyForm(),
+      published: null,
+    };
+
+    function emptyForm() {
+      return {
+        title: 'کلاس گروهی عصر',
+        court: 'زمین ۱',
+        start: '1405/10/01',
+        finish: '1405/10/29',
+        days: ['sat', 'mon'],
+        courtFee: COURT_PRICES['زمین ۱'],
+        clubProfit: 250000,
+        discount: 0,
+        coachId: '',
+        coachFee: 150000,
+        payOptional: true,
+        players: [],
+        error: '',
+      };
+    }
+
+    function fa(value) {
+      return String(value).replace(/\d/g, (d) => FA[d]);
+    }
+    function money(n) {
+      return fa(Number(n || 0).toLocaleString('en-US')) + ' تومان';
+    }
+    function digits(value) {
+      return String(value || '')
+        .replace(/[۰-۹]/g, (d) => String(FA.indexOf(d)))
+        .replace(/\D/g, '');
+    }
+    function phoneOk(phone) {
+      return /^09\d{9}$/.test(digits(phone));
+    }
+    function coachById(id) {
+      return state.coaches.find((c) => c.id === id);
+    }
+    function activeCoaches() {
+      return state.coaches.filter((c) => c.status === 'ACTIVE');
+    }
+    function courtNet(form) {
+      return Math.max(0, Number(form.courtFee || 0) - Number(form.discount || 0));
+    }
+    function clubProfitOf(form) {
+      return Math.max(0, Number(form.clubProfit || 0));
+    }
+    function clubKeep(form) {
+      return courtNet(form) + clubProfitOf(form);
+    }
+    function seatPerSession(form) {
+      const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
+      return clubKeep(form) + coach;
+    }
+    function moneySummary(form) {
+      const court = Math.max(0, Number(form.courtFee || 0));
+      const discount = Math.max(0, Number(form.discount || 0));
+      const profit = clubProfitOf(form);
+      const coach = form.coachId ? Math.max(0, Number(form.coachFee || 0)) : 0;
+      return `
+        <div class="moneybox" id="seatTotal">
+          قیمت زمین: ${money(court)}
+          ${discount ? `<br />تخفیف زمین: ${money(discount)}` : ''}
+          <br />سود باشگاه: ${money(profit)}
+          <br />دستمزد مربی: ${form.coachId ? money(coach) : 'بدون مربی'}
+          <br />سهم باشگاه: ${money(clubKeep(form))}
+          <br /><b>هر نفر، هر سانس: ${money(seatPerSession(form))}</b>
+        </div>
+      `;
+    }
+    function refreshSeatTotal() {
+      const box = document.getElementById('seatTotal');
+      if (!box) return;
+      box.outerHTML = moneySummary(state.form);
+    }
+    function paintToast() {
+      document.querySelectorAll('.toast-inline').forEach((node) => node.remove());
+      if (!state.toast) return;
+      const host = document.querySelector('.sheet') || document.getElementById('view');
+      const el = document.createElement('div');
+      el.className = 'toast-inline';
+      el.textContent = state.toast;
+      host.prepend(el);
+    }
+    function toast(msg) {
+      state.toast = msg;
+      render();
+      setTimeout(() => {
+        if (state.toast === msg) {
+          state.toast = '';
+          paintToast();
+        }
+      }, 2200);
+    }
+    function setScreen(screen) {
+      state.screen = screen;
+      state.moreOpen = false;
+      state.sheet = null;
+      render();
+    }
+
+    function stepState() {
+      const added = state.coaches.some((c) => c.status === 'ACTIVE' && c.source !== 'listed-start');
+      const pendingListed = state.coaches.some((c) => c.phone === LISTED_PHONE && c.status === 'PENDING');
+      const pkg = state.packages[0];
+      return [
+        { id: 'add', label: 'افزودن مربی با موبایل', done: state.coaches.length > 0 },
+        { id: 'otp', label: 'تأیید کد یا پذیرش همکاری', done: added || state.coaches.some((c) => c.status === 'ACTIVE') },
+        { id: 'pkg', label: 'ساخت پکیج با همان مربی', done: Boolean(pkg) },
+        { id: 'pay', label: 'پرداخت باشگاه اختیاری', done: Boolean(pkg) },
+        { id: 'pub', label: 'انتشار کلاس', done: Boolean(pkg) },
+        { id: 'wait', label: pendingListed ? 'همکاری فهرست‌شده هنوز در انتظار است' : '', done: false, hide: !pendingListed },
+      ].filter((s) => !s.hide);
+    }
+
+    function renderSteps() {
+      const items = stepState();
+      const firstOpen = items.findIndex((s) => !s.done);
+      document.getElementById('steps').innerHTML = items.map((s, i) => {
+        const cls = s.done ? 'done' : (i === firstOpen ? 'now' : '');
+        return `<li class="${cls}">${s.label}</li>`;
+      }).join('');
+    }
+
+    function navHtml() {
+      const items = [
+        ['calendar', 'تقویم'],
+        ['finance', 'مالی'],
+        ['settings', 'تنظیمات'],
+        ['more', 'بیشتر'],
+      ];
+      const current = state.moreOpen ? 'more' : (state.screen === 'packages' || state.screen === 'coaches' ? 'more' : state.screen);
+      return items.map(([id, label]) =>
+        `<button type="button" class="${current === id ? 'on' : ''}" data-nav="${id}">${label}</button>`
+      ).join('');
+    }
+
+    function coachesView() {
+      const rows = state.coaches.map((c) => `
+        <div class="card">
+          <div class="row-head" style="margin:0">
+            <div>
+              <b>${c.name}</b>
+              <div class="meta"><bdi dir="ltr">${fa(c.phone)}</bdi></div>
+              ${c.lastWage ? `<div class="meta">آخرین دستمزد کلاس: ${money(c.lastWage)} هر سانس</div>` : ''}
+            </div>
+            <div style="text-align:end">
+              <span class="tag ${c.status === 'ACTIVE' ? 'tag-ok' : 'tag-wait'}">${c.status === 'ACTIVE' ? 'فعال' : 'در انتظار پذیرش مربی'}</span>
+              ${c.local ? '<div class="meta" style="margin-top:6px"><span class="tag tag-local">فقط باشگاه</span></div>' : ''}
+            </div>
+          </div>
+          ${c.status === 'PENDING' ? `<button class="btn btn-ghost btn-block" style="margin-top:10px" data-accept="${c.id}">شبیه‌سازی پذیرش مربی</button>` : ''}
+        </div>
+      `).join('');
+      return `
+        <div class="row-head">
+          <div>
+            <h1 class="screen">مربیان باشگاه</h1>
+            <p class="sub">مربی خارج از فهرست را فقط با نام و موبایل اضافه کنید. قیمت روی پکیج تعیین می‌شود.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-open="invite">افزودن مربی</button>
+        </div>
+        ${rows || '<div class="empty">هنوز مربی باشگاه اضافه نشده است.</div>'}
+        <p style="margin-top:14px"><button class="btn btn-ghost btn-block" type="button" data-go="packages">رفتن به پکیج‌ها</button></p>
+      `;
+    }
+
+    function packagesView() {
+      const rows = state.packages.map((p) => {
+        const coach = coachById(p.coachId);
+        return `
+          <div class="card">
+            <b>${p.title}</b>
+            <div class="meta">${p.court} · ${coach ? coach.name : 'بدون مربی'}</div>
+            <div class="meta">هر نفر، هر سانس: ${money(p.seatPerSession)}</div>
+            <div class="meta">زمین ${money(p.courtFee)}${p.discount ? ` − تخفیف ${money(p.discount)}` : ''} · سود باشگاه ${money(p.clubProfit)} · مربی ${money(p.coachFee)}</div>
+            <div class="meta">پرداخت باشگاه: ${p.payOptional ? 'اختیاری' : 'الزامی'}</div>
+            <div class="meta">${fa(p.players.length)} بازیکن ثبت‌شده · ${p.paySummary}</div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="row-head">
+          <div>
+            <h1 class="screen">پکیج‌ها</h1>
+            <p class="sub">کلاس گروهی مجموعه. مربی باشگاه حتی اگر در فهرست عمومی نباشد قابل انتخاب است.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-open="package">پکیج جدید</button>
+        </div>
+        ${rows || '<div class="empty">هنوز پکیجی ساخته نشده است.</div>'}
+      `;
+    }
+
+    function placeholderView(title, body) {
+      return `<h1 class="screen">${title}</h1><p class="sub">${body}</p>`;
+    }
+
+    function inviteSheet() {
+      const inv = state.invite;
+      if (inv.mode === 'otp') {
+        return `
+          <div class="overlay" data-close-sheet>
+            <div class="sheet" data-sheet>
+              <h2>تأیید کد پیامکی</h2>
+              <p class="muted">کد به موبایل مربی رفته است. در این پیش‌نمایش کد را <bdi dir="ltr">${fa(DEMO_OTP)}</bdi> بزنید.</p>
+              <div class="field">
+                <label>کد شش‌رقمی</label>
+                <input class="ltr" id="otpCode" maxlength="6" inputmode="numeric" value="${inv.otp}" />
+              </div>
+              ${inv.error ? `<p class="err">${inv.error}</p>` : ''}
+              <div class="sheet-actions">
+                <button class="btn btn-primary" type="button" data-verify-otp>تأیید و افزودن</button>
+                <button class="btn btn-ghost" type="button" data-invite-back>بازگشت</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="overlay" data-close-sheet>
+          <div class="sheet" data-sheet>
+            <h2>افزودن مربی</h2>
+            <div class="field"><label>نام مربی</label><input id="inviteName" value="${inv.name}" /></div>
+            <div class="field"><label>شماره موبایل مربی</label><input class="ltr" id="invitePhone" inputmode="tel" value="${inv.phone}" /></div>
+            <p class="muted">اینجا قیمت وارد نمی‌شود. قیمت زمین، سود باشگاه و دستمزد مربی را بعداً روی پکیج می‌گذارید.</p>
+            <p class="muted">اگر شماره در سامانه نباشد کد پیامکی می‌رود. اگر مربی فهرست‌شده باشد درخواست همکاری ساخته می‌شود.</p>
+            ${inv.error ? `<p class="err">${inv.error}</p>` : ''}
+            <div class="sheet-actions">
+              <button class="btn btn-primary" type="button" data-send-invite>ارسال دعوت</button>
+              <button class="btn btn-ghost" type="button" data-close-sheet>انصراف</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function packageSheet() {
+      const f = state.form;
+      const coaches = activeCoaches();
+      const options = coaches.map((c) =>
+        `<option value="${c.id}" ${f.coachId === c.id ? 'selected' : ''}>${c.name}${c.local ? ' · فقط باشگاه' : ''}</option>`
+      ).join('');
+      const days = [
+        ['sat', 'ش'], ['sun', 'ی'], ['mon', 'د'], ['tue', 'س'], ['wed', 'چ'], ['thu', 'پ'], ['fri', 'ج'],
+      ].map(([id, label]) =>
+        `<button type="button" class="chip ${f.days.includes(id) ? 'on cr' : ''}" data-day="${id}">${label}</button>`
+      ).join('');
+      const players = f.players.map((p, i) => playerCard(p, i, f.payOptional)).join('');
+      return `
+        <div class="overlay" data-close-sheet>
+          <div class="sheet" data-sheet>
+            <h2>ساخت پکیج جدید</h2>
+            <div class="field"><label>عنوان</label><input id="pkgTitle" value="${f.title}" /></div>
+            <div class="field"><label>زمین</label>
+              <select id="pkgCourt">
+                <option ${f.court === 'زمین ۱' ? 'selected' : ''}>زمین ۱</option>
+                <option ${f.court === 'زمین ۲' ? 'selected' : ''}>زمین ۲</option>
+              </select>
+            </div>
+            <div class="seg">
+              <div class="field"><label>شروع</label><input class="ltr" id="pkgStart" value="${f.start}" /></div>
+              <div class="field"><label>پایان</label><input class="ltr" id="pkgFinish" value="${f.finish}" /></div>
+            </div>
+            <div class="field"><label>روزهای هفته</label><div class="chips">${days}</div></div>
+            <div class="seg">
+              <div class="field"><label>قیمت زمین هر سانس</label><input class="ltr" id="pkgCourtFee" inputmode="numeric" value="${f.courtFee}" /></div>
+              <div class="field"><label>تخفیف زمین</label><input class="ltr" id="pkgDiscount" inputmode="numeric" value="${f.discount}" /></div>
+            </div>
+            <p class="muted">با انتخاب زمین، قیمت همان زمین پر می‌شود و برای این کلاس قابل تغییر است.</p>
+            <div class="field"><label>سود باشگاه هر سانس</label><input class="ltr" id="pkgClubProfit" inputmode="numeric" value="${f.clubProfit}" /></div>
+            <div class="field">
+              <label>مربی</label>
+              <select id="pkgCoach" dir="rtl">
+                <option value="">بدون مربی</option>
+                ${options}
+              </select>
+              <p class="muted">فهرست از مربیان فعال همین باشگاه است، نه فقط مربیان عمومی.</p>
+              <button class="linkish" type="button" data-open="invite-from-package">مربی در فهرست نیست؟ افزودن با موبایل</button>
+            </div>
+            <div class="field"><label>دستمزد مربی هر سانس</label><input class="ltr" id="pkgCoachFee" inputmode="numeric" value="${f.coachFee}" ${f.coachId ? '' : 'disabled'} /></div>
+            ${moneySummary(f)}
+            <div class="field">
+              <label>پرداخت با باشگاه</label>
+              <div class="seg">
+                <button type="button" class="choice ${f.payOptional ? 'on' : ''}" data-pay-opt="1">اختیاری</button>
+                <button type="button" class="choice ${!f.payOptional ? 'on' : ''}" data-pay-opt="0">الزامی هنگام ثبت بازیکن</button>
+              </div>
+              <p class="muted">${f.payOptional ? 'می‌توان بازیکن را بدون دریافت وجه باشگاه ثبت کرد.' : 'هر بازیکن نام‌دار باید نقد یا لینک پرداخت داشته باشد.'}</p>
+            </div>
+            <div class="row-head">
+              <b>بازیکنان</b>
+              <button class="linkish" type="button" data-add-player>افزودن بازیکن</button>
+            </div>
+            ${players || '<p class="muted">بازیکن اختیاری است. جای خالی بعداً قابل رزرو می‌ماند.</p>'}
+            ${f.error ? `<p class="err">${f.error}</p>` : ''}
+            <div class="sheet-actions">
+              <button class="btn btn-primary" type="button" data-preview-package>بررسی و تأیید</button>
+              <button class="btn btn-ghost" type="button" data-close-sheet>بستن</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function playerCard(p, i, optional) {
+      const methods = optional
+        ? [['none', 'بدون پرداخت باشگاه'], ['cash-later', 'نقد بعداً'], ['cash-now', 'نقد الان'], ['link', 'لینک پرداخت']]
+        : [['cash-later', 'نقد بعداً'], ['cash-now', 'نقد الان'], ['link', 'لینک پرداخت']];
+      return `
+        <div class="card">
+          <div class="row-head" style="margin-bottom:8px">
+            <b>بازیکن ${fa(i + 1)}</b>
+            <button class="linkish" type="button" data-remove-player="${i}">حذف</button>
+          </div>
+          <div class="field"><label>نام</label><input data-player="${i}" data-k="name" value="${p.name}" /></div>
+          <div class="field"><label>موبایل</label><input class="ltr" data-player="${i}" data-k="phone" value="${p.phone}" /></div>
+          <div class="field"><label>روش پرداخت</label>
+            <div class="seg three">
+              ${methods.map(([id, label]) =>
+                `<button type="button" class="choice ${p.pay === id ? 'on' : ''}" data-player-pay="${i}" data-pay="${id}">${label}</button>`
+              ).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function confirmSheet() {
+      const f = state.form;
+      const coach = coachById(f.coachId);
+      const unpaid = f.players.filter((p) => p.pay === 'none' || p.pay === 'cash-later').length;
+      return `
+        <div class="overlay center" data-close-sheet>
+          <div class="sheet" data-sheet>
+            <h2>تأیید انتشار پکیج</h2>
+            <div class="sum">
+              ${f.title}<br />
+              ${f.court} · ${fa(f.days.length)} روز در هفته<br />
+              مربی: ${coach ? coach.name : 'بدون مربی'}<br />
+              هر نفر، هر سانس: ${money(seatPerSession(f))}<br />
+              زمین ${money(f.courtFee)} · تخفیف ${money(f.discount)} · سود باشگاه ${money(f.clubProfit)} · مربی ${money(f.coachId ? f.coachFee : 0)}<br />
+              سهم باشگاه: ${money(clubKeep(f))}<br />
+              پرداخت باشگاه: ${f.payOptional ? 'اختیاری' : 'الزامی'}<br />
+              بازیکن: ${fa(f.players.length)} · بدون وصول فوری: ${fa(unpaid)}
+            </div>
+            <p class="muted">تداخل زمین در این پیش‌نمایش وجود ندارد. انتشار، زمین را برای کلاس نگه می‌دارد.</p>
+            <div class="sheet-actions">
+              <button class="btn btn-primary" type="button" data-publish>انتشار و رزرو زمین‌ها</button>
+              <button class="btn btn-ghost" type="button" data-open="package">بازگشت</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function successSheet() {
+      const p = state.published;
+      const coach = coachById(p.coachId);
+      return `
+        <div class="overlay center">
+          <div class="sheet" data-sheet>
+            <h2>پکیج منتشر شد</h2>
+            <div class="sum">
+              ${p.title}<br />
+              مربی: ${coach ? coach.name : 'بدون مربی'}
+              ${coach && coach.local ? ' · فقط باشگاه' : ''}<br />
+              هر نفر، هر سانس: ${money(p.seatPerSession)}<br />
+              پرداخت باشگاه: ${p.payOptional ? 'اختیاری' : 'الزامی'}<br />
+              ${p.paySummary}
+            </div>
+            <button class="btn btn-primary btn-block" type="button" data-close-success>دیدن فهرست پکیج‌ها</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function moreSheet() {
+      return `
+        <div class="overlay" data-close-more>
+          <div class="sheet" data-sheet>
+            <h2>بیشتر</h2>
+            <div class="more-grid">
+              <button type="button" data-go="coaches">مربیان باشگاه</button>
+              <button type="button" data-go="packages">پکیج‌ها</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const view = document.getElementById('view');
+      if (state.screen === 'coaches') view.innerHTML = coachesView();
+      else if (state.screen === 'packages') view.innerHTML = packagesView();
+      else if (state.screen === 'calendar') view.innerHTML = placeholderView('تقویم', 'در این پیش‌نمایش تقویم فقط پوسته است. از «بیشتر» مربیان و پکیج را باز کنید.');
+      else if (state.screen === 'finance') view.innerHTML = placeholderView('مالی', 'اگر باشگاه وجه صندلی را گرفته باشد، سهم باشگاه قیمت زمین پس از تخفیف به‌علاوه سود باشگاه است. دستمزد مربی طلب باشگاه به مربی است. صندلی پرداخت‌نشده یعنی هنوز چیزی وصول نشده.');
+      else view.innerHTML = placeholderView('تنظیمات', 'پوسته مدیر مجموعه.');
+
+      document.getElementById('nav').innerHTML = navHtml();
+      let layer = '';
+      if (state.moreOpen) layer = moreSheet();
+      else if (state.sheet === 'invite') layer = inviteSheet();
+      else if (state.sheet === 'package') layer = packageSheet();
+      else if (state.sheet === 'confirm') layer = confirmSheet();
+      else if (state.sheet === 'success') layer = successSheet();
+      document.getElementById('layer').innerHTML = layer;
+      paintToast();
+      renderSteps();
+      bindLiveInputs();
+    }
+
+    function bindLiveInputs() {
+      const name = document.getElementById('inviteName');
+      const phone = document.getElementById('invitePhone');
+      const otp = document.getElementById('otpCode');
+      if (name) name.addEventListener('input', () => { state.invite.name = name.value; });
+      if (phone) phone.addEventListener('input', () => { state.invite.phone = digits(phone.value); phone.value = state.invite.phone; });
+      if (otp) otp.addEventListener('input', () => { state.invite.otp = digits(otp.value).slice(0, 6); otp.value = state.invite.otp; });
+
+      const title = document.getElementById('pkgTitle');
+      const court = document.getElementById('pkgCourt');
+      const start = document.getElementById('pkgStart');
+      const finish = document.getElementById('pkgFinish');
+      const courtFee = document.getElementById('pkgCourtFee');
+      const clubProfit = document.getElementById('pkgClubProfit');
+      const discount = document.getElementById('pkgDiscount');
+      const coach = document.getElementById('pkgCoach');
+      const coachFee = document.getElementById('pkgCoachFee');
+      if (title) title.addEventListener('input', () => { state.form.title = title.value; });
+      if (court) court.addEventListener('change', () => {
+        collectPackageForm();
+        state.form.court = court.value;
+        state.form.courtFee = COURT_PRICES[court.value] || 0;
+        render();
+      });
+      if (start) start.addEventListener('input', () => { state.form.start = start.value; });
+      if (finish) finish.addEventListener('input', () => { state.form.finish = finish.value; });
+      if (courtFee) courtFee.addEventListener('input', () => { state.form.courtFee = Number(digits(courtFee.value) || 0); refreshSeatTotal(); });
+      if (clubProfit) clubProfit.addEventListener('input', () => { state.form.clubProfit = Number(digits(clubProfit.value) || 0); refreshSeatTotal(); });
+      if (discount) discount.addEventListener('input', () => { state.form.discount = Number(digits(discount.value) || 0); refreshSeatTotal(); });
+      if (coach) coach.addEventListener('change', () => {
+        state.form.coachId = coach.value;
+        const selected = coachById(coach.value);
+        state.form.coachFee = selected ? (selected.lastWage || 150000) : 0;
+        render();
+      });
+      if (coachFee) coachFee.addEventListener('input', () => { state.form.coachFee = Number(digits(coachFee.value) || 0); refreshSeatTotal(); });
+      document.querySelectorAll('[data-player]').forEach((el) => {
+        el.addEventListener('input', () => {
+          const i = Number(el.getAttribute('data-player'));
+          const k = el.getAttribute('data-k');
+          state.form.players[i][k] = k === 'phone' ? digits(el.value) : el.value;
+          if (k === 'phone') el.value = state.form.players[i][k];
+        });
+      });
+    }
+
+    function readInviteFields() {
+      const name = document.getElementById('inviteName');
+      const phone = document.getElementById('invitePhone');
+      if (name) state.invite.name = name.value.trim();
+      if (phone) state.invite.phone = digits(phone.value);
+    }
+
+    function sendInvite() {
+      readInviteFields();
+      state.invite.error = '';
+      if (!state.invite.name) {
+        state.invite.error = 'نام مربی لازم است.';
+        render();
+        return;
+      }
+      if (!phoneOk(state.invite.phone)) {
+        state.invite.error = 'شماره موبایل معتبر وارد کنید.';
+        render();
+        return;
+      }
+      if (state.coaches.some((c) => c.phone === state.invite.phone && c.status === 'ACTIVE')) {
+        state.invite.error = 'این مربی همین حالا در باشگاه فعال است.';
+        render();
+        return;
+      }
+      if (state.invite.phone === LISTED_PHONE) {
+        const existing = state.coaches.find((c) => c.phone === LISTED_PHONE);
+        if (existing) existing.status = 'PENDING';
+        else {
+          state.coaches.push({
+            id: 'listed-sara',
+            name: state.invite.name || 'سارا احمدی',
+            phone: LISTED_PHONE,
+            lastWage: 0,
+            status: 'PENDING',
+            local: false,
+            source: 'listed',
+          });
+        }
+        state.sheet = state.formReturn ? 'package' : null;
+        state.formReturn = false;
+        toast('درخواست همکاری برای مربی ارسال شد.');
+        return;
+      }
+      state.invite.mode = 'otp';
+      state.invite.otp = '';
+      render();
+    }
+
+    function verifyOtp() {
+      const otp = document.getElementById('otpCode');
+      if (otp) state.invite.otp = digits(otp.value);
+      if (state.invite.otp !== DEMO_OTP) {
+        state.invite.error = 'کد نادرست است.';
+        render();
+        return;
+      }
+      const coach = {
+        id: 'local-' + state.invite.phone,
+        name: state.invite.name,
+        phone: state.invite.phone,
+        lastWage: 0,
+        status: 'ACTIVE',
+        local: true,
+        source: 'invite',
+      };
+      state.coaches = state.coaches.filter((c) => c.phone !== coach.phone).concat(coach);
+      if (state.formReturn) {
+        state.form.coachId = coach.id;
+        state.sheet = 'package';
+        state.formReturn = false;
+      } else {
+        state.sheet = null;
+      }
+      state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
+      if (state.form.coachId === coach.id) state.form.coachFee = coach.lastWage || 150000;
+      toast('مربی به باشگاه اضافه شد.');
+    }
+
+    function collectPackageForm() {
+      const title = document.getElementById('pkgTitle');
+      if (!title) return;
+      state.form.title = title.value.trim();
+      state.form.court = document.getElementById('pkgCourt').value;
+      state.form.start = document.getElementById('pkgStart').value;
+      state.form.finish = document.getElementById('pkgFinish').value;
+      state.form.courtFee = Number(digits(document.getElementById('pkgCourtFee').value) || 0);
+      state.form.clubProfit = Number(digits(document.getElementById('pkgClubProfit').value) || 0);
+      state.form.discount = Number(digits(document.getElementById('pkgDiscount').value) || 0);
+      state.form.coachId = document.getElementById('pkgCoach').value;
+      state.form.coachFee = Number(digits(document.getElementById('pkgCoachFee').value) || 0);
+    }
+
+    function previewPackage() {
+      collectPackageForm();
+      const f = state.form;
+      f.error = '';
+      if (!f.title || !f.courtFee) {
+        f.error = 'عنوان و قیمت زمین لازم است.';
+        render();
+        return;
+      }
+      if (f.discount > f.courtFee) {
+        f.error = 'تخفیف نمی‌تواند از قیمت زمین بیشتر باشد.';
+        render();
+        return;
+      }
+      if (!f.days.length) {
+        f.error = 'حداقل یک روز هفته را انتخاب کنید.';
+        render();
+        return;
+      }
+      if (f.coachId && !coachById(f.coachId)) {
+        f.error = 'مربی انتخاب‌شده فعال نیست.';
+        render();
+        return;
+      }
+      for (const p of f.players) {
+        if (!p.name.trim() || !phoneOk(p.phone)) {
+          f.error = 'نام و موبایل هر بازیکن لازم است.';
+          render();
+          return;
+        }
+        if (!f.payOptional && p.pay === 'none') {
+          f.error = 'وقتی پرداخت باشگاه الزامی است، روش پرداخت را انتخاب کنید.';
+          render();
+          return;
+        }
+      }
+      state.sheet = 'confirm';
+      render();
+    }
+
+    function paySummary(players, optional) {
+      if (!players.length) return optional ? 'بدون بازیکن · پرداخت بعداً ممکن است' : 'بدون بازیکن';
+      const counts = { none: 0, 'cash-later': 0, 'cash-now': 0, link: 0 };
+      players.forEach((p) => { counts[p.pay] = (counts[p.pay] || 0) + 1; });
+      return [
+        counts.none ? fa(counts.none) + ' بدون پرداخت باشگاه' : '',
+        counts['cash-later'] ? fa(counts['cash-later']) + ' نقد بعداً' : '',
+        counts['cash-now'] ? fa(counts['cash-now']) + ' نقد الان' : '',
+        counts.link ? fa(counts.link) + ' لینک' : '',
+      ].filter(Boolean).join(' · ');
+    }
+
+    function publishPackage() {
+      const f = state.form;
+      const row = {
+        title: f.title,
+        court: f.court,
+        coachId: f.coachId,
+        courtFee: f.courtFee,
+        clubProfit: f.clubProfit,
+        coachFee: f.coachId ? f.coachFee : 0,
+        discount: f.discount,
+        seatPerSession: seatPerSession(f),
+        payOptional: f.payOptional,
+        players: f.players.map((p) => ({ ...p })),
+        paySummary: paySummary(f.players, f.payOptional),
+      };
+      const coach = coachById(f.coachId);
+      if (coach) coach.lastWage = row.coachFee;
+      state.packages.unshift(row);
+      state.published = row;
+      state.sheet = 'success';
+      state.form = emptyForm();
+      render();
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state.screen = 'coaches';
+      state.moreOpen = false;
+      state.sheet = null;
+      state.toast = '';
+      state.coaches = [];
+      state.packages = [];
+      state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
+      state.form = emptyForm();
+      state.published = null;
+      state.formReturn = false;
+      render();
+    });
+
+    document.getElementById('app').addEventListener('click', (event) => {
+      const t = event.target.closest('button, [data-close-sheet], [data-close-more], .choice, .chip');
+      if (!t) return;
+      if (t.hasAttribute('data-close-sheet') && (event.target === t || t.tagName === 'BUTTON')) {
+        if (state.sheet === 'success') return;
+        if (state.formReturn && (state.sheet === 'invite' || state.invite.mode === 'otp')) {
+          state.sheet = 'package';
+          state.formReturn = true;
+          state.invite.mode = '';
+          state.invite.error = '';
+          render();
+          return;
+        }
+        state.sheet = null;
+        state.formReturn = false;
+        state.invite.mode = '';
+        render();
+        return;
+      }
+      if (t.hasAttribute('data-close-more') && event.target === t) {
+        state.moreOpen = false;
+        render();
+        return;
+      }
+      if (t.dataset.nav) {
+        if (t.dataset.nav === 'more') {
+          state.moreOpen = true;
+          state.sheet = null;
+          render();
+        } else setScreen(t.dataset.nav);
+        return;
+      }
+      if (t.dataset.go) { setScreen(t.dataset.go); return; }
+      if (t.dataset.open === 'invite') {
+        state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
+        state.formReturn = false;
+        state.sheet = 'invite';
+        render();
+        return;
+      }
+      if (t.dataset.open === 'invite-from-package') {
+        collectPackageForm();
+        state.invite = { name: '', phone: '', otp: '', error: '', mode: '' };
+        state.formReturn = true;
+        state.sheet = 'invite';
+        render();
+        return;
+      }
+      if (t.dataset.open === 'package') {
+        state.sheet = 'package';
+        render();
+        return;
+      }
+      if (t.dataset.sendInvite !== undefined) { sendInvite(); return; }
+      if (t.dataset.verifyOtp !== undefined) { verifyOtp(); return; }
+      if (t.dataset.inviteBack !== undefined) { state.invite.mode = ''; state.invite.error = ''; render(); return; }
+      if (t.dataset.accept) {
+        const coach = coachById(t.dataset.accept);
+        if (coach) coach.status = 'ACTIVE';
+        toast('مربی همکاری را پذیرفت.');
+        return;
+      }
+      if (t.dataset.day) {
+        collectPackageForm();
+        const day = t.dataset.day;
+        state.form.days = state.form.days.includes(day)
+          ? state.form.days.filter((d) => d !== day)
+          : state.form.days.concat(day);
+        render();
+        return;
+      }
+      if (t.dataset.payOpt) {
+        collectPackageForm();
+        state.form.payOptional = t.dataset.payOpt === '1';
+        if (!state.form.payOptional) {
+          state.form.players.forEach((p) => { if (p.pay === 'none') p.pay = 'cash-later'; });
+        }
+        render();
+        return;
+      }
+      if (t.dataset.addPlayer !== undefined) {
+        collectPackageForm();
+        state.form.players.push({
+          name: '',
+          phone: '',
+          pay: state.form.payOptional ? 'none' : 'cash-later',
+        });
+        render();
+        return;
+      }
+      if (t.dataset.removePlayer) {
+        collectPackageForm();
+        state.form.players.splice(Number(t.dataset.removePlayer), 1);
+        render();
+        return;
+      }
+      if (t.dataset.playerPay) {
+        collectPackageForm();
+        state.form.players[Number(t.dataset.playerPay)].pay = t.dataset.pay;
+        render();
+        return;
+      }
+      if (t.dataset.previewPackage !== undefined) { previewPackage(); return; }
+      if (t.dataset.publish !== undefined) { publishPackage(); return; }
+      if (t.dataset.closeSuccess !== undefined) {
+        state.sheet = null;
+        state.screen = 'packages';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
