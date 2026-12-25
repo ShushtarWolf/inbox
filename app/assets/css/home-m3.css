@@ -7,6 +7,13 @@
   color: #2c2c2a;
 }
 
+/* Phone chrome is no longer a sibling of .canva-hero-home, so the old
+   .tail-page-stack > .canva-home-chrome + .canva-hero-home tightener misses.
+   space-y-6 (24px) would otherwise stack on this flex gap (26px). */
+.tail-page-stack.home-m3 > section.home-m3-book {
+  margin-top: 0;
+}
+
 .home-m3 .home-m3-sh {
   display: flex;
   align-items: flex-end;
@@ -323,11 +330,12 @@
   position: absolute;
   z-index: 2;
   display: block;
-  padding: 8px;
+  padding: 0;
   border: 0;
   background: transparent;
   transform: translate(-50%, -100%);
   filter: drop-shadow(0 1px 2px rgba(44, 44, 42, 0.4));
+  cursor: pointer;
 }
 
 .home-club-map-pin svg {
@@ -700,32 +708,43 @@
     height: auto;
   }
 
-  .home-m3 .canva-search-cta,
-  .home-m3 .canva-search-fields,
-  .home-m3 .canva-search-field,
-  .home-m3 .canva-search-date-btn,
-  .home-m3 .canva-search-placeholder {
-    min-height: 48px;
-  }
-
   .home-m3 .canva-search-fields {
     flex-direction: column;
+    min-height: 0;
   }
 
   .home-m3 .canva-search-field {
+    min-height: 44px;
+    height: 44px;
+    justify-content: flex-start;
     border-inline-end: 0;
     border-top: 1px solid #ece8e2;
-    padding: 12px 14px;
+    padding: 0 14px;
+  }
+
+  .home-m3 .canva-search-date-btn,
+  .home-m3 .canva-search-placeholder {
+    min-height: 42px;
+    height: 42px;
+    text-align: start;
   }
 
   .home-m3 .canva-search-cta {
-    padding: 13px 12px;
+    min-height: 46px;
+    height: 46px;
+    padding: 0 12px;
   }
 }
 
 @media (min-width: 431px) {
   .home-m3 {
     gap: 44px;
+  }
+
+  /* Desktop top bar sits outside main (pt-4 = 16px). Drop the leftover
+     space-y-6 so the hero sits ~26px under the header, matching the phone gap. */
+  .tail-page-stack.home-m3 > section.home-m3-book {
+    margin-top: 10px;
   }
 
   .home-m3 .home-m3-sh h2,
