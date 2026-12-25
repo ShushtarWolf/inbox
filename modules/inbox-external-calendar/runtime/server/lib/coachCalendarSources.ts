@@ -1,14 +1,15 @@
-import { requireActiveClub, requireApprovedCoach } from '../../../../../server/utils/coachClubLinks'
+import { requireApprovedCoach, requireCoachBookableClub } from '../../../../../server/utils/coachClubLinks'
 import type { H3Event } from 'h3'
 import { buildCalendarSourcesResponse } from './calendarSources'
 
-/** Coach overlay — same merge/sourceDetails as owner; any active club (no affiliation). */
+/** Coach overlay — same merge/sourceDetails as owner; listed bookable clubs of the coach sport. */
 export async function buildCoachCalendarSourcesForClub(opts: {
   coachId: string
+  sportId: string
   clubId: string
   date: string
 }) {
-  const club = await requireActiveClub(opts.clubId)
+  const club = await requireCoachBookableClub(opts.clubId, opts.sportId)
   return buildCalendarSourcesResponse({
     clubId: club.id,
     clubSlug: club.slug,
@@ -30,6 +31,7 @@ export async function handleCoachCalendarSourcesRequest(event: H3Event) {
   const coach = await requireApprovedCoach(user.id)
   return buildCoachCalendarSourcesForClub({
     coachId: coach.id,
+    sportId: coach.sportId,
     clubId,
     date,
   })

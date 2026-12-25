@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
 
   const resolved = await resolveCoachSeries({
     coachId: coach.id,
+    sportId: coach.sportId,
     sessionPrice: coach.sessionPrice,
     clubId: String(body.clubId || ''),
     startDate: String(body.startDate || ''),

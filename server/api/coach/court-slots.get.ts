@@ -1,8 +1,8 @@
 import { computeCoachCourtCharge } from '#shared/coachCourt.ts'
-import { requireActiveClub, requireApprovedCoach } from '../../utils/coachClubLinks'
+import { requireApprovedCoach, requireCoachBookableClub } from '../../utils/coachClubLinks'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 
-/** Free courts at any active club, priced at the full listed rate for the coach wallet. */
+/** Free courts of the coach sport at a listed bookable club, priced at the full listed rate. */
 export default defineEventHandler(async (event) => {
   assertCoachProductEnabled(event)
   const user = await requireRole(event, 'COACH')
@@ -12,13 +12,13 @@ export default defineEventHandler(async (event) => {
   if (!clubId) throw createError({ statusCode: 400, statusMessage: 'clubId required' })
 
   const coach = await requireApprovedCoach(user.id)
-  await requireActiveClub(clubId)
+  await requireCoachBookableClub(clubId, coach.sportId)
 
   await ensureSlotsForDate(clubId, date)
   await releaseExpiredOnlinePaymentHolds({ clubId })
 
   const slots = await prisma.slot.findMany({
-    where: { court: { clubId }, date, displayStatus: 'FREE' },
+    where: { court: { clubId, sportId: coach.sportId }, date, displayStatus: 'FREE' },
     include: { court: true },
     orderBy: [{ courtId: 'asc' }, { startTime: 'asc' }],
   })

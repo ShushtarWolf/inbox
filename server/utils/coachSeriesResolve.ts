@@ -9,7 +9,7 @@ import {
 import type { SeasonSessionRule } from '#shared/seasonSessions.ts'
 import { IRAN_WEEKDAY_ORDER } from '#shared/recurringSessions.ts'
 import { assertExternalBookingAllowedIfEnabled } from './externalBookingGuard'
-import { requireActiveClub } from './coachClubLinks'
+import { requireCoachBookableClub } from './coachClubLinks'
 import { prisma } from './prisma'
 import { ensureSlotsForDate } from './slots'
 
@@ -53,6 +53,7 @@ function normalizeRules(raw: unknown, courtIds: Set<string>): SeasonSessionRule[
 
 export async function resolveCoachSeries(opts: {
   coachId: string
+  sportId: string
   sessionPrice: number
   clubId: string
   startDate: string
@@ -65,9 +66,9 @@ export async function resolveCoachSeries(opts: {
     throw createError({ statusCode: 400, statusMessage: 'Invalid input' })
   }
 
-  const club = await requireActiveClub(opts.clubId)
+  const club = await requireCoachBookableClub(opts.clubId, opts.sportId)
   const courts = await prisma.court.findMany({
-    where: { clubId: club.id },
+    where: { clubId: club.id, sportId: opts.sportId },
     select: { id: true },
   })
   const courtIds = new Set(courts.map((court) => court.id))

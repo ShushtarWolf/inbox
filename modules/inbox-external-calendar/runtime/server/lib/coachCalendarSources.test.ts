@@ -2,8 +2,8 @@ import { createError } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../../../server/utils/coachClubLinks', () => ({
-  requireActiveClub: vi.fn(),
-  requireApprovedCoach: vi.fn(async () => ({ id: 'coach-1' })),
+  requireCoachBookableClub: vi.fn(),
+  requireApprovedCoach: vi.fn(async () => ({ id: 'coach-1', sportId: 'sport-tennis' })),
 }))
 
 vi.mock('./calendarSources', () => ({
@@ -32,7 +32,7 @@ vi.mock('./sourceDetails', async (importOriginal) => {
   return actual
 })
 
-import { requireActiveClub, requireApprovedCoach } from '../../../../../server/utils/coachClubLinks'
+import { requireApprovedCoach, requireCoachBookableClub } from '../../../../../server/utils/coachClubLinks'
 import { fetchExternalOccupancy } from './adapters'
 import { buildCoachCalendarSourcesForClub } from './coachCalendarSources'
 import { buildCalendarSourcesResponse } from './calendarSources'
@@ -44,10 +44,10 @@ describe('buildCoachCalendarSourcesForClub', () => {
     vi.clearAllMocks()
   })
 
-  it('delegates to buildCalendarSourcesResponse for an active club', async () => {
-    vi.mocked(requireActiveClub).mockResolvedValue({
+  it('delegates to buildCalendarSourcesResponse for a bookable club of the coach sport', async () => {
+    vi.mocked(requireCoachBookableClub).mockResolvedValue({
       id: 'club-iust', slug: 'iust-tennis', status: 'ACTIVE',
-    } as Awaited<ReturnType<typeof requireActiveClub>>)
+    } as Awaited<ReturnType<typeof requireCoachBookableClub>>)
     vi.mocked(buildCalendarSourcesResponse).mockResolvedValue({
       date: '2026-08-30',
       mapped: true,
@@ -56,11 +56,12 @@ describe('buildCoachCalendarSourcesForClub', () => {
 
     const result = await buildCoachCalendarSourcesForClub({
       coachId: 'coach-1',
+      sportId: 'sport-tennis',
       clubId: 'club-iust',
       date: '2026-08-30',
     })
 
-    expect(requireActiveClub).toHaveBeenCalledWith('club-iust')
+    expect(requireCoachBookableClub).toHaveBeenCalledWith('club-iust', 'sport-tennis')
     expect(buildCalendarSourcesResponse).toHaveBeenCalledWith({
       clubId: 'club-iust',
       clubSlug: 'iust-tennis',
@@ -69,13 +70,14 @@ describe('buildCoachCalendarSourcesForClub', () => {
     expect(result.mapped).toBe(true)
   })
 
-  it('404 when club is not active', async () => {
-    vi.mocked(requireActiveClub).mockRejectedValue(
+  it('404 when club is not bookable', async () => {
+    vi.mocked(requireCoachBookableClub).mockRejectedValue(
       createError({ statusCode: 404, statusMessage: 'Club not found' }),
     )
 
     await expect(buildCoachCalendarSourcesForClub({
       coachId: 'coach-1',
+      sportId: 'sport-tennis',
       clubId: 'club-iust',
       date: '2026-08-30',
     })).rejects.toMatchObject({ statusCode: 404 })
@@ -194,7 +196,7 @@ describe('handleCoachCalendarSourcesRequest auth', () => {
     vi.stubGlobal('assertCoachProductEnabled', vi.fn())
     vi.stubGlobal('getQuery', vi.fn(() => ({ clubId: 'club-iust', date: '2026-08-30' })))
     vi.stubGlobal('todayDateStr', vi.fn(() => '2026-08-30'))
-    vi.stubGlobal('requireApprovedCoach', vi.fn(async () => ({ id: 'coach-1' })))
+    vi.stubGlobal('requireApprovedCoach', vi.fn(async () => ({ id: 'coach-1', sportId: 'sport-tennis' })))
     vi.stubGlobal('createError', createError)
   })
 
@@ -208,10 +210,13 @@ describe('handleCoachCalendarSourcesRequest auth', () => {
       .rejects.toMatchObject({ statusCode: 401 })
   })
 
-  it('404 when club is not active', async () => {
+  it('404 when club is not bookable', async () => {
     vi.stubGlobal('requireRole', vi.fn(async () => ({ id: 'user-1' })))
-    vi.mocked(requireApprovedCoach).mockResolvedValue({ id: 'coach-1' } as Awaited<ReturnType<typeof requireApprovedCoach>>)
-    vi.mocked(requireActiveClub).mockRejectedValue(
+    vi.mocked(requireApprovedCoach).mockResolvedValue({
+      id: 'coach-1',
+      sportId: 'sport-tennis',
+    } as Awaited<ReturnType<typeof requireApprovedCoach>>)
+    vi.mocked(requireCoachBookableClub).mockRejectedValue(
       createError({ statusCode: 404, statusMessage: 'Club not found' }),
     )
 
