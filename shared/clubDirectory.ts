@@ -9,6 +9,19 @@ export const PUBLIC_CLUB_DIRECTORY_WHERE: Prisma.ClubWhereInput = {
 }
 
 /**
+ * Partner clubs coaches may book courts at — same listing bar as checkout/desk:
+ * active, admin-listed, not directory/list-only (even when published on catalog).
+ */
+export const COACH_BOOKABLE_CLUB_WHERE: Prisma.ClubWhereInput = {
+  status: 'ACTIVE',
+  isUnlisted: false,
+  OR: [
+    { credentialsJson: null },
+    { NOT: { credentialsJson: { contains: '"listOnly":true' } } },
+  ],
+}
+
+/**
  * GET /api/auth/me staff rows — hide admin-unlisted test clubs from the owner switcher
  * while still returning every active row for listed clubs (IB-86 dual OWNER/COACH dedupe is client-side).
  */
