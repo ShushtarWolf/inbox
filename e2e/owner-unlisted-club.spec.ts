@@ -10,7 +10,6 @@ import { waitForOwnerAuthHydrated } from './helpers/owner-panel.ts'
 
 const LISTED_SEED_SLUG = 'padel-zone-tehran'
 const HIDDEN_NAME_FA = 'باشگاه مخفی E2E'
-const LISTED_NAME_FA = 'پدل زون تهران'
 
 test.describe('IB-114 — admin-unlisted clubs hidden from owner panel', () => {
   test('case 1 — API blocks calendar when staff only has an unlisted club', async ({ page }) => {
