@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const findMany = vi.fn()
+const deleteCookie = vi.fn()
 
 vi.stubGlobal('getUserSession', async () => ({ user: { id: 'user-1' } }))
 vi.stubGlobal('clearUserSession', vi.fn())
 vi.stubGlobal('getCookie', () => 'c1')
 vi.stubGlobal('setCookie', vi.fn())
+vi.stubGlobal('deleteCookie', (...args: unknown[]) => deleteCookie(...args))
 vi.stubGlobal('createError', (opts: { statusCode: number; statusMessage: string }) => {
   const err = new Error(opts.statusMessage) as Error & { statusCode: number }
   err.statusCode = opts.statusCode
@@ -31,6 +33,7 @@ vi.stubGlobal('prisma', {
 describe('requireOwnerClub', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubGlobal('getCookie', () => 'c1')
   })
 
   it('uses first matching staff row for the club (later OWNER row does not widen CRM)', async () => {
@@ -55,6 +58,39 @@ describe('requireOwnerClub', () => {
     await expect(requireOwnerClub({} as import('h3').H3Event, 'crm')).rejects.toMatchObject({
       statusCode: 403,
     })
+  })
+
+  it('queries only listed clubs for desk staff roles', async () => {
+    findMany.mockResolvedValue([])
+    const { requireOwnerClub } = await import('./auth')
+    await expect(requireOwnerClub({} as import('h3').H3Event)).rejects.toMatchObject({
+      statusCode: 403,
+      message: 'NO_LISTED_OWNER_CLUB',
+    })
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        userId: 'user-1',
+        active: true,
+        club: { isUnlisted: false },
+      }),
+    }))
+    expect(deleteCookie).toHaveBeenCalledWith({}, 'owner_club_id', { path: '/' })
+  })
+
+  it('ignores stale cookie for an unlisted-only club and does not widen permissions', async () => {
+    findMany.mockResolvedValue([
+      {
+        clubId: 'listed',
+        role: 'OWNER',
+        permissionsJson: '["calendar"]',
+        isPrimary: true,
+        club: { id: 'listed', status: 'ACTIVE', slug: 'listed', nameFa: 'L', nameEn: 'L' },
+      },
+    ])
+    vi.stubGlobal('getCookie', () => 'unlisted-stale')
+    const { requireOwnerClub } = await import('./auth')
+    const result = await requireOwnerClub({} as import('h3').H3Event, 'calendar')
+    expect(result.club.id).toBe('listed')
   })
 
   it('allows CRM when the first matching row is OWNER', async () => {

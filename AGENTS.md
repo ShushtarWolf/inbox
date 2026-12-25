@@ -30,6 +30,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-88 | `owner-block-guest-autofill.spec.ts` | `test.fixme` until guest autofill merges |
 | IB-98 | `student-verify-iust-card-label.spec.ts` | IUST student card upload label (phone + desktop via `student-verify-specs.ts`) |
 | IB-101 | `owner-calendar-equipment-qty.spec.ts` | Owner calendar «رزرو فعلی» shows rental equipment quantity |
+| IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |

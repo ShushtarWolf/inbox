@@ -11,6 +11,8 @@ import {
   type RolesUser,
 } from '#shared/roles.ts'
 import { hasOwnerPermission, parsePermissions, type OwnerPermission } from '#shared/ownerPermissions.ts'
+import { OWNER_PANEL_STAFF_MEMBERSHIP_WHERE } from '#shared/clubDirectory.ts'
+import { fallbackPathWithoutListedOwnerClub } from '#shared/ownerPanelAccess.ts'
 import { ownerHasActiveClub, pickOwnerMembership } from '#shared/ownerClubSelection.ts'
 
 export async function findUserForPasswordLogin(identifier: string) {
@@ -50,12 +52,14 @@ export async function pathForPlatformRole(
     const memberships = await prisma.staffMembership.findMany({
       where: {
         userId: user.id,
-        active: true,
-        role: { in: ['OWNER', 'MANAGER', 'ANALYST', 'FRONT_DESK', 'COACH'] },
+        ...OWNER_PANEL_STAFF_MEMBERSHIP_WHERE,
       },
       include: { club: { select: { id: true, status: true } } },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
     })
+    if (!memberships.length) {
+      return fallbackPathWithoutListedOwnerClub(user)
+    }
     if (ownerHasActiveClub(memberships.map((m) => ({ club: m.club, isPrimary: m.isPrimary })))) {
       return roleDashboardPath('CLUB_ADMIN')
     }
@@ -206,14 +210,14 @@ export async function requireOwnerClub(event: H3Event, permission?: OwnerPermiss
   const memberships = await prisma.staffMembership.findMany({
     where: {
       userId: user.id,
-      active: true,
-      role: { in: ['OWNER', 'MANAGER', 'ANALYST', 'FRONT_DESK', 'COACH'] },
+      ...OWNER_PANEL_STAFF_MEMBERSHIP_WHERE,
     },
     include: { club: true },
     orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
   })
   if (!memberships.length) {
-    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+    deleteCookie(event, 'owner_club_id', { path: '/' })
+    throw createError({ statusCode: 403, statusMessage: 'NO_LISTED_OWNER_CLUB' })
   }
   const selectedClubId = getCookie(event, 'owner_club_id')
   const membership = pickOwnerMembership(
