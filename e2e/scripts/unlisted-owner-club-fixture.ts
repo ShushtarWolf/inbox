@@ -5,11 +5,13 @@
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { PrismaClient } from '@prisma/client'
-
 const prisma = new PrismaClient()
 const COACH_EMAIL = 'coach@inbox.local'
+const OWNER_EMAIL = 'owner@inbox.local'
+const LISTED_FIXTURE_SLUG = 'padel-zone-tehran'
 const FIXTURE_CLUB_SLUG = 'ib114-unlisted-e2e'
 const SNAPSHOT_PATH = join(process.cwd(), 'e2e/.cache/unlisted-owner-club-fixture.json')
+const DUAL_SNAPSHOT_PATH = join(process.cwd(), 'e2e/.cache/unlisted-owner-dual-fixture.json')
 
 type Snapshot = {
   userRoles: { role: string; secondaryRole: string | null; tertiaryRole: string | null }
@@ -142,10 +144,107 @@ async function restore() {
   }
 }
 
+type DualSnapshot = {
+  iustIsUnlisted: boolean
+  primaryFlags: Array<{ clubId: string; isPrimary: boolean }>
+}
+
+function readDualSnapshot(): DualSnapshot | null {
+  if (!existsSync(DUAL_SNAPSHOT_PATH)) return null
+  return JSON.parse(readFileSync(DUAL_SNAPSHOT_PATH, 'utf8')) as DualSnapshot
+}
+
+/** Owner keeps listed + hidden memberships; hidden club is primary (Behnaz / IB-114 case 2). */
+async function applyDualOwner() {
+  const owner = await prisma.user.findUnique({ where: { email: OWNER_EMAIL } })
+  const hidden = await ensureUnlistedFixtureClub()
+  const listed = await prisma.club.findUnique({ where: { slug: LISTED_FIXTURE_SLUG } })
+  if (!owner || !listed) {
+    throw new Error('Need owner@ and padel-zone-tehran — run SEED_DEMO_DATA')
+  }
+
+  const staff = await prisma.staffMembership.findMany({
+    where: { userId: owner.id, clubId: { in: [hidden.id, listed.id] } },
+    select: { clubId: true, isPrimary: true },
+  })
+  if (!staff.some((row) => row.clubId === hidden.id)) {
+    await prisma.staffMembership.create({
+      data: {
+        userId: owner.id,
+        clubId: hidden.id,
+        role: 'OWNER',
+        permissionsJson: JSON.stringify(['calendar', 'finance', 'crm', 'team', 'settings']),
+        active: true,
+        isPrimary: true,
+      },
+    })
+  }
+  if (!staff.some((row) => row.clubId === listed.id)) {
+    await prisma.staffMembership.create({
+      data: {
+        userId: owner.id,
+        clubId: listed.id,
+        role: 'OWNER',
+        permissionsJson: JSON.stringify(['calendar', 'finance', 'crm', 'team', 'settings']),
+        active: true,
+        isPrimary: false,
+      },
+    })
+  }
+  const staffAfter = await prisma.staffMembership.findMany({
+    where: { userId: owner.id, clubId: { in: [hidden.id, listed.id] } },
+    select: { clubId: true, isPrimary: true },
+  })
+  mkdirSync(dirname(DUAL_SNAPSHOT_PATH), { recursive: true })
+  writeFileSync(DUAL_SNAPSHOT_PATH, JSON.stringify({
+    iustIsUnlisted: hidden.isUnlisted,
+    primaryFlags: staffAfter.map((row) => ({ clubId: row.clubId, isPrimary: row.isPrimary })),
+    hiddenClubId: hidden.id,
+  } satisfies DualSnapshot & { hiddenClubId: string }), 'utf8')
+
+  await prisma.club.update({ where: { id: hidden.id }, data: { isUnlisted: true } })
+  await prisma.staffMembership.updateMany({
+    where: { userId: owner.id, clubId: hidden.id },
+    data: { isPrimary: true, active: true },
+  })
+  await prisma.staffMembership.updateMany({
+    where: { userId: owner.id, clubId: listed.id },
+    data: { isPrimary: true, active: true },
+  })
+  await prisma.staffMembership.updateMany({
+    where: { userId: owner.id, clubId: { notIn: [hidden.id, listed.id] } },
+    data: { isPrimary: false },
+  })
+}
+
+async function restoreDualOwner() {
+  const snapshot = readDualSnapshot()
+  if (!snapshot) return
+  const owner = await prisma.user.findUnique({ where: { email: OWNER_EMAIL } })
+  const hidden = await prisma.club.findUnique({ where: { slug: FIXTURE_CLUB_SLUG } })
+  if (!owner || !hidden) return
+  await prisma.club.update({ where: { id: hidden.id }, data: { isUnlisted: snapshot.iustIsUnlisted } })
+  for (const row of snapshot.primaryFlags) {
+    await prisma.staffMembership.updateMany({
+      where: { userId: owner.id, clubId: row.clubId },
+      data: { isPrimary: row.isPrimary },
+    })
+  }
+  try {
+    unlinkSync(DUAL_SNAPSHOT_PATH)
+  } catch {
+    // ignore
+  }
+}
+
 const mode = process.argv[2]
-const run = mode === 'apply' ? apply : mode === 'restore' ? restore : null
+const run = mode === 'apply' ? apply
+  : mode === 'restore' ? restore
+    : mode === 'apply-dual-owner' ? applyDualOwner
+      : mode === 'restore-dual-owner' ? restoreDualOwner
+        : null
 if (!run) {
-  console.error('Usage: tsx unlisted-owner-club-fixture.ts apply|restore')
+  console.error('Usage: tsx unlisted-owner-club-fixture.ts apply|restore|apply-dual-owner|restore-dual-owner')
   process.exit(1)
 }
 run()

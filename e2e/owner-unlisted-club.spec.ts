@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test'
-import { PILOT_CLUB_SLUG } from '../shared/pilotClub.ts'
 import {
+  HIDDEN_FIXTURE_SLUG,
+  OWNER_DUAL_EMAIL,
   UNLISTED_ONLY_COACH_EMAIL,
+  withListedAndHiddenOwnerMembership,
   withUnlistedOnlyOwnerMembership,
 } from './helpers/unlisted-owner-club-fixture.ts'
+import { waitForOwnerAuthHydrated } from './helpers/owner-panel.ts'
 
-const ADMIN_SECRET =
-  process.env.ADMIN_PROVISION_SECRET || 'ci-admin-provision-secret-for-smoke-tests'
+const LISTED_SEED_SLUG = 'padel-zone-tehran'
+const HIDDEN_NAME_FA = 'باشگاه مخفی E2E'
+const LISTED_NAME_FA = 'پدل زون تهران'
 
 test.describe('IB-114 — admin-unlisted clubs hidden from owner panel', () => {
-  test('API blocks calendar when staff only has an unlisted club', async ({ page }) => {
+  test('case 1 — API blocks calendar when staff only has an unlisted club', async ({ page }) => {
     await withUnlistedOnlyOwnerMembership(async () => {
       await page.goto('/')
       const login = await page.request.post('/api/auth/login', {
@@ -25,7 +29,7 @@ test.describe('IB-114 — admin-unlisted clubs hidden from owner panel', () => {
     })
   })
 
-  test('visiting /owner/calendar redirects away (no hidden club grid)', async ({ page }) => {
+  test('case 1 — /owner/calendar redirects away (no hidden club grid)', async ({ page }) => {
     await withUnlistedOnlyOwnerMembership(async () => {
       const login = await page.request.post('/api/auth/login', {
         data: { email: UNLISTED_ONLY_COACH_EMAIL, password: 'demo1234' },
@@ -37,46 +41,59 @@ test.describe('IB-114 — admin-unlisted clubs hidden from owner panel', () => {
     })
   })
 
-  test('listed + unlisted: stale cookie never opens unlisted club settings', async ({ page }) => {
-    const login = await page.request.post('/api/auth/login', {
-      data: { email: 'owner@inbox.local', password: 'demo1234' },
-    })
-    expect(login.ok()).toBeTruthy()
-    const me = await page.request.get('/api/auth/me')
-    expect(me.ok()).toBeTruthy()
-    const meBody = await me.json() as { user?: { memberships?: { club: { id: string; slug: string } }[] } }
-    const listed = meBody.user?.memberships?.[0]
-    test.skip(!listed, 'seed needs owner with a listed club membership')
+  test('case 2 — stale cookie + hidden primary: lands on visible club and rewrites cookie', async ({ page }) => {
+    await withListedAndHiddenOwnerMembership(async () => {
+      await page.goto('/')
+      const login = await page.request.post('/api/auth/login', {
+        data: { email: OWNER_DUAL_EMAIL, password: 'demo1234' },
+      })
+      expect(login.ok()).toBeTruthy()
 
-    const clubRes = await page.request.get(`/api/clubs/${PILOT_CLUB_SLUG}`)
-    test.skip(!clubRes.ok(), 'seed needs iust-tennis club row')
-    const iustBody = await clubRes.json() as { id?: string }
-    test.skip(!iustBody.id, 'iust club id missing')
+      const hiddenId = await page.evaluate(async (slug) => {
+        const res = await fetch(`/api/clubs/${slug}`)
+        if (!res.ok) return null
+        const body = await res.json() as { id?: string }
+        return body.id ?? null
+      }, HIDDEN_FIXTURE_SLUG)
+      test.skip(!hiddenId, 'hidden club row missing')
 
-    const adminHeaders = { 'x-admin-secret': ADMIN_SECRET }
-    const markUnlisted = await page.request.patch(
-      `/api/admin/clubs/${iustBody.id}/unlisted`,
-      { headers: adminHeaders, data: { isUnlisted: true } },
-    )
-    test.skip(!markUnlisted.ok(), 'admin unlisted patch unavailable')
-
-    try {
       await page.context().addCookies([{
         name: 'owner_club_id',
-        value: iustBody.id!,
+        value: hiddenId!,
         domain: '127.0.0.1',
         path: '/',
       }])
-      const settings = await page.request.get('/api/owner/settings')
-      expect(settings.ok()).toBeTruthy()
-      const settingsBody = await settings.json() as { club?: { slug?: string } }
-      expect(settingsBody.club?.slug).toBe(listed!.club.slug)
-      expect(settingsBody.club?.slug).not.toBe(PILOT_CLUB_SLUG)
-    } finally {
-      await page.request.patch(
-        `/api/admin/clubs/${iustBody.id}/unlisted`,
-        { headers: adminHeaders, data: { isUnlisted: false } },
-      )
-    }
+
+      await page.goto('/owner/calendar')
+      await waitForOwnerAuthHydrated(page)
+      await expect(page).toHaveURL(/\/owner\/calendar/, { timeout: 20_000 })
+
+      const panel = await page.evaluate(async (hiddenSlug) => {
+        const cookieHit = document.cookie.split(';').map((s) => s.trim()).find((s) => s.startsWith('owner_club_id='))
+        const cookieClubId = cookieHit ? decodeURIComponent(cookieHit.split('=')[1] || '') : ''
+        const me = await fetch('/api/auth/me', { credentials: 'include' }).then((r) => r.json()) as {
+          user?: { memberships?: { club: { id: string; slug: string } }[] }
+        }
+        const listedSlugs = (me.user?.memberships || []).map((m) => m.club.slug)
+        const settings = await fetch('/api/owner/settings', { credentials: 'include' }).then((r) => r.json()) as {
+          club?: { slug?: string; id?: string }
+        }
+        return {
+          cookieClubId,
+          settingsSlug: settings.club?.slug ?? '',
+          settingsId: settings.club?.id ?? '',
+          listedSlugs,
+          hiddenSlug,
+        }
+      }, HIDDEN_FIXTURE_SLUG)
+
+      expect(panel.settingsSlug).not.toBe(HIDDEN_FIXTURE_SLUG)
+      expect(panel.listedSlugs).toContain(panel.settingsSlug)
+      expect(panel.cookieClubId).toBe(panel.settingsId)
+      expect(panel.settingsSlug).toBe(LISTED_SEED_SLUG)
+
+      await expect(page.getByText(HIDDEN_NAME_FA)).toHaveCount(0)
+      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
+    })
   })
 })

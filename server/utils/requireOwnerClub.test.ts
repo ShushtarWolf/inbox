@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const findMany = vi.fn()
 const deleteCookie = vi.fn()
+const setCookie = vi.fn()
 
 vi.stubGlobal('getUserSession', async () => ({ user: { id: 'user-1' } }))
 vi.stubGlobal('clearUserSession', vi.fn())
 vi.stubGlobal('getCookie', () => 'c1')
-vi.stubGlobal('setCookie', vi.fn())
+vi.stubGlobal('setCookie', (...args: unknown[]) => setCookie(...args))
 vi.stubGlobal('deleteCookie', (...args: unknown[]) => deleteCookie(...args))
 vi.stubGlobal('createError', (opts: { statusCode: number; statusMessage: string }) => {
   const err = new Error(opts.statusMessage) as Error & { statusCode: number }
@@ -91,6 +92,24 @@ describe('requireOwnerClub', () => {
     const { requireOwnerClub } = await import('./auth')
     const result = await requireOwnerClub({} as import('h3').H3Event, 'calendar')
     expect(result.club.id).toBe('listed')
+    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'listed', { path: '/', sameSite: 'lax' })
+  })
+
+  it('prefers visible club when hidden club was primary but filtered out of membership query', async () => {
+    findMany.mockResolvedValue([
+      {
+        clubId: 'visible-new',
+        role: 'COACH',
+        permissionsJson: '["calendar"]',
+        isPrimary: false,
+        club: { id: 'visible-new', status: 'ACTIVE', slug: 'club-73e479', nameFa: 'عَلِم', nameEn: 'Elm' },
+      },
+    ])
+    vi.stubGlobal('getCookie', () => 'hidden-iust')
+    const { requireOwnerClub } = await import('./auth')
+    const result = await requireOwnerClub({} as import('h3').H3Event, 'calendar')
+    expect(result.club.id).toBe('visible-new')
+    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'visible-new', { path: '/', sameSite: 'lax' })
   })
 
   it('allows CRM when the first matching row is OWNER', async () => {

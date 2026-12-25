@@ -224,8 +224,11 @@ export async function requireOwnerClub(event: H3Event, permission?: OwnerPermiss
     memberships.map((m) => ({ ...m, club: m.club })),
     selectedClubId,
   )
-  if (!selectedClubId || selectedClubId !== membership.clubId) {
-    setCookie(event, 'owner_club_id', membership.clubId, { path: '/', sameSite: 'lax' })
+  const resolvedClubId = membership.clubId ?? membership.club.id
+  const listedClubIds = new Set(memberships.map((m) => m.club.id))
+  const cookiePointsAtHiddenClub = Boolean(selectedClubId && !listedClubIds.has(selectedClubId))
+  if (cookiePointsAtHiddenClub || !selectedClubId || selectedClubId !== resolvedClubId) {
+    setCookie(event, 'owner_club_id', resolvedClubId, { path: '/', sameSite: 'lax' })
   }
   const permissions = parsePermissions(membership.permissionsJson)
   if (permission && membership.role !== 'OWNER' && !hasOwnerPermission(permissions, permission)) {

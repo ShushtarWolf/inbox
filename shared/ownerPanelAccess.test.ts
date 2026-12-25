@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fallbackPathWithoutListedOwnerClub } from './ownerPanelAccess.ts'
+import { fallbackPathWithoutListedOwnerClub, syncListedOwnerClubCookieValue } from './ownerPanelAccess.ts'
 
 describe('fallbackPathWithoutListedOwnerClub', () => {
   it('prefers coach dashboard when user holds COACH', () => {
@@ -24,5 +24,24 @@ describe('fallbackPathWithoutListedOwnerClub', () => {
       secondaryRole: null,
       tertiaryRole: null,
     })).toBe('/clubs')
+  })
+})
+
+describe('syncListedOwnerClubCookieValue', () => {
+  const listed = [
+    { isPrimary: false, club: { id: 'visible-new', status: 'ACTIVE' as const } },
+    { isPrimary: false, club: { id: 'visible-old', status: 'ACTIVE' as const } },
+  ]
+
+  it('rewrites stale cookie that pointed at a hidden club id', () => {
+    expect(syncListedOwnerClubCookieValue(listed, 'hidden-iust-id')).toBe('visible-new')
+  })
+
+  it('keeps cookie when it already matches a listed membership', () => {
+    expect(syncListedOwnerClubCookieValue(listed, 'visible-old')).toBe('visible-old')
+  })
+
+  it('returns null when auth/me has no listed memberships', () => {
+    expect(syncListedOwnerClubCookieValue([], 'hidden')).toBeNull()
   })
 })
