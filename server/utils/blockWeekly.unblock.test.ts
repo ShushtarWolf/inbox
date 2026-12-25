@@ -31,7 +31,7 @@ describe('unblock desk hold (IB-17)', () => {
     prisma.slot.findFirst.mockResolvedValue({
       id: 'slot-1',
       displayStatus: 'BLOCKED',
-      booking: {
+      bookings: [{
         id: 'b1',
         source: 'CLUB',
         status: 'CONFIRMED',
@@ -39,7 +39,7 @@ describe('unblock desk hold (IB-17)', () => {
         packageDraftId: null,
         coachId: null,
         payment: null,
-      },
+      }],
     })
 
     const { applyUnblockSlotIds } = await import('./blockWeekly')
@@ -71,7 +71,7 @@ describe('weekly unblock series (IB-77)', () => {
     return {
       id,
       displayStatus: 'BLOCKED',
-      booking: {
+      bookings: [{
         id: `b-${id}`,
         source: 'CLUB',
         status: 'CONFIRMED',
@@ -79,7 +79,7 @@ describe('weekly unblock series (IB-77)', () => {
         packageDraftId: null,
         coachId: null,
         payment: null,
-      },
+      }],
       court: { clubId: 'club-1' },
       date,
       startTime,

@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
-  const booking = activeSlotBooking(slot.booking)
+  const booking = activeSlotBooking(slotActiveBooking(slot))
   if (body.scope === 'series' && booking) {
     const series = await loadOwnerSeriesBookings(club.id, booking.id)
     if (series.length) {

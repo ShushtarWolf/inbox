@@ -19,6 +19,7 @@ import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { seriesCancelPaymentId } from '#shared/ownerSeries.ts'
 import { canClaimExistingSlotForRecurring } from '#shared/recurringReserve.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { IRAN_WEEKDAY_ORDER, weekdayNameFromDate } from '#shared/recurringSessions.ts'
 import {
   aggregateSeasonUnits,
@@ -37,8 +38,6 @@ import { prisma } from './prisma'
 import { hourFromTime } from './seasonSlots'
 import { bookingLooksLikeSeriesPayment, loadSeriesGroupForBooking, refundAfterSeriesSessionCancel } from './seriesCancelRefund'
 import { addMinutes, ensureSlotsForDate, formatHour, hourEnd } from './slots'
-import { deleteStaleCancelledBooking } from './staleBooking'
-
 type Tx = Prisma.TransactionClient
 type LiveRow = Awaited<ReturnType<typeof loadOwnerSeriesBookingsBySeasonId>>[number]
 
@@ -211,7 +210,7 @@ export async function applySeasonEdit(opts: {
       const slot = await tx.slot.findFirst({
         where: { courtId: court.id, date: unit.date, startTime, displayStatus: { not: 'CANCELLED' } },
         include: {
-          booking: {
+          bookings: {
             select: {
               id: true,
               status: true,
@@ -232,7 +231,7 @@ export async function applySeasonEdit(opts: {
         startTime,
         endTime,
         price: computeListedSlotPrice(court.price, startTime, court.pricingJson),
-        existingSlot: slot ? { id: slot.id, booking: slot.booking ? { id: slot.booking.id, status: slot.booking.status } : null } : null,
+        existingSlot: slot ? { id: slot.id, booking: slotActiveBooking(slot) ? { id: slotActiveBooking(slot).id, status: slotActiveBooking(slot).status } : null } : null,
       })
     }
     if (conflicts.length) {
@@ -307,9 +306,6 @@ export async function applySeasonEdit(opts: {
             statusMessage: 'SEASON_EDIT_CONFLICT',
             data: { conflicts: [{ date: plan.unit.date, startTime: plan.startTime, courtId: plan.courtId, reason: 'OCCUPIED' }] },
           })
-        }
-        if (plan.existingSlot.booking?.status === 'CANCELLED') {
-          await deleteStaleCancelledBooking(tx, plan.existingSlot.booking.id)
         }
         slotId = plan.existingSlot.id
       }

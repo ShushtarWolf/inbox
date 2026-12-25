@@ -5,7 +5,6 @@ import { prisma } from './prisma'
 import { debitWallet } from './wallet'
 import { isUniqueConstraintError } from './prismaErrors'
 import { addOneHour } from './reservations'
-import { deleteStaleCancelledBooking } from './staleBooking'
 import { creditOwnerForPaidPayment } from './settlement'
 import { assertCoachTimeAvailable } from './coachTimeConflict'
 
@@ -83,9 +82,6 @@ export async function bookCoachLessonsAtomic(input: {
         })
         if (claimed.count !== 1) {
           throw createError({ statusCode: 409, statusMessage: 'Slot not available' })
-        }
-        if (slot.staleCancelledBookingId) {
-          await deleteStaleCancelledBooking(tx, slot.staleCancelledBookingId)
         }
 
         const booking = await tx.booking.create({

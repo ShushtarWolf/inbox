@@ -31,6 +31,8 @@ export type RecurringConflictRef = RecurringSlotRef & {
   reason: RecurringConflictReason
 }
 
+import { slotActiveBooking } from './slotActiveBooking.ts'
+
 export type RecurringGenerateResult = {
   created: number
   skipped: number
@@ -58,6 +60,11 @@ export function mergeRecurringResults(parts: RecurringGenerateResult[]): Recurri
 export function canClaimExistingSlotForRecurring(
   existing: {
     displayStatus: string
+    bookings?: {
+      status: string
+      payment?: { metadataJson?: string | null } | null
+      events?: Array<{ metadataJson?: string | null }> | null
+    }[] | null
     booking?: {
       status: string
       payment?: { metadataJson?: string | null } | null
@@ -67,16 +74,16 @@ export function canClaimExistingSlotForRecurring(
   opts?: { ignoreSeasonBookingId?: string },
 ): boolean {
   if (!existing) return true
+  const live = slotActiveBooking(existing)
   const ignoreId = opts?.ignoreSeasonBookingId?.trim()
   if (
     ignoreId
-    && existing.booking
-    && existing.booking.status !== 'CANCELLED'
-    && isOwnerRecurringBooking(existing.booking)
+    && live
+    && isOwnerRecurringBooking(live)
   ) {
     const blobs = [
-      ...(existing.booking.events || []).map((e) => e.metadataJson),
-      existing.booking.payment?.metadataJson,
+      ...(live.events || []).map((e) => e.metadataJson),
+      live.payment?.metadataJson,
     ]
     for (const raw of blobs) {
       if (!raw) continue
@@ -90,7 +97,7 @@ export function canClaimExistingSlotForRecurring(
     }
   }
   if (existing.displayStatus !== 'FREE') return false
-  if (existing.booking && existing.booking.status !== 'CANCELLED') return false
+  if (slotActiveBooking(existing)) return false
   return true
 }
 

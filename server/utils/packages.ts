@@ -13,6 +13,7 @@ import {
   type DayTimeRange,
 } from '#shared/recurringSessions.ts'
 import { canClaimExistingSlotForRecurring } from '#shared/recurringReserve.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { initialPlatformPaymentFields } from '#shared/bookingPayment.ts'
 import {
   packageListSeatPrice,
@@ -28,7 +29,6 @@ import { formatHour, hourEnd, addMinutes, ensureSlotsForDate } from './slots'
 import { hourFromTime } from './seasonSlots'
 import { isSlotStartInPast } from '#shared/localDate.ts'
 import { prisma } from './prisma'
-import { deleteStaleCancelledBooking } from './staleBooking'
 import { ensureAthleteUserForOwnerDesk } from './phoneAuth'
 import { receiptUrlForPackageBooking } from './receipt'
 import { requireOnlinePaymentsForAthlete } from './requireOnlinePayments'
@@ -186,26 +186,14 @@ export async function findPackageConflicts(opts: {
       date: { in: dates },
       displayStatus: { not: 'CANCELLED' },
     },
-    include: { booking: true },
+    include: { bookings: true },
   })
   const slotByKey = new Map(slots.map((s) => [`${s.date}|${s.startTime}`, s]))
 
   for (const session of opts.sessions) {
     const existing = slotByKey.get(`${session.date}|${session.startTime}`) || null
-    const bookingRow = existing?.booking as
-      | { status: string; packageDraftId?: string | null }
-      | null
-      | undefined
-    const claimable = canClaimExistingSlotForRecurring(
-      existing
-        ? {
-            displayStatus: existing.displayStatus,
-            booking: bookingRow
-              ? { status: bookingRow.status }
-              : null,
-          }
-        : null,
-    )
+    const bookingRow = existing ? slotActiveBooking(existing) : null
+    const claimable = canClaimExistingSlotForRecurring(existing)
     if (!claimable) {
       const ownHold = bookingRow?.packageDraftId
         && opts.excludePackageId
@@ -317,20 +305,13 @@ export async function claimPackageCourtHolds(opts: {
         startTime: session.startTime,
         displayStatus: { not: 'CANCELLED' },
       },
-      include: { booking: true },
+      include: { bookings: true },
     })
 
-    const bookingRow = existing?.booking as
-      | { id: string; status: string; packageDraftId?: string | null }
-      | null
-      | undefined
+    const bookingRow = existing ? slotActiveBooking(existing) : null
     const ownHold = bookingRow?.packageDraftId === opts.packageId
       && bookingRow.status !== 'CANCELLED'
-    if (!ownHold && !canClaimExistingSlotForRecurring(
-      existing
-        ? { displayStatus: existing.displayStatus, booking: bookingRow ? { status: bookingRow.status } : null }
-        : null,
-    )) {
+    if (!ownHold && !canClaimExistingSlotForRecurring(existing)) {
       throw createError({
         statusCode: 409,
         statusMessage: 'PACKAGE_CONFLICT',
@@ -353,9 +334,6 @@ export async function claimPackageCourtHolds(opts: {
       })
       slotId = existing.id
       if (ownHold) continue
-      if (bookingRow?.status === 'CANCELLED') {
-        await deleteStaleCancelledBooking(opts.tx, bookingRow.id)
-      }
     } else {
       const slot = await opts.tx.slot.create({
         data: {

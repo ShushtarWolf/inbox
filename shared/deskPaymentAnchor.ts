@@ -7,7 +7,7 @@ export type DeskPaymentAnchorSlot = {
 
 function isFreeDeskSlot(slot: DeskPaymentAnchorSlot | null | undefined) {
   if (!slot) return false
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (booking && booking.status !== 'CANCELLED') return false
   return !slot.displayStatus || slot.displayStatus === 'FREE'
 }

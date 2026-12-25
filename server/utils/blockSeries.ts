@@ -2,9 +2,9 @@ import { bookedGuestKey } from '#shared/courtSlotSelection.ts'
 import { classifyUnblockCandidate } from '#shared/blockWeekly.ts'
 import { isClubDeskHoldBooking } from '#shared/deskHoldBooking.ts'
 import { isSlotStartInPast } from '#shared/localDate.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { applyUnblockSlotIds } from './blockWeekly'
 import { prisma } from './prisma'
-import { activeSlotBooking } from './reservations'
 
 export type BlockSeriesSlotRef = {
   slotId: string
@@ -13,20 +13,22 @@ export type BlockSeriesSlotRef = {
   courtId: string
 }
 
+type DeskHoldBooking = {
+  status: string
+  source?: string | null
+  payment?: { id?: string } | null
+  packageDraftId?: string | null
+  coachId?: string | null
+  guestName?: string | null
+  guestFamily?: string | null
+  guestMobile?: string | null
+}
+
 function isUnblockableClubBlock(slot: {
   displayStatus: string
-  booking?: {
-    status: string
-    source?: string | null
-    payment?: { id?: string } | null
-    packageDraftId?: string | null
-    coachId?: string | null
-    guestName?: string | null
-    guestFamily?: string | null
-    guestMobile?: string | null
-  } | null
+  bookings?: DeskHoldBooking[] | null
 }) {
-  const booking = activeSlotBooking(slot.booking)
+  const booking = slotActiveBooking(slot)
   if (!booking) return false
   if (!isClubDeskHoldBooking({
     source: booking.source,
@@ -44,9 +46,9 @@ function isUnblockableClubBlock(slot: {
 function seriesIdentityKey(slot: {
   courtId: string
   startTime: string
-  booking?: Parameters<typeof bookedGuestKey>[0]
+  bookings?: DeskHoldBooking[] | null
 }) {
-  const guestKey = bookedGuestKey(slot.booking)
+  const guestKey = bookedGuestKey(slotActiveBooking(slot))
   if (guestKey) return `${slot.courtId}|${slot.startTime}|${guestKey}`
   return `${slot.courtId}|${slot.startTime}|__anonymous__`
 }
@@ -59,34 +61,32 @@ export async function loadBlockSeriesSlotRefs(
   const anchor = await prisma.slot.findFirst({
     where: { id: anchorSlotId, court: { clubId } },
     include: {
-      booking: { include: { payment: { select: { id: true } } } },
+      bookings: { include: { payment: { select: { id: true } } } },
     },
   })
   if (!anchor || !isUnblockableClubBlock(anchor)) {
     return { anchorSlotId: anchorSlotId, anchorDate: '', slots: [] }
   }
 
-  const identity = seriesIdentityKey({
-    courtId: anchor.courtId,
-    startTime: anchor.startTime,
-    booking: anchor.booking,
-  })
+  const identity = seriesIdentityKey(anchor)
 
   const candidates = await prisma.slot.findMany({
     where: {
       court: { clubId, id: anchor.courtId },
       startTime: anchor.startTime,
       displayStatus: 'BLOCKED',
-      booking: {
-        status: { not: 'CANCELLED' },
-        source: 'CLUB',
-        packageDraftId: null,
-        coachId: null,
-        payment: null,
+      bookings: {
+        some: {
+          status: { not: 'CANCELLED' },
+          source: 'CLUB',
+          packageDraftId: null,
+          coachId: null,
+          payment: null,
+        },
       },
     },
     include: {
-      booking: {
+      bookings: {
         select: {
           status: true,
           source: true,
@@ -103,14 +103,7 @@ export async function loadBlockSeriesSlotRefs(
   })
 
   const slots = candidates
-    .filter((row) =>
-      isUnblockableClubBlock(row)
-      && seriesIdentityKey({
-        courtId: row.courtId,
-        startTime: row.startTime,
-        booking: row.booking,
-      }) === identity,
-    )
+    .filter((row) => isUnblockableClubBlock(row) && seriesIdentityKey(row) === identity)
     .map((row) => ({
       slotId: row.id,
       date: row.date || '',

@@ -1,5 +1,6 @@
 import { classifyUnblockCandidate } from './blockWeekly.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus } from './bookingPayment.ts'
+import { slotActiveBooking } from './slotActiveBooking.ts'
 import { formatGuestDisplayName } from './guestName.ts'
 import { normalizeIranPhone } from './phone.ts'
 
@@ -239,7 +240,7 @@ export function isCancellableBookedSlot(slot: {
   booking?: BookedSlotGuest | null
 }): boolean {
   if (!BOOKED_CANCEL_STATUSES.has(String(slot.displayStatus || ''))) return false
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (!booking || booking.status === 'CANCELLED') return false
   return true
 }
@@ -251,7 +252,7 @@ export function isMultiSelectBookedSlot(slot: {
 }): boolean {
   const status = String(slot.displayStatus || '')
   if (status === 'FREE' || status === 'BLOCKED' || status === 'CLOSED' || status === 'CANCELLED') return false
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (!booking || booking.status === 'CANCELLED') return false
   return true
 }
@@ -263,8 +264,8 @@ export function isMultiSelectBlockedSlot(slot: {
 }): boolean {
   return classifyUnblockCandidate({
     displayStatus: slot.displayStatus,
-    bookingSource: slot.booking?.source,
-    bookingStatus: slot.booking?.status,
+    bookingSource: slotActiveBooking(slot)?.source,
+    bookingStatus: slotActiveBooking(slot)?.status,
   }) === 'UNBLOCKABLE'
 }
 
@@ -308,7 +309,7 @@ export function siblingBlockedSlots<T extends SiblingBookedSlot>(
     if (!isMultiSelectBlockedSlot(slot)) return false
     if ((slot.date || '') !== date) return false
     if (!key) return slot.id === anchor.id
-    return bookedGuestKey(slot.booking) === key
+    return bookedGuestKey(slotActiveBooking(slot)) === key
   })
   return sortSlotsByTimeThenCourt(matched, courtOrder)
 }
@@ -336,7 +337,7 @@ export function siblingBookedSlots<T extends SiblingBookedSlot>(
     if (!key) return false
     if (!isCancellableBookedSlot(slot)) return false
     if ((slot.date || '') !== date) return false
-    return bookedGuestKey(slot.booking) === key
+    return bookedGuestKey(slotActiveBooking(slot)) === key
   })
   return sortSlotsByTimeThenCourt(matched, courtOrder)
 }
@@ -376,7 +377,7 @@ export function checkedUnpaidBookedSlots<T extends PaidAwareSlot>(
   selectedIds: string[],
 ): T[] {
   return checkedBookedSlots(siblings, selectedIds).filter((slot) =>
-    isUnpaidPaymentStatus(slotBookingPaymentStatus(slot.booking)),
+    isUnpaidPaymentStatus(slotBookingPaymentStatus(slotActiveBooking(slot))),
   )
 }
 
@@ -386,7 +387,7 @@ export function checkedDeskReversiblePaidSlots<T extends PaidAwareSlot>(
   selectedIds: string[],
 ): T[] {
   return checkedBookedSlots(siblings, selectedIds).filter((slot) => {
-    if (!isPaidPaymentStatus(slotBookingPaymentStatus(slot.booking))) return false
-    return slotBookingPaymentMethod(slot.booking) !== 'IPG'
+    if (!isPaidPaymentStatus(slotBookingPaymentStatus(slotActiveBooking(slot)))) return false
+    return slotBookingPaymentMethod(slotActiveBooking(slot)) !== 'IPG'
   })
 }

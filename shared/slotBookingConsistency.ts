@@ -18,7 +18,7 @@ export type ConsistencySlot = {
 
 export function healedDisplayStatusForFreeSlot(slot: ConsistencySlot): 'BLOCKED' | 'PENDING' | 'RESERVED' | null {
   if (slot.displayStatus !== 'FREE') return null
-  const b = slot.booking
+  const b = slotActiveBooking(slot)
   if (!b || b.status === 'CANCELLED') return null
   // Desk block / note-only holds: CLUB, no payment row, no package/coach.
   const deskHold = b.source === 'CLUB' && !b.hasPayment && !b.packageDraftId && !b.coachId

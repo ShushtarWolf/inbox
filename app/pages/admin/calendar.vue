@@ -175,7 +175,7 @@ function courtLabel(slot: AdminSlotCard) {
 }
 
 function activeBooking(slot: AdminSlotCard) {
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (!booking || booking.status === 'CANCELLED') return null
   return booking
 }

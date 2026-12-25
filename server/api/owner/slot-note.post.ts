@@ -1,3 +1,5 @@
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
+
 /** Desk: save/clear slot note without requiring a full reserve (guest/payment). */
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'calendar')
@@ -13,11 +15,11 @@ export default defineEventHandler(async (event) => {
 
   const slot = await prisma.slot.findFirst({
     where: { id: body.slotId, court: { clubId: club.id } },
-    include: { booking: { include: { payment: { select: { id: true } } } } },
+    include: { bookings: { include: { payment: { select: { id: true } } } } },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Slot not found' })
 
-  const b = slot.booking
+  const b = slotActiveBooking(slot)
   const noteOnly = b && !b.userId && !b.guestName && !b.guestFamily && !b.guestMobile
     && !b.coachId && !b.packageDraftId && !b.payment && b.source === 'CLUB'
   if (b && noteOnly && !commentsValue) {
@@ -31,9 +33,9 @@ export default defineEventHandler(async (event) => {
     return { ok: true, slotId: slot.id, comments: null, displayStatus: slot.displayStatus === 'PENDING' ? 'FREE' : slot.displayStatus }
   }
 
-  if (slot.booking) {
+  if (slotActiveBooking(slot)) {
     await prisma.booking.update({
-      where: { id: slot.booking.id },
+      where: { id: slotActiveBooking(slot).id },
       data: { comments: commentsValue },
     })
     return { ok: true, slotId: slot.id, comments: commentsValue }

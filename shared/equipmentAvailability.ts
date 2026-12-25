@@ -44,7 +44,7 @@ export function sumBookedEquipmentFromSlots(
     const slotDate = slot.date || date
     if (slotDate !== date) continue
     if (normalizeSlotTime(slot.startTime) !== normTime) continue
-    const booking = slot.booking
+    const booking = slotActiveBooking(slot)
     if (!booking || booking.status === 'CANCELLED') continue
     if (excludeBookingId && booking.id === excludeBookingId) continue
     for (const row of booking.bookingEquipments || []) {
@@ -90,7 +90,7 @@ export function sumSoldEquipmentFromSlots(
   let sum = 0
   const seenBookings = new Set<string>()
   for (const slot of slots) {
-    const booking = slot.booking
+    const booking = slotActiveBooking(slot)
     if (!booking || booking.status === 'CANCELLED') continue
     if (excludeBookingId && booking.id === excludeBookingId) continue
     if (booking.id) {

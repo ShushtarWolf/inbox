@@ -1,4 +1,5 @@
 import { formatGuestDisplayName } from '#shared/guestName.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { loadBlockSeriesSlotRefs } from '../../utils/blockSeries'
 
 /** Summary of the recurring club-block series for a blocked calendar slot. */
@@ -22,17 +23,20 @@ export default defineEventHandler(async (event) => {
   const anchorRow = await prisma.slot.findFirst({
     where: { id: slotId, court: { clubId: club.id } },
     include: {
-      booking: {
-        select: { guestName: true, guestFamily: true },
+      bookings: {
+        where: { status: { not: 'CANCELLED' } },
+        select: { guestName: true, guestFamily: true, status: true },
+        take: 1,
       },
     },
   })
 
   const startDate = loaded.slots[0]?.date || null
   const finishDate = loaded.slots[loaded.slots.length - 1]?.date || null
+  const anchorBooking = anchorRow ? slotActiveBooking(anchorRow) : null
   const guestName = formatGuestDisplayName(
-    anchorRow?.booking?.guestName,
-    anchorRow?.booking?.guestFamily,
+    anchorBooking?.guestName,
+    anchorBooking?.guestFamily,
   )
 
   return {

@@ -4360,7 +4360,7 @@ watch(
     selectedSlotIds.value.join(','),
     selectedSlot.value?.id,
     (equipments.value || []).filter((item) => isSellEquipmentCategory(item.category)).map((item) => item.id).join(','),
-    data.value?.slots?.map((slot) => `${slot.id}:${slot.booking?.id || ''}`).join('|'),
+    data.value?.slots?.map((slot) => `${slot.id}:${slotActiveBooking(slot)?.id || ''}`).join('|'),
   ],
   () => {
     void refreshEquipmentLiveAvailability().then(() => {
