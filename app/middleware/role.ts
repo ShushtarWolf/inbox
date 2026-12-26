@@ -1,4 +1,5 @@
 import { staffCanAccessOwnerDesk } from '#shared/ownerDeskAccess.ts'
+import { fallbackPathWithoutListedOwnerClub } from '#shared/ownerPanelAccess.ts'
 import { hasRole } from '#shared/roles.ts'
 import { roleDashboardPath } from '#shared/returnTo.ts'
 
@@ -36,5 +37,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (hasRole(rolesUser, 'CLUB_ADMIN')) return navigateTo(localePath('/owner/calendar'))
     if (hasRole(rolesUser, 'COACH')) return navigateTo(localePath('/coach'))
     return navigateTo(localePath(roleDashboardPath('ATHLETE')))
+  }
+  if (role === 'CLUB_ADMIN' && to.path.includes('/owner')) {
+    await fetchAuth()
+    if (!staffCanAccessOwnerDesk(user.value?.memberships)) {
+      const ownerClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+      ownerClubId.value = null
+      return navigateTo(localePath(fallbackPathWithoutListedOwnerClub(rolesUser)), { replace: true })
+    }
   }
 })

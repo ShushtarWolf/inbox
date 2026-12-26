@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { loginOwnerPassword } from './helpers/owner-panel.ts'
+import { gotoOwnerCalendarPage, loginOwnerPassword } from './helpers/owner-panel.ts'
 
 const CLUB_SLUG = 'padel-zone-tehran'
 
@@ -30,9 +30,7 @@ function dayOffsetFromToday(targetIso: string) {
 type AvailSlot = { id: string; courtId: string; startTime: string; endTime: string }
 
 async function openOwnerCalendarOnDate(page: Page, targetIso: string) {
-  await page.goto('/owner/calendar')
-  await page.waitForURL(/\/owner\/calendar/)
-  await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 25_000 })
+  await gotoOwnerCalendarPage(page)
 
   const delta = dayOffsetFromToday(targetIso)
   if (delta === 0) return
@@ -124,7 +122,6 @@ test('IB-101 owner رزرو فعلی shows racket quantity 2 (API + drawer)', as
   const equip = row?.booking?.bookingEquipments?.find((be) => be.equipmentId === racket.id)
   expect(equip?.quantity).toBe(2)
 
-  await page.goto('/owner/calendar')
   await openOwnerCalendarOnDate(page, bookable!.date)
 
   const cell = page.locator(`button[data-owner-cal-slot="${bookable!.slot.id}"]`)

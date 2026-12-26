@@ -16,3 +16,9 @@ export const OWNER_AUTH_ME_MEMBERSHIP_WHERE: Prisma.StaffMembershipWhereInput = 
   active: true,
   club: { isUnlisted: false },
 }
+
+/** Owner APIs + post-login routing — same listed-club rule as auth/me, with desk staff roles only. */
+export const OWNER_PANEL_STAFF_MEMBERSHIP_WHERE: Prisma.StaffMembershipWhereInput = {
+  ...OWNER_AUTH_ME_MEMBERSHIP_WHERE,
+  role: { in: ['OWNER', 'MANAGER', 'ANALYST', 'FRONT_DESK', 'COACH'] },
+}
