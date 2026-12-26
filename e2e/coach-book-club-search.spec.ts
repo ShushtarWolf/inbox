@@ -1,4 +1,9 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { toPersianDigits } from '../shared/jalali.ts'
+
+function coachClubUiLabel(club: { nameFa: string; city: string }) {
+  return `${toPersianDigits(club.nameFa)} — ${toPersianDigits(club.city)}`
+}
 
 async function loginCoachPassword(page: Page) {
   const res = await page.request.post('/api/auth/login', {
@@ -22,14 +27,19 @@ async function fetchCoachClubs(request: APIRequestContext) {
   return body.clubs
 }
 
-async function pickClubFromCombobox(page: Page, query: string, pickLabel: string) {
+async function pickClubFromCombobox(
+  page: Page,
+  query: string,
+  clubId: string,
+  expectedLabel: string,
+) {
   const input = page.locator('#coach-book-club')
   await input.click()
   await input.fill(query)
   const listbox = page.locator(`[id="${await input.getAttribute('aria-controls')}"]`)
   await expect(listbox).toBeVisible({ timeout: 10_000 })
-  await listbox.getByRole('option', { name: pickLabel }).click()
-  await expect(input).toHaveValue(pickLabel)
+  await listbox.locator(`[data-club-id="${clubId}"]`).click()
+  await expect(input).toHaveValue(expectedLabel)
 }
 
 function registerIb115Suite(label: string, viewport: { width: number; height: number }) {
@@ -58,7 +68,11 @@ function registerIb115Suite(label: string, viewport: { width: number; height: nu
       test.skip(!clubs.length, 'no coach-bookable clubs in seed')
 
       const switchTarget = clubs.length > 1 ? clubs[1]! : clubs[0]!
-      const cityQuery = switchTarget.city.replace('ی', 'ي').slice(0, Math.min(3, switchTarget.city.length))
+      const uiLabel = coachClubUiLabel(switchTarget)
+      const searchQuery =
+        switchTarget.nameFa.trim().length >= 3
+          ? switchTarget.nameFa.trim().slice(0, Math.min(8, switchTarget.nameFa.trim().length))
+          : switchTarget.city.replace('ی', 'ي').slice(0, Math.min(3, switchTarget.city.length))
 
       const clubsLoaded = page.waitForResponse(
         (r) => r.url().includes('/api/coach/clubs') && r.request().method() === 'GET' && r.ok(),
@@ -71,18 +85,17 @@ function registerIb115Suite(label: string, viewport: { width: number; height: nu
         { timeout: 30_000 },
       )
 
-      const label = `${switchTarget.nameFa} — ${switchTarget.city}`
       if (clubs.length > 1) {
         const slotsLoaded = page.waitForResponse(
           (r) => r.url().includes('/api/coach/court-slots') && r.request().method() === 'GET',
           { timeout: 30_000 },
         )
-        await pickClubFromCombobox(page, cityQuery, label)
+        await pickClubFromCombobox(page, searchQuery, switchTarget.id, uiLabel)
         const slotsRes = await slotsLoaded
         expect(slotsRes.ok()).toBeTruthy()
         expect(new URL(slotsRes.url()).searchParams.get('clubId')).toBe(switchTarget.id)
       } else {
-        await pickClubFromCombobox(page, cityQuery, label)
+        await pickClubFromCombobox(page, searchQuery, switchTarget.id, uiLabel)
       }
       await expect(page.getByRole('heading', { name: 'انتخاب زمین و ساعت' })).toBeVisible()
     })

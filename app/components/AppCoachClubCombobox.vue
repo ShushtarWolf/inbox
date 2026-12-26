@@ -175,6 +175,7 @@ function onKeydown(e: KeyboardEvent) {
         v-for="(opt, idx) in displayOptions"
         :key="opt.id"
         type="button"
+        :data-club-id="opt.id"
         class="coach-club-combobox-option w-full border-b border-brand-gray-100 px-3 py-2.5 text-start text-sm last:border-b-0"
         :class="idx === activeIndex ? 'bg-brand-primary-soft' : 'hover:bg-brand-primary-soft'"
         role="option"
