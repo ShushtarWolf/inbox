@@ -1,5 +1,5 @@
 import { assertPackagesEnabled } from '../../../utils/packagesGate'
-import { requireApprovedCoach, requireActiveClub } from '../../../utils/coachClubLinks'
+import { assertCoachCourtSport, requireApprovedCoach, requireCoachBookableClub } from '../../../utils/coachClubLinks'
 import { expandPackageSessions, findPackageConflicts } from '../../../utils/packages'
 import {
   expandDayTimeRanges,
@@ -24,10 +24,13 @@ export default defineEventHandler(async (event) => {
   if (!body.clubId || !body.courtId || !body.startDate || !body.finishDate || !body.days?.length) {
     throw createError({ statusCode: 400, statusMessage: 'clubId, courtId, dates, and days required' })
   }
-  await requireActiveClub(body.clubId)
-
-  const club = await prisma.club.findFirst({ where: { id: body.clubId, status: 'ACTIVE' } })
-  if (!club) throw createError({ statusCode: 404, statusMessage: 'Club not found' })
+  const club = await requireCoachBookableClub(body.clubId, coach.sportId)
+  const court = await prisma.court.findFirst({
+    where: { id: body.courtId, clubId: body.clubId },
+    select: { sportId: true },
+  })
+  if (!court) throw createError({ statusCode: 404, statusMessage: 'Court not found' })
+  assertCoachCourtSport(court.sportId, coach.sportId)
 
   const duration = club.defaultSessionDurationMinutes || 60
   const sessions = expandPackageSessions({
