@@ -9,9 +9,9 @@
 
 /* Phone chrome is no longer a sibling of .canva-hero-home, so the old
    .tail-page-stack > .canva-home-chrome + .canva-hero-home tightener misses.
-   space-y-6 (24px) would otherwise stack on this flex gap (26px). */
+   Offset the flex gap so the phone spacing matches /clubs (0.35rem). */
 .tail-page-stack.home-m3 > section.home-m3-book {
-  margin-top: 0;
+  margin-top: calc(0.35rem - 26px);
 }
 
 .home-m3 .home-m3-sh {
@@ -778,9 +778,9 @@
   }
 
   /* Desktop top bar sits outside main (pt-4 = 16px). Drop the leftover
-     space-y-6 so the hero sits ~26px under the header, matching the phone gap. */
+     space-y-6 so the hero sits 24px under the header, matching /clubs. */
   .tail-page-stack.home-m3 > section.home-m3-book {
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .home-m3 .home-m3-sh h2,
