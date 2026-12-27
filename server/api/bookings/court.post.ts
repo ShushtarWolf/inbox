@@ -110,6 +110,7 @@ export default defineEventHandler(async (event) => {
     club: {
       id: club.id,
       slug: club.slug,
+      nameFa: club.nameFa,
       defaultSessionDurationMinutes: club.defaultSessionDurationMinutes,
       openHour: club.openHour,
       closeHour: club.closeHour,

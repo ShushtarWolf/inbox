@@ -12,11 +12,11 @@ export default defineEventHandler(async (event) => {
   const date = (typeof query.date === 'string' && query.date) ? query.date : todayDateStr()
 
   const club = await resolveActiveClubBySlug(clubSlug)
-  if (!club || !hasExternalMapping(club.slug)) {
+  if (!club || !hasExternalMapping(club.slug, club)) {
     return { suspected: [] as Array<{ slotId?: string; startTime: string; courtId: string; suspected: true }>, uncertain: [] as Array<{ slotId?: string; startTime: string; courtId: string }> }
   }
 
-  const mapping = getClubMapping(club.slug)
+  const mapping = getClubMapping(club.slug, club)
   const inboxSlots = await loadPublicClubSlots(club.id, date, {
     horizonDays: club.bookingHorizonDays,
   })

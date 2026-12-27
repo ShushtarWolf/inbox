@@ -14,6 +14,7 @@ export type ExternalBookingSlot = {
 export type ExternalBookingClub = {
   id: string
   slug: string
+  nameFa?: string | null
   defaultSessionDurationMinutes: number
   openHour: number
   closeHour: number
@@ -27,7 +28,7 @@ export async function assertExternalBookingAllowed(opts: {
   club: ExternalBookingClub
   slots: ExternalBookingSlot[]
 }): Promise<void> {
-  if (!hasExternalMapping(opts.club.slug) || !opts.slots.length) return
+  if (!hasExternalMapping(opts.club.slug, opts.club) || !opts.slots.length) return
 
   const started = Date.now()
   logExternalCollection('booking_guard_start', {
@@ -48,7 +49,7 @@ export async function assertExternalBookingAllowed(opts: {
     effectiveCloseHour: court.closeHour ?? opts.club.closeHour,
   }))
 
-  const mapping = getClubMapping(opts.club.slug)
+  const mapping = getClubMapping(opts.club.slug, opts.club)
   const blocked: Array<{ courtId: string; startTime: string; date: string }> = []
   const uncertainBlocked: Array<{ courtId: string; startTime: string; date: string }> = []
   const dates = [...new Set(opts.slots.map((slot) => slot.date))]

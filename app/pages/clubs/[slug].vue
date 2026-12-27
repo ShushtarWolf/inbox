@@ -209,7 +209,7 @@ if (club.value?.id && activeRole.value === 'CLUB_ADMIN') {
   if (user.value && !user.value.memberships?.length) {
     await fetchAuth()
   }
-  const ownsThisClub = user.value?.memberships?.some((m) => m.club.id === club.value!.id)
+  const ownsThisClub = user.value?.memberships?.some((m) => m.club?.id === club.value?.id)
   if (ownsThisClub) {
     selectedClubId.value = club.value.id
     await navigateTo(localePath(pathForRole('CLUB_ADMIN')), { replace: true })

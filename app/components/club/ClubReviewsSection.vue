@@ -30,7 +30,11 @@ const page = ref(1)
 const loadingMore = ref(false)
 const sheetOpen = ref(false)
 
-const summary = computed(() => props.reviewSummary ?? { count: total.value, average: 0 })
+const summary = computed(() => {
+  const raw = props.reviewSummary ?? { count: total.value, average: 0 }
+  const average = typeof raw.average === 'number' && Number.isFinite(raw.average) ? raw.average : 0
+  return { count: raw.count, average }
+})
 
 watch(() => props.initialReviews, (rows) => {
   reviews.value = [...(rows || [])]
@@ -66,7 +70,7 @@ function onSubmitted() {
   <section class="canva-club-detail-section canva-club-detail-reviews">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="canva-club-detail-section-title !mb-0">{{ t('clubs.athleteReviews') }}</h2>
-      <p v-if="summary.count > 0" class="text-sm text-brand-navy tabular-nums">
+      <p v-if="summary.count > 0 && summary.average > 0" class="text-sm text-brand-navy tabular-nums">
         <span class="canva-court-card-star" aria-hidden="true">★</span>
         {{ formatNumber(Number(summary.average.toFixed(1))) }}
         ·
