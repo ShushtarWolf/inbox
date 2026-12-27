@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, PERSIAN_MONTHS } from '#shared/jalali.ts'
 import { ownerCalendarReserveBarKind } from '#shared/ownerCalendarReserveBar.ts'
 import { palette } from '#shared/palette.ts'
