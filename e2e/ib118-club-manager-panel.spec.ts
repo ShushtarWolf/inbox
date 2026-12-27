@@ -92,6 +92,37 @@ async function assertRouteShell(page: Page, shell: (typeof CLUB_PANEL_ROUTES)[nu
 }
 
 test.describe('IB-118 — club manager panel (listed desk access)', () => {
+  test('manager owner calendar API returns 200 (server not club-data 500) — Chromium-class', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000)
+    await loginClubManager(page)
+    await setClubAdminActiveRole(context, baseURL!)
+    await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await waitForOwnerAuthHydrated(page)
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const date = tomorrow.toISOString().slice(0, 10)
+    const probe = await page.evaluate(async (isoDate) => {
+      const res = await fetch(`/api/owner/calendar?date=${encodeURIComponent(isoDate)}`, {
+        credentials: 'include',
+      })
+      let payload: unknown = null
+      try {
+        payload = await res.json()
+      } catch {
+        payload = await res.text()
+      }
+      return { status: res.status, payload }
+    }, date)
+    expect(probe.status, JSON.stringify(probe.payload)).toBe(200)
+    const body = probe.payload as { date?: string; slots?: unknown[]; courts?: unknown[] }
+    expect(body.date).toBe(date)
+    expect(Array.isArray(body.courts)).toBe(true)
+    expect(Array.isArray(body.slots)).toBe(true)
+  })
   test('manager can open calendar, settings, bookings, finance, chats without error page', async ({
     page,
     context,

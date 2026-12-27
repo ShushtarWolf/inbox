@@ -1,4 +1,6 @@
 -- IB-118: IUST / club-73e479 owner-session investigation (READ ONLY).
+-- Chrome + Safari: client «خطایی رخ داد» on live main is not browser-specific; this report
+-- checks whether club-manager APIs could 500 from bad club-73e479 rows (nulls, overlaps).
 -- Wrap: BEGIN TRANSACTION READ ONLY; \i scripts/sql/ib118-iust-owner-investigation.sql ; ROLLBACK;
 
 SELECT 'club rows' AS section;
@@ -79,3 +81,72 @@ WHERE c.slug = 'club-73e479'
   AND s2."startTime" < s1."endTime"
 ORDER BY s1.date, s1."startTime"
 LIMIT 30;
+
+SELECT 'club-73e479 null / shape audit' AS section;
+SELECT id,
+       slug,
+       status,
+       "openHour",
+       "closeHour",
+       "defaultSessionDurationMinutes",
+       "sessionDurationsJson" IS NULL AS session_durations_null,
+       "pricingJson" IS NULL AS pricing_null,
+       "amenitiesJson" IS NULL AS amenities_null
+FROM "Club"
+WHERE slug = 'club-73e479';
+
+SELECT 'all listed desk staff on club-73e479' AS section;
+SELECT u.id,
+       u.phone,
+       left(u.email, 40) AS email,
+       u.role,
+       u."secondaryRole",
+       u."tertiaryRole",
+       sm.role AS staff_role,
+       sm."permissionsJson",
+       sm."isPrimary",
+       sm.active
+FROM "StaffMembership" sm
+JOIN "User" u ON u.id = sm."userId"
+JOIN "Club" c ON c.id = sm."clubId"
+WHERE c.slug = 'club-73e479'
+  AND sm.active
+ORDER BY sm."isPrimary" DESC, sm.role;
+
+SELECT 'behnaz / IUST manager name matches' AS section;
+SELECT u.id,
+       u.phone,
+       left(u.email, 40) AS email,
+       u.role,
+       u.name,
+       c.slug,
+       sm.role AS staff_role,
+       c."isUnlisted"
+FROM "StaffMembership" sm
+JOIN "User" u ON u.id = sm."userId"
+JOIN "Club" c ON c.id = sm."clubId"
+WHERE sm.active
+  AND (
+    u.name ILIKE '%بهناز%'
+    OR u."nameEn" ILIKE '%behnaz%'
+    OR c.slug IN ('club-73e479', 'iust-tennis')
+  )
+ORDER BY c.slug, sm.role
+LIMIT 40;
+
+SELECT 'slots with multiple active bookings (same slot row)' AS section;
+SELECT s.id AS slot_id,
+       s.date,
+       s."startTime",
+       co.name AS court,
+       count(b.id) AS active_bookings
+FROM "Slot" s
+JOIN "Court" co ON co.id = s."courtId"
+JOIN "Club" c ON c.id = co."clubId"
+JOIN "Booking" b ON b."slotId" = s.id AND b.status NOT IN ('CANCELLED', 'REJECTED')
+WHERE c.slug = 'club-73e479'
+  AND s.date >= (current_date)::text
+GROUP BY s.id, s.date, s."startTime", co.name
+HAVING count(b.id) > 1
+ORDER BY s.date, s."startTime"
+LIMIT 20;
