@@ -4,6 +4,7 @@ import { isSlotStartInPast } from '#shared/localDate.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
 import { formatGuestDisplayName } from '#shared/guestName.ts'
 import { bookingNote } from '#shared/packages.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 
 definePageMeta({ layout: 'dashboard-admin', ssr: false })
 
