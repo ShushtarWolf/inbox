@@ -11,6 +11,24 @@ export function isOwnerPanelDesktopProject() {
   return test.info().project.name === OWNER_PANEL_DESKTOP_PROJECT
 }
 
+/** Idempotent owner calendar load — tolerates IB-114 cookie sync racing a second navigation. */
+export async function gotoOwnerCalendarPage(page: Page) {
+  if (page.url().includes('/owner/calendar')) {
+    await waitForOwnerAuthHydrated(page)
+    await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 25_000 })
+    return
+  }
+  try {
+    await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded' })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!message.includes('interrupted')) throw error
+  }
+  await page.waitForURL(/\/owner\/calendar/, { timeout: 20_000 })
+  await waitForOwnerAuthHydrated(page)
+  await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 25_000 })
+}
+
 export function isOwnerPhoneWidth(page?: Page) {
   if (isOwnerPanelPhoneProject()) return true
   if (isOwnerPanelDesktopProject()) return false
@@ -28,10 +46,7 @@ export async function loginOwnerPassword(page: Page) {
     })
     lastStatus = res.status()
     if (res.ok()) {
-      await page.goto('/owner/calendar')
-      await page.waitForURL(/\/owner/)
-      await waitForOwnerAuthHydrated(page)
-      await expect(page.locator('.canva-cal-grid-cell').first()).toBeVisible({ timeout: 20_000 })
+      await gotoOwnerCalendarPage(page)
       return
     }
     if (lastStatus === 429 && attempt < 9) {

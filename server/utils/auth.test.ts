@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { permissionNeedsActiveClub, postLoginRedirectPath, pathForPlatformRole, toSessionUser } from './auth'
 
 const findMany = vi.fn()
+const coachFindFirst = vi.fn()
 vi.stubGlobal('prisma', {
   staffMembership: { findMany: (...args: unknown[]) => findMany(...args) },
-  coach: { findFirst: vi.fn() },
+  coach: { findFirst: (...args: unknown[]) => coachFindFirst(...args) },
 })
 
 describe('postLoginRedirectPath', () => {
@@ -53,6 +54,25 @@ describe('pathForPlatformRole CLUB_ADMIN multi-club', () => {
       { club: { id: 'c1', status: 'PENDING' }, isPrimary: true },
     ])
     await expect(pathForPlatformRole({ id: 'u1', role: 'CLUB_ADMIN' }, 'CLUB_ADMIN')).resolves.toBe('/owner/pending')
+  })
+
+  it('falls back to coach when CLUB_ADMIN has no listed owner memberships', async () => {
+    findMany.mockResolvedValue([])
+    coachFindFirst.mockResolvedValue({ approvalStatus: 'APPROVED' })
+    await expect(pathForPlatformRole({
+      id: 'u1',
+      role: 'COACH',
+      secondaryRole: 'ATHLETE',
+      tertiaryRole: 'CLUB_ADMIN',
+    }, 'CLUB_ADMIN')).resolves.toBe('/coach')
+  })
+
+  it('excludes unlisted clubs from CLUB_ADMIN routing', async () => {
+    findMany.mockResolvedValue([])
+    await expect(pathForPlatformRole({ id: 'u1', role: 'CLUB_ADMIN' }, 'CLUB_ADMIN')).resolves.toBe('/clubs')
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ club: { isUnlisted: false } }),
+    }))
   })
 })
 

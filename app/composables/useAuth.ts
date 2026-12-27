@@ -1,3 +1,4 @@
+import { syncListedOwnerClubCookieValue } from '#shared/ownerPanelAccess.ts'
 import { defaultAvatarUrl } from '#shared/gender.ts'
 import { pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
 import { formatUserDisplayName } from '#shared/userName.ts'
@@ -105,6 +106,10 @@ export function useAuth() {
       await refreshSession()
       const data = await requestFetch<{ user: AuthUser | null }>('/api/auth/me')
       profile.value = data.user
+      const nextClubId = syncListedOwnerClubCookieValue(data.user?.memberships, ownerClubId.value)
+      if (nextClubId !== ownerClubId.value) {
+        ownerClubId.value = nextClubId
+      }
     } catch {
       profile.value = null
     } finally {

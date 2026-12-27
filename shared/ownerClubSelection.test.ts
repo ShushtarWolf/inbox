@@ -56,4 +56,11 @@ describe('ownerClubSelection', () => {
     expect(pickOwnerMembershipForDeskUi(dualRoleSameClub, 'c1').role).toBe('OWNER')
     expect(pickOwnerMembershipForDeskUi(dualRoleSameClub, null).role).toBe('OWNER')
   })
+
+  it('pickOwnerMembership ignores stale selected id (hidden club) and picks listed ACTIVE club', () => {
+    const listedOnly = [
+      { isPrimary: false, club: { id: 'club-73e479', status: 'ACTIVE' as const } },
+    ]
+    expect(pickOwnerMembership(listedOnly, 'iust-tennis-hidden-id').club.id).toBe('club-73e479')
+  })
 })
