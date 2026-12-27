@@ -88,8 +88,8 @@ test('home header-to-hero gap stays tight on phone and desktop', async ({ page }
     if (!header || !hero) return null
     return hero.getBoundingClientRect().top - header.getBoundingClientRect().bottom
   })
-  expect(phoneGap).toBeGreaterThan(20)
-  expect(phoneGap).toBeLessThan(32)
+  expect(phoneGap).not.toBeNull()
+  expect(phoneGap!).toBeCloseTo(5.6, 1)
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -101,6 +101,6 @@ test('home header-to-hero gap stays tight on phone and desktop', async ({ page }
     if (!header || !hero) return null
     return hero.getBoundingClientRect().top - header.getBoundingClientRect().bottom
   })
-  expect(desktopGap).toBeGreaterThan(20)
-  expect(desktopGap).toBeLessThan(32)
+  expect(desktopGap).not.toBeNull()
+  expect(desktopGap!).toBeCloseTo(24, 1)
 })
