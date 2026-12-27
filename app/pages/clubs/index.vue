@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { buildClubsItemListJsonLd } from '#shared/clubJsonLd.ts'
 import { serializeJsonLd } from '#shared/jsonLd.ts'
+import { isBookableClubListing } from '#shared/clubCatalogUi.ts'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +34,39 @@ const [{ data: clubs, pending, error }, { data: sports }, { data: catalogClubs }
   useFetch('/api/sports'),
   useFetch('/api/clubs', { key: 'clubs-catalog' }),
 ])
+
+const bookableOnly = computed(() => route.query.bookable === '1')
+const bookableClubs = computed(() => (clubs.value || []).filter(isBookableClubListing))
+const visibleClubs = computed(() => bookableOnly.value ? bookableClubs.value : (clubs.value || []))
+const noBookableClubs = computed(() =>
+  !pending.value && !error.value && Array.isArray(clubs.value) && bookableClubs.value.length === 0,
+)
+const hasOtherBookableClubs = computed(() => (catalogClubs.value || []).some(isBookableClubListing))
+
+watch(() => route.query.sport, (value) => {
+  sportFilter.value = typeof value === 'string' ? value : ''
+})
+
+async function setBookableOnly(enabled: boolean) {
+  await router.replace({
+    query: {
+      ...route.query,
+      bookable: enabled ? '1' : undefined,
+    },
+  })
+}
+
+async function showAllBookableClubs() {
+  sportFilter.value = ''
+  await router.replace({
+    query: {
+      ...route.query,
+      sport: undefined,
+      city: undefined,
+      bookable: '1',
+    },
+  })
+}
 
 const listedSports = computed(() => {
   const set = new Set<string>()
@@ -324,10 +358,45 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
         </label>
       </div>
 
-      <AppAsyncState :pending="pending" :error="error" :empty="!clubs?.length" skeleton-variant="table">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label for="clubs-bookable-filter" class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-start text-sm font-semibold text-[#2c2c2a]">
+          <input
+            type="checkbox"
+            class="h-4 w-4 shrink-0 accent-[#C41E1E]"
+            :checked="bookableOnly"
+            id="clubs-bookable-filter"
+            data-testid="clubs-bookable-filter"
+            @change="setBookableOnly(($event.target as HTMLInputElement).checked)"
+          >
+          {{ t('clubs.bookableOnly') }}
+        </label>
+        <p v-if="!pending && !error && clubs?.length" class="text-start text-xs text-brand-gray-600 tabular-nums" aria-live="polite">
+          {{ t('clubs.bookableCount', { bookable: formatNumber(bookableClubs.length), total: formatNumber(clubs.length) }) }}
+        </p>
+      </div>
+
+      <div
+        v-if="noBookableClubs"
+        role="status"
+        class="border border-[#b68a3b] bg-[#f3e9d3] p-4 text-start text-sm leading-7 text-[#2c2c2a]"
+        data-testid="clubs-no-bookable"
+      >
+        <p class="font-bold">{{ t('clubs.noBookableTitle') }}</p>
+        <p v-if="clubs?.length && !bookableOnly">{{ t('clubs.noBookableBody') }}</p>
+        <button
+          v-if="hasOtherBookableClubs"
+          type="button"
+          class="mt-2 min-h-11 border border-[#2c2c2a] bg-white px-4 py-2 text-sm font-semibold text-[#2c2c2a]"
+          @click="showAllBookableClubs"
+        >
+          {{ t('clubs.showAllBookable') }}
+        </button>
+      </div>
+
+      <AppAsyncState v-if="!(noBookableClubs && !visibleClubs.length)" :pending="pending" :error="error" :empty="!visibleClubs.length" skeleton-variant="table">
         <div class="canva-court-card-grid">
           <NuxtLink
-            v-for="club in clubs"
+            v-for="club in visibleClubs"
             :key="club.id"
             :to="clubHref(club.slug)"
             class="canva-court-card"
