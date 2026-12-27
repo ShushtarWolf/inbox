@@ -37,13 +37,28 @@ for (const vp of viewports) {
   test.describe(`admin gift vouchers (${vp.name})`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } })
 
-    test('issue form with vanity code field', async ({ page, baseURL }) => {
+    test('issues single vanity code from admin form', async ({ page, baseURL }) => {
+      test.setTimeout(90_000)
+      const vanity = `TOPTALA${Date.now().toString().slice(-5)}`
       await unlockAdmin(page, baseURL!)
       const link = page.locator('a[href*="/admin/gift-vouchers"]').first()
       await link.evaluate((el) => el.click())
       await page.waitForURL((u) => u.pathname.includes('/admin/gift-vouchers'), { timeout: 30_000 })
       await expect(page.getByTestId('admin-gift-vouchers-page')).toBeVisible()
-      await expect(page.getByTestId('admin-gift-vouchers-custom-code')).toBeVisible()
+
+      const expiry = new Date(Date.now() + 7 * 86_400_000)
+      const expiryLocal = `${expiry.getFullYear()}-${String(expiry.getMonth() + 1).padStart(2, '0')}-${String(expiry.getDate()).padStart(2, '0')}T12:00`
+      await page.getByTestId('admin-gift-vouchers-campaign-name').fill(`E2E ${vanity}`)
+      await page.getByTestId('admin-gift-vouchers-budget-cap').fill('1000000')
+      await page.getByTestId('admin-gift-vouchers-amount').fill('40000')
+      await page.getByTestId('admin-gift-vouchers-expires-at').fill(expiryLocal)
+      await page.getByTestId('admin-gift-vouchers-count').fill('1')
+      await page.getByTestId('admin-gift-vouchers-custom-code').fill(vanity)
+
+      await page.getByTestId('admin-gift-vouchers-issue').click()
+      await expect(
+        page.getByTestId('admin-gift-vouchers-table-body').locator('bdi', { hasText: vanity }),
+      ).toBeVisible({ timeout: 30_000 })
     })
 
     test('checkout applies custom vanity gift code', async ({ page, baseURL, request }) => {

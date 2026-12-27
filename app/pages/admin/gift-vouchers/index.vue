@@ -169,11 +169,11 @@ watch([selectedCampaignId, statusFilter], () => {
         <template v-if="!selectedCampaignId">
           <label class="block text-xs font-bold text-brand-gray-600">
             {{ t('admin.giftVouchers.campaignName') }}
-            <input v-model="campaignName" type="text" class="admin-input mt-1 w-full">
+            <input v-model="campaignName" type="text" class="admin-input mt-1 w-full" data-testid="admin-gift-vouchers-campaign-name">
           </label>
           <label class="block text-xs font-bold text-brand-gray-600">
             {{ t('admin.giftVouchers.budgetCap') }}
-            <input v-model="budgetCap" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr">
+            <input v-model="budgetCap" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr" data-testid="admin-gift-vouchers-budget-cap">
           </label>
           <label class="block text-xs font-bold text-brand-gray-600 md:col-span-2">
             {{ t('admin.giftVouchers.campaignNote') }}
@@ -182,15 +182,15 @@ watch([selectedCampaignId, statusFilter], () => {
         </template>
         <label class="block text-xs font-bold text-brand-gray-600">
           {{ t('admin.giftVouchers.amountPerCode') }}
-          <input v-model="amountPerCode" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr">
+          <input v-model="amountPerCode" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr" data-testid="admin-gift-vouchers-amount">
         </label>
         <label class="block text-xs font-bold text-brand-gray-600">
           {{ t('admin.giftVouchers.expiresAt') }}
-          <input v-model="expiresAt" type="datetime-local" class="admin-input mt-1 w-full" dir="ltr">
+          <input v-model="expiresAt" type="datetime-local" class="admin-input mt-1 w-full" dir="ltr" data-testid="admin-gift-vouchers-expires-at">
         </label>
         <label class="block text-xs font-bold text-brand-gray-600">
           {{ t('admin.giftVouchers.issueCount') }}
-          <input v-model="issueCount" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr">
+          <input v-model="issueCount" type="text" inputmode="numeric" class="admin-input mt-1 w-full" dir="ltr" data-testid="admin-gift-vouchers-count">
         </label>
         <label v-if="issueCountNum === 1" class="block text-xs font-bold text-brand-gray-600 md:col-span-2">
           {{ t('admin.giftVouchers.customCode') }}
