@@ -1,9 +1,25 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   isOwnerPhoneWidth,
-  loginOwnerPassword,
   waitForOwnerAuthHydrated,
 } from './helpers/owner-panel.ts'
+
+async function loginOwnerApi(page: Page) {
+  let lastStatus = 0
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const res = await page.request.post('/api/auth/login', {
+      data: { email: 'owner@inbox.local', password: 'demo1234' },
+    })
+    lastStatus = res.status()
+    if (res.ok()) return
+    if (lastStatus === 429 && attempt < 9) {
+      await page.waitForTimeout(800 * (attempt + 1))
+      continue
+    }
+    break
+  }
+  expect(false, `owner login failed: ${lastStatus}`).toBeTruthy()
+}
 
 type BBox = { x: number; y: number; width: number; height: number }
 
@@ -135,7 +151,7 @@ async function assertWizardActionsAboveTabBar(
 test.describe('IB-111 owner season reserve layout', () => {
   test('step chrome: header, weekly rule delete, wizard actions (all steps)', async ({ page }) => {
     test.setTimeout(90_000)
-    await loginOwnerPassword(page)
+    await loginOwnerApi(page)
     await seasonWizardStep1Url(page)
 
     await assertHeaderChromeNoOverlap(page)
@@ -187,8 +203,13 @@ test.describe('IB-111 owner season reserve layout', () => {
 
     const preview = page.getByRole('button', { name: 'پیش‌نمایش سانس‌ها', exact: true })
     if (await preview.isEnabled().catch(() => false)) {
+      const previewDone = page.waitForResponse(
+        (r) => r.url().includes('/api/owner/recurring-preview') && r.request().method() === 'POST',
+        { timeout: 30_000 },
+      )
       await preview.click()
-      await expect(page.locator('.season-wiz-week-wrap')).toBeVisible({ timeout: 30_000 })
+      await previewDone
+      await expect(page.getByRole('button', { name: 'پرداخت نقدی', exact: true })).toBeVisible({ timeout: 15_000 })
       await assertHeaderChromeNoOverlap(page)
       await assertWizardActionsAboveTabBar(page)
     }
