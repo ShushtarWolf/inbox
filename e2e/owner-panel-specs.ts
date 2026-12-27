@@ -8,6 +8,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-calendar-multi-select.spec.ts',
   'owner-calendar-covered-sibling-income.spec.ts',
   'owner-desk-pay-confirm.spec.ts',
+  'owner-walk-in-keyboard-ib111.spec.ts',
   'owner-sheet-scroll.spec.ts',
   'owner-modal-hit-testing.spec.ts',
   'owner-coaches-affiliation.spec.ts',

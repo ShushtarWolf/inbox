@@ -42,6 +42,7 @@ import {
   resolveLinkedGuestDisplayName,
 } from '#shared/guestName.ts'
 import { guestSearchHitToFormPair, type GuestSearchHit } from '#shared/guestSearch.ts'
+import { dedupeGuestSearchHits } from '#shared/guestSearchDedupe.ts'
 import { OWNER_SEASON_LIST_DEFAULT_LIMIT } from '#shared/ownerSeasonList.ts'
 import { buildOwnerSeasonReserveQuery } from '#shared/ownerSeasonReserveQuery.ts'
 import { normalizeIranPhone } from '#shared/phone.ts'
@@ -1266,7 +1267,7 @@ async function runGuestSearch(raw: string, field: 'name' | 'mobile') {
       query: { q, field },
     })
     if (requestId !== guestSearchRequest) return
-    guestSuggestions.value = res.guests || []
+    guestSuggestions.value = dedupeGuestSearchHits(res.guests || [])
     const autoPick = field === 'mobile'
       ? exactMobileGuestSearchPick(q, guestSuggestions.value)
       : null
