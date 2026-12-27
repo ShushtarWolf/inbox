@@ -154,12 +154,13 @@ test.describe('IB-118 — club manager panel (listed desk access)', () => {
     const clientErrors = collectClientErrors(page)
     await loginClubOwner(page)
     await setClubAdminActiveRole(context, baseURL!)
+    const settingsResPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/owner/settings') && r.ok(),
+      { timeout: 45_000 },
+    )
     await page.goto('/owner/settings', { waitUntil: 'domcontentloaded', timeout: 90_000 })
     await waitForOwnerAuthHydrated(page)
-    const settingsRes = await page.waitForResponse(
-      (r) => r.url().includes('/api/owner/settings') && r.ok(),
-      { timeout: 25_000 },
-    )
+    const settingsRes = await settingsResPromise
     expect(settingsRes.ok()).toBeTruthy()
     await assertNoNuxtErrorPage(page)
     await expect(page.getByRole('heading', { name: 'تنظیمات', level: 1 }).first()).toBeVisible({ timeout: 30_000 })

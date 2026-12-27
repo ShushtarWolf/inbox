@@ -39,7 +39,11 @@ export function useOwnerClubSwitcher() {
   const activeMembership = computed(() => {
     const list = memberships.value
     if (!list.length) return undefined
-    return pickOwnerMembershipForDeskUi(list, selectedClubId.value)
+    try {
+      return pickOwnerMembershipForDeskUi(list, selectedClubId.value)
+    } catch {
+      return undefined
+    }
   })
 
   function clubStatusLabel(status?: string | null) {

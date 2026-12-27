@@ -41,14 +41,19 @@ async function loginClubManager(page: import('@playwright/test').Page) {
   expect(res.ok(), `manager login ${res.status()}`).toBeTruthy()
 }
 
+function cookieBaseUrl(baseURL?: string) {
+  return (baseURL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+}
+
 async function setClubAdminActiveRole(
   context: import('@playwright/test').BrowserContext,
+  baseURL?: string,
 ) {
   await context.addCookies([
     {
       name: LAST_ROLE_COOKIE,
       value: 'CLUB_ADMIN',
-      url: 'http://127.0.0.1:3000',
+      url: cookieBaseUrl(baseURL),
     },
   ])
 }
@@ -108,12 +113,12 @@ for (const vp of viewports) {
     await assertNoErrorBoundary(page, `athlete ${vp.name}`)
   })
 
-  test(`IB-118 owner desk calendar and settings (${vp.name})`, async ({ page, browserName, context }) => {
+  test(`IB-118 owner desk calendar and settings (${vp.name})`, async ({ page, browserName, context, baseURL }) => {
     test.skip(browserName !== 'chromium', 'chromium only')
     test.setTimeout(180_000)
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await loginOwner(page)
-    await setClubAdminActiveRole(context)
+    await setClubAdminActiveRole(context, baseURL)
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded', timeout: 90_000 })
@@ -129,12 +134,12 @@ for (const vp of viewports) {
     }
   })
 
-  test(`IB-118 owner opening own club redirects (${vp.name})`, async ({ page, browserName, context }) => {
+  test(`IB-118 owner opening own club redirects (${vp.name})`, async ({ page, browserName, context, baseURL }) => {
     test.skip(browserName !== 'chromium', 'chromium only')
     test.setTimeout(120_000)
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await loginOwner(page)
-    await setClubAdminActiveRole(context)
+    await setClubAdminActiveRole(context, baseURL)
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     await page.goto(`/clubs/${LOCAL_CLUB}`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
@@ -158,12 +163,12 @@ for (const vp of viewports) {
     await assertNoErrorBoundary(page, `clubs list → detail ${vp.name}`)
   })
 
-  test(`IB-118 manager home featured own club (${vp.name})`, async ({ page, browserName, context }) => {
+  test(`IB-118 manager home featured own club (${vp.name})`, async ({ page, browserName, context, baseURL }) => {
     test.skip(browserName !== 'chromium', 'chromium only')
     test.setTimeout(120_000)
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await loginClubManager(page)
-    await setClubAdminActiveRole(context)
+    await setClubAdminActiveRole(context, baseURL)
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 })
@@ -178,7 +183,7 @@ for (const vp of viewports) {
     }
   })
 
-  test(`IB-118 owner panel stale hidden cookie (${vp.name})`, async ({ page, browserName }) => {
+  test(`IB-118 owner panel stale hidden cookie (${vp.name})`, async ({ page, browserName, baseURL }) => {
     test.skip(browserName !== 'chromium', 'chromium only')
     test.setTimeout(180_000)
     await page.setViewportSize({ width: vp.width, height: vp.height })
@@ -191,14 +196,15 @@ for (const vp of viewports) {
       expect(clubRes.ok()).toBeTruthy()
       const hiddenId = ((await clubRes.json()) as { id?: string }).id
       expect(hiddenId).toBeTruthy()
+      const cookieUrl = cookieBaseUrl(baseURL)
       await page.context().addCookies([{
         name: LAST_ROLE_COOKIE,
         value: 'CLUB_ADMIN',
-        url: 'http://127.0.0.1:3000',
+        url: cookieUrl,
       }, {
         name: 'owner_club_id',
         value: hiddenId!,
-        url: 'http://127.0.0.1:3000',
+        url: cookieUrl,
       }])
       await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded', timeout: 90_000 })
       await waitForOwnerAuthHydrated(page)
@@ -209,12 +215,12 @@ for (const vp of viewports) {
     })
   })
 
-  test(`IB-118 manager home featured other club (${vp.name})`, async ({ page, browserName, context }) => {
+  test(`IB-118 manager home featured other club (${vp.name})`, async ({ page, browserName, context, baseURL }) => {
     test.skip(browserName !== 'chromium', 'chromium only')
     test.setTimeout(120_000)
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await loginClubManager(page)
-    await setClubAdminActiveRole(context)
+    await setClubAdminActiveRole(context, baseURL)
     await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 })
     const card = page.locator('.home-m3-club').nth(1)
     await expect(card).toBeVisible({ timeout: 20_000 })
