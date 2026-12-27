@@ -2,6 +2,7 @@
 import { buildClubsItemListJsonLd } from '#shared/clubJsonLd.ts'
 import { serializeJsonLd } from '#shared/jsonLd.ts'
 import { isBookableClubListing } from '#shared/clubCatalogUi.ts'
+import { toAsciiDigits } from '#shared/digits.ts'
 
 const route = useRoute()
 const router = useRouter()
@@ -9,7 +10,9 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
-const { formatNumber } = useFormatters()
+const { formatNumber, formatWeekday, formatDayNumber, formatMonth } = useFormatters()
+const { today } = useLocalDate()
+const showDatePicker = ref(false)
 const { pilotNoCoach } = usePilotFlags()
 const { user, fetch: fetchAuth } = useAuth()
 const { activeRole, pathForRole } = usePlatformRoles()
@@ -35,9 +38,44 @@ const [{ data: clubs, pending, error }, { data: sports }, { data: catalogClubs }
   useFetch('/api/clubs', { key: 'clubs-catalog' }),
 ])
 
+function normalizeSearch(value: string) {
+  return toAsciiDigits(value).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]+/g, ' ').trim().toLowerCase()
+}
+
+const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+watch(() => route.query.q, (value) => {
+  const next = typeof value === 'string' ? value : ''
+  if (next !== search.value) search.value = next
+})
+
+async function setFilter(key: 'q' | 'city' | 'date' | 'tod', value: string) {
+  await router.replace({ query: { ...route.query, [key]: value || undefined } })
+}
+
+async function onSearch(value: string) {
+  search.value = value
+  await setFilter('q', value)
+}
+
+const selectedCity = computed(() => typeof route.query.city === 'string' ? route.query.city : '')
+const cityOptions = computed(() => {
+  const set = new Set<string>()
+  for (const club of catalogClubs.value || []) {
+    if (club.city) set.add(club.city)
+  }
+  if (selectedCity.value) set.add(selectedCity.value)
+  return [...set].sort((a, b) => a.localeCompare(b, 'fa'))
+})
+
+const matchingClubs = computed(() => {
+  const term = normalizeSearch(search.value)
+  const list = clubs.value || []
+  if (!term) return list
+  return list.filter(club => normalizeSearch(`${club.nameFa || ''} ${club.nameEn || ''}`).includes(term))
+})
 const bookableOnly = computed(() => route.query.bookable === '1')
-const bookableClubs = computed(() => (clubs.value || []).filter(isBookableClubListing))
-const visibleClubs = computed(() => bookableOnly.value ? bookableClubs.value : (clubs.value || []))
+const bookableClubs = computed(() => matchingClubs.value.filter(isBookableClubListing))
+const visibleClubs = computed(() => bookableOnly.value ? bookableClubs.value : matchingClubs.value)
 const noBookableClubs = computed(() =>
   !pending.value && !error.value && Array.isArray(clubs.value) && bookableClubs.value.length === 0,
 )
@@ -58,11 +96,13 @@ async function setBookableOnly(enabled: boolean) {
 
 async function showAllBookableClubs() {
   sportFilter.value = ''
+  search.value = ''
   await router.replace({
     query: {
       ...route.query,
       sport: undefined,
       city: undefined,
+      q: undefined,
       bookable: '1',
     },
   })
@@ -144,7 +184,29 @@ const handoffTod = computed(() => {
   const tod = typeof route.query.tod === 'string' ? route.query.tod : ''
   return tod === 'afternoon' || tod === 'evening' ? tod : ''
 })
-const showSearchHandoffHint = computed(() => Boolean(handoffDate.value || handoffTod.value))
+const availabilityDate = computed(() => handoffDate.value || today())
+const datePickerValue = computed({
+  get: () => availabilityDate.value,
+  set: (value: string) => { void setFilter('date', value) },
+})
+const { data: availability } = await useFetch('/api/clubs/availability', {
+  query: computed(() => ({
+    date: availabilityDate.value,
+    sport: sportFilter.value || undefined,
+    tod: handoffTod.value || undefined,
+  })),
+  lazy: true,
+})
+
+function availabilityLabel(club: { id: string }) {
+  const data = availability.value
+  if (!data || data.date !== availabilityDate.value) return ''
+  const count = (data.counts as Record<string, number>)[club.id]
+  if (count == null) return ''
+  return count > 0
+    ? `${formatNumber(count)} سانس آزاد`
+    : 'در این روز سانس آزادی نیست'
+}
 
 function clubHref(slug: string) {
   if (activeRole.value === 'CLUB_ADMIN') {
@@ -161,18 +223,31 @@ function clubHref(slug: string) {
 }
 
 function sportCourtLabel(club: { sports?: string[] }) {
-  if (club.sports?.includes('tennis')) return t('clubs.sportCourtTennis')
-  if (club.sports?.includes('padel')) return t('clubs.sportCourtPadel')
-  const sportSlug = club.sports?.[0]
-  const sportName = sports.value?.find((item) => item.slug === sportSlug)
-  return sportName ? localizedField(sportName, 'nameFa', 'nameEn') : t('clubs.sportCourtGeneric')
+  const labels = (club.sports || []).map((slug) => {
+    if (slug === 'tennis') return t('clubs.sportCourtTennis')
+    if (slug === 'padel') return t('clubs.sportCourtPadel')
+    const sportName = sports.value?.find((item) => item.slug === slug)
+    return sportName ? localizedField(sportName, 'nameFa', 'nameEn') : ''
+  }).filter(Boolean)
+  return [...new Set(labels)].join(' و ') || t('clubs.sportCourtGeneric')
 }
 
 function clubMeta(club: { city?: string; listProvince?: string | null; sports?: string[]; listOnly?: boolean }) {
   const place = club.listProvince
-    ? `${club.listProvince}، ${club.city || ''}`.replace(/،\s*$/, '')
+    ? [...new Set([club.listProvince, club.city].map(value => value?.trim()).filter(Boolean))].join('، ')
     : (club.city || 'تهران')
   return `${place} | ${sportCourtLabel(club)}`
+}
+
+function clubDescription(club: {
+  listOnly?: boolean
+  descriptionFa?: string | null
+  descriptionEn?: string | null
+}) {
+  const description = localizedField(club as Record<string, unknown>, 'descriptionFa', 'descriptionEn') || ''
+  // Imported directory descriptions often only repeat the sport and province.
+  if (club.listOnly && /^(تنیس|پدل|tennis|padel)\s*·\s*[^·]+$/i.test(description.trim())) return ''
+  return description
 }
 
 function clubRating(club: { rating?: number | null; reviewCount?: number }) {
@@ -276,7 +351,7 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
           <button
             type="button"
             class="canva-hero-arrow"
-            :aria-label="t('calendar.prevMonth')"
+            :aria-label="t('common.carouselPrev')"
             @click.stop.prevent="prevHero"
           >
             <AppIcon name="chevron_right" size="md" />
@@ -288,7 +363,7 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
               type="button"
               class="canva-hero-dot"
               :class="index === heroSlide ? 'canva-hero-dot-active' : 'canva-hero-dot-idle'"
-              :aria-label="t('common.carouselSlide', { current: index + 1, total: heroSlides.length })"
+              :aria-label="t('common.carouselSlide', { current: formatNumber(index + 1), total: formatNumber(heroSlides.length) })"
               :aria-current="index === heroSlide ? 'true' : undefined"
               @click.stop.prevent="heroSlide = index"
             />
@@ -296,7 +371,7 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
           <button
             type="button"
             class="canva-hero-arrow"
-            :aria-label="t('calendar.nextMonth')"
+            :aria-label="t('common.carouselNext')"
             @click.stop.prevent="nextHero"
           >
             <AppIcon name="chevron_left" size="md" />
@@ -317,9 +392,75 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
         {{ chip.label }}
       </button>
     </div>
-    <p v-if="showSearchHandoffHint" class="text-start text-xs text-brand-gray-600">
-      {{ t('clubs.searchHandoffHint') }}
-    </p>
+    <div class="grid grid-cols-2 gap-2 min-[700px]:grid-cols-3" data-testid="clubs-search-filters">
+      <label for="clubs-name-search" class="col-span-2 flex min-w-0 flex-col gap-1 text-start text-xs font-bold text-[#2c2c2a] min-[700px]:col-span-1">
+        نام باشگاه
+        <input
+          id="clubs-name-search"
+          :value="search"
+          type="search"
+          class="min-h-11 w-full min-w-0 border border-[#2c2c2a]/20 bg-white px-3 py-2 text-start text-sm font-normal"
+          placeholder="جست‌وجوی نام باشگاه"
+          data-testid="clubs-name-search"
+          @input="onSearch(($event.target as HTMLInputElement).value)"
+        >
+      </label>
+      <label for="clubs-city-filter" class="flex min-w-0 flex-col gap-1 text-start text-xs font-bold text-[#2c2c2a]">
+        {{ t('home.heroSearchWhere') }}
+        <select
+          id="clubs-city-filter"
+          :value="selectedCity"
+          class="min-h-11 w-full min-w-0 border border-[#2c2c2a]/20 bg-white px-3 py-2 text-start text-sm font-normal"
+          data-testid="clubs-city-filter"
+          @change="setFilter('city', ($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">{{ t('clubs.allCities') }}</option>
+          <option v-for="city in cityOptions" :key="city" :value="city">{{ city }}</option>
+        </select>
+      </label>
+      <div class="flex min-w-0 flex-col gap-1 text-start text-xs font-bold text-[#2c2c2a]">
+        <span id="clubs-date-filter-label">{{ t('home.heroSearchDate') }}</span>
+        <button
+          id="clubs-date-filter"
+          aria-labelledby="clubs-date-filter-label clubs-date-filter"
+          type="button"
+          class="flex min-h-11 w-full min-w-0 items-center justify-between gap-1 border border-[#2c2c2a]/20 bg-white px-3 py-2 text-start text-sm font-normal tabular-nums"
+          data-testid="clubs-date-filter"
+          @click="showDatePicker = true"
+        >
+          <span class="truncate">{{ formatWeekday(availabilityDate) }} {{ formatDayNumber(availabilityDate) }} {{ formatMonth(availabilityDate) }}</span>
+          <AppIcon name="calendar_month" size="sm" />
+        </button>
+      </div>
+    </div>
+
+    <div v-if="selectedCity || handoffDate || search || handoffTod" class="flex flex-wrap items-center gap-2" aria-label="فیلترهای انتخاب‌شده">
+      <button v-if="selectedCity" type="button" class="inline-flex min-h-9 items-center gap-2 border border-[#2c2c2a]/20 bg-[#f4efe9] px-3 text-xs text-[#2c2c2a]" :aria-label="`حذف فیلتر شهر ${selectedCity}`" @click="setFilter('city', '')">
+        شهر: {{ selectedCity }} <span aria-hidden="true">×</span>
+      </button>
+      <button v-if="handoffDate" type="button" class="inline-flex min-h-9 items-center gap-2 border border-[#2c2c2a]/20 bg-[#f4efe9] px-3 text-xs text-[#2c2c2a] tabular-nums" aria-label="حذف فیلتر تاریخ" @click="setFilter('date', '')">
+        تاریخ: {{ formatDayNumber(handoffDate) }} {{ formatMonth(handoffDate) }} <span aria-hidden="true">×</span>
+      </button>
+      <button v-if="search" type="button" class="inline-flex min-h-9 max-w-full items-center gap-2 border border-[#2c2c2a]/20 bg-[#f4efe9] px-3 text-xs text-[#2c2c2a]" aria-label="حذف جست‌وجوی نام" @click="onSearch('')">
+        <span class="truncate">نام: {{ search }}</span> <span aria-hidden="true">×</span>
+      </button>
+      <button v-if="handoffTod" type="button" class="inline-flex min-h-9 items-center gap-2 border border-[#2c2c2a]/20 bg-[#f4efe9] px-3 text-xs text-[#2c2c2a]" aria-label="حذف فیلتر زمان" @click="setFilter('tod', '')">
+        {{ handoffTod === 'afternoon' ? 'عصر' : 'شب' }} <span aria-hidden="true">×</span>
+      </button>
+    </div>
+
+    <AppModal
+      :open="showDatePicker"
+      sheet
+      patterned
+      :title="t('home.heroSearchDateHint')"
+      max-width-class="canva-phone-shell max-w-sm"
+      @close="showDatePicker = false"
+    >
+      <div class="px-4 pb-5 pt-2">
+        <AppJalaliCalendar v-model="datePickerValue" :min-date="today()" selected-tone="charcoal" @select="showDatePicker = false" />
+      </div>
+    </AppModal>
 
     <NuxtLink
       v-if="!pilotNoCoach"
@@ -370,8 +511,8 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
           >
           {{ t('clubs.bookableOnly') }}
         </label>
-        <p v-if="!pending && !error && clubs?.length" class="text-start text-xs text-brand-gray-600 tabular-nums" aria-live="polite">
-          {{ t('clubs.bookableCount', { bookable: formatNumber(bookableClubs.length), total: formatNumber(clubs.length) }) }}
+        <p v-if="!pending && !error && matchingClubs.length" class="text-start text-xs text-brand-gray-600 tabular-nums" aria-live="polite">
+          {{ t('clubs.bookableCount', { bookable: formatNumber(bookableClubs.length), total: formatNumber(matchingClubs.length) }) }}
         </p>
       </div>
 
@@ -382,7 +523,7 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
         data-testid="clubs-no-bookable"
       >
         <p class="font-bold">{{ t('clubs.noBookableTitle') }}</p>
-        <p v-if="clubs?.length && !bookableOnly">{{ t('clubs.noBookableBody') }}</p>
+        <p v-if="matchingClubs.length && !bookableOnly">{{ t('clubs.noBookableBody') }}</p>
         <button
           v-if="hasOtherBookableClubs"
           type="button"
@@ -417,13 +558,16 @@ const { onPointerDown: onHeroPointerDown, onPointerUp: onHeroPointerUp } = useSw
                   </template>
                 </p>
                 <p
-                  v-if="localizedField(club, 'descriptionFa', 'descriptionEn')"
+                  v-if="clubDescription(club)"
                   class="canva-court-card-desc"
                 >
-                  {{ localizedField(club, 'descriptionFa', 'descriptionEn') }}
+                  {{ clubDescription(club) }}
                 </p>
                 <p v-if="club.listOnly" class="canva-court-card-price">{{ t('clubs.listOnlyBadge') }}</p>
-                <p v-else-if="priceLine(club)" class="canva-court-card-price">{{ priceLine(club) }}</p>
+                <p v-else-if="priceLine(club)" class="canva-court-card-price tabular-nums">{{ priceLine(club) }}</p>
+                <p v-if="!club.listOnly && availabilityLabel(club)" class="canva-court-card-price tabular-nums" data-testid="club-card-availability">
+                  {{ availabilityLabel(club) }}
+                </p>
               </div>
               <span class="canva-court-card-cta">{{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookNow') }}</span>
             </div>

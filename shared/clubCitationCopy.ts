@@ -18,6 +18,8 @@ export type ClubCitationCopyInput = {
   descriptionFa?: string | null
   /** Absolute club page URL — used in FAQ answers for booking CTAs. */
   pageUrl: string
+  listOnly?: boolean
+  listProvince?: string | null
 }
 
 export type ClubCitationFaq = {
@@ -62,10 +64,9 @@ function uniqueNonEmpty(values: Array<string | null | undefined>): string[] {
 function locationPhrase(input: ClubCitationCopyInput): string {
   const city = input.city?.trim() || ''
   const district = input.district?.trim() || ''
-  if (city && district) return `${city}، محله ${district}`
+  if (city && district && city !== district) return `${city}، محله ${district}`
   if (city) return city
-  if (district) return `محله ${district}`
-  return ''
+  return district ? `محله ${district}` : ''
 }
 
 function hasHours(input: ClubCitationCopyInput): boolean {
@@ -108,32 +109,6 @@ function amenitiesPhrase(amenities: string[]): string {
   return joinWithAnd(amenities)
 }
 
-/** Take up to `maxWords` from descriptionFa; never invent. */
-function descriptionSnippet(descriptionFa: string | null | undefined, maxWords = 36): string {
-  const raw = descriptionFa?.trim()
-  if (!raw) return ''
-  const words = raw.split(/\s+/).filter(Boolean)
-  if (!words.length) return ''
-  const clipped = words.slice(0, maxWords).join(' ')
-  return words.length > maxWords ? `${clipped}…` : clipped
-}
-
-function ensureWordRange(text: string, min: number, max: number, pads: string[]): string {
-  let out = text.replace(/\s+/g, ' ').trim()
-  for (const pad of pads) {
-    if (countWords(out) >= min) break
-    const next = `${out} ${pad}`.replace(/\s+/g, ' ').trim()
-    if (countWords(next) > max) break
-    out = next
-  }
-  // Soft trim if somehow over max: keep full sentences when possible.
-  if (countWords(out) > max) {
-    const words = out.split(/\s+/).filter(Boolean)
-    out = words.slice(0, max).join(' ')
-  }
-  return out
-}
-
 function buildIntro(input: ClubCitationCopyInput): string {
   const name = input.name.trim()
   const location = locationPhrase(input)
@@ -141,224 +116,77 @@ function buildIntro(input: ClubCitationCopyInput): string {
   const amenities = uniqueNonEmpty(input.amenities || [])
   const hours = hoursPhrase(input)
   const price = pricePhrase(input)
-  const desc = descriptionSnippet(input.descriptionFa)
-  const url = input.pageUrl.trim()
+  const parts = [
+    `${location ? `در ${name} (${location})` : `در ${name}`} می‌توانید ${sports.length ? `زمین ${sportsPhrase(sports)}` : 'زمین ورزشی'} را از طریق اینباکس آنلاین رزرو کنید.`,
+  ]
+  if (amenities.length) parts.push(`امکانات باشگاه: ${amenitiesPhrase(amenities)}.`)
+  if (hours) parts.push(`ساعات فعالیت: ${hours}.`)
+  if (price) parts.push(`هزینه هر سانس ${price} است.`)
+  return parts.join(' ')
+}
 
-  const parts: string[] = []
-  if (location) {
-    parts.push(
-      `${name} باشگاهی در ${location} است که رزرو آنلاین آن از طریق اینباکس روی همین صفحه انجام می‌شود.`,
-    )
-  }
-  else {
-    parts.push(
-      `${name} باشگاهی است که رزرو آنلاین آن از طریق اینباکس روی همین صفحه انجام می‌شود.`,
-    )
-  }
-
-  parts.push(
-    `در این صفحه می‌توانید سانس‌های آزاد ${sportsPhrase(sports)} را ببینید، تاریخ و ساعت را انتخاب کنید و همان‌جا رزرو بزنید.`,
-  )
-
-  if (amenities.length) {
-    parts.push(`امکانات اعلام‌شدهٔ این باشگاه شامل ${amenitiesPhrase(amenities)} است و فقط همین موارد در کاتالوگ ثبت شده‌اند.`)
-  }
-  else {
-    parts.push('فهرست امکانات فقط در صورت ثبت در پروفایل باشگاه نمایش داده می‌شود و چیزی فراتر از داده‌های همین صفحه ادعا نمی‌شود.')
-  }
-
-  if (hours) {
-    parts.push(`ساعات اعلام‌شدهٔ فعالیت ${hours} است؛ سانس دقیق را از جدول همین صفحه انتخاب کنید.`)
-  }
-  else {
-    parts.push('ساعات ثابت جداگانه اعلام نشده؛ وضعیت سانس‌های آزاد را مستقیم از تقویم همین صفحه ببینید.')
-  }
-
-  if (price) {
-    parts.push(`بر اساس قیمت‌های ثبت‌شده، هزینه هر سانس ${price} است و مبلغ نهایی هنگام انتخاب سانس مشخص می‌شود.`)
-  }
-
-  if (desc) {
-    parts.push(`درباره باشگاه: ${desc}`)
-  }
-
-  parts.push(
-    `برای رزرو ${name} به آدرس ${url} بروید، سانس آزاد را انتخاب کنید و پرداخت را در اینباکس کامل کنید.`,
-  )
-
-  return ensureWordRange(parts.join(' '), 80, 120, [
-    `تمام اطلاعات این معرفی فقط از فیلدهای واقعی پروفایل ${name} گرفته شده و نظر یا امتیاز ساختگی ندارد.`,
-    `اگر سانس مدنظر آزاد نبود، تاریخ دیگری را در همین صفحه اینباکس امتحان کنید.`,
-  ])
+function accessText(input: ClubCitationCopyInput): string {
+  const address = input.address?.trim()
+  const location = locationPhrase(input)
+  if (address) return `آدرس ${input.name}: ${address}.`
+  if (location) return `${input.name} در ${location} قرار دارد.`
+  return `آدرس ${input.name} هنوز ثبت نشده است.`
 }
 
 function buildSections(input: ClubCitationCopyInput): ClubCitationSection[] {
-  const name = input.name.trim()
-  const location = locationPhrase(input)
-  const address = input.address?.trim() || ''
   const sports = uniqueNonEmpty(input.sports || [])
   const amenities = uniqueNonEmpty(input.amenities || [])
-  const hours = hoursPhrase(input)
-  const price = pricePhrase(input)
-  const url = input.pageUrl.trim()
-
-  const accessParts: string[] = []
-  if (location && address) {
-    accessParts.push(`${name} در ${location} قرار دارد و آدرس ثبت‌شده آن «${address}» است.`)
-  }
-  else if (location) {
-    accessParts.push(`${name} در ${location} قرار دارد؛ جزئیات خیابان در صورت ثبت در پروفایل، در بخش اطلاعات بیشتر همین صفحه آمده است.`)
-  }
-  else if (address) {
-    accessParts.push(`آدرس ثبت‌شدهٔ ${name} «${address}» است.`)
-  }
-  else {
-    accessParts.push(`موقعیت دقیق ${name} در صورت ثبت مختصات یا آدرس، در بخش نقشه و اطلاعات بیشتر همین صفحه نمایش داده می‌شود.`)
-  }
-  accessParts.push(
-    'برای برنامه‌ریزی رفت‌وآمد، ابتدا سانس را در اینباکس رزرو کنید و سپس از لینک نقشهٔ همین صفحه مسیر را باز کنید.',
-  )
-  if (hours) {
-    accessParts.push(`ساعات اعلام‌شدهٔ باشگاه ${hours} است.`)
-  }
-
-  const sportsParts: string[] = []
-  if (sports.length) {
-    sportsParts.push(`در ${name} امکان رزرو ${sportsPhrase(sports)} از طریق اینباکس فراهم است.`)
-  }
-  else {
-    sportsParts.push(`نوع ورزش قابل رزرو در ${name} از روی زمین‌های همین صفحه مشخص می‌شود.`)
-  }
-  if (amenities.length) {
-    sportsParts.push(`امکانات اعلام‌شده شامل ${amenitiesPhrase(amenities)} است.`)
-  }
-  else {
-    sportsParts.push('امکانات اضافی فقط در صورت ثبت در پروفایل باشگاه فهرست می‌شوند و چیزی اختراع نشده است.')
-  }
-  if (price) {
-    sportsParts.push(`هزینه هر سانس بر اساس دادهٔ قیمت ${price} اعلام شده و هنگام انتخاب سانس قطعی می‌شود.`)
-  }
-  else {
-    sportsParts.push('قیمت هر سانس را پس از انتخاب تاریخ و ساعت در همین صفحه ببینید.')
-  }
-
-  const bookingParts = [
-    `برای رزرو در ${name} وارد صفحه ${url} شوید، تاریخ را از تقویم انتخاب کنید، سانس آزاد را علامت بزنید و رزرو را در اینباکس تأیید کنید.`,
-    'نیازی به تماس تلفنی برای گرفتن نوبت نیست؛ وضعیت لحظه‌ای سانس‌ها روی همین صفحه به‌روز می‌شود.',
-    'پس از پرداخت موفق، جزئیات رزرو در حساب کاربری‌تان در اینباکس قابل مشاهده است.',
+  const sportParts: string[] = []
+  if (sports.length) sportParts.push(`ورزش‌های قابل رزرو: ${sportsPhrase(sports)}.`)
+  if (amenities.length) sportParts.push(`امکانات باشگاه: ${amenitiesPhrase(amenities)}.`)
+  const sections: ClubCitationSection[] = [
+    { heading: SECTION_HEADINGS.access, body: `${accessText(input)} برای دیدن مسیر، نقشهٔ همین صفحه را باز کنید.` },
   ]
-
-  return [
-    { heading: SECTION_HEADINGS.access, body: accessParts.join(' ') },
-    { heading: SECTION_HEADINGS.sports, body: sportsParts.join(' ') },
-    { heading: SECTION_HEADINGS.booking, body: bookingParts.join(' ') },
-  ]
-}
-
-function padFaqAnswer(base: string, min: number, max: number, pads: string[]): string {
-  return ensureWordRange(base, min, max, pads)
+  if (sportParts.length) sections.push({ heading: SECTION_HEADINGS.sports, body: sportParts.join(' ') })
+  sections.push({
+    heading: SECTION_HEADINGS.booking,
+    body: 'تاریخ، زمین و سانس آزاد را انتخاب کنید و پس از بررسی مبلغ و روش پرداخت، رزرو را تأیید کنید.',
+  })
+  return sections
 }
 
 function buildFaqs(input: ClubCitationCopyInput): ClubCitationFaq[] {
   const name = input.name.trim()
-  const location = locationPhrase(input)
-  const address = input.address?.trim() || ''
   const sports = uniqueNonEmpty(input.sports || [])
-  const amenities = uniqueNonEmpty(input.amenities || [])
   const hours = hoursPhrase(input)
   const price = pricePhrase(input)
-  const url = input.pageUrl.trim()
-
-  const locationAnswerCore = (() => {
-    if (location && address) {
-      return `${name} در ${location} است و آدرس ثبت‌شده‌اش «${address}» می‌باشد.`
-    }
-    if (location) {
-      return `${name} در ${location} قرار دارد؛ آدرس خیابان در صورت ثبت، در همین صفحه آمده است.`
-    }
-    if (address) {
-      return `آدرس ثبت‌شدهٔ ${name} «${address}» است.`
-    }
-    return `موقعیت ${name} در صورت ثبت آدرس یا نقشه، در بخش اطلاعات بیشتر همین صفحه نمایش داده می‌شود.`
-  })()
-
-  const faqs: ClubCitationFaq[] = [
+  return [
     {
       question: `${name} کجاست و چطور بروم؟`,
-      answer: padFaqAnswer(
-        `${locationAnswerCore} برای رزرو و دیدن مسیر، صفحه باشگاه را در اینباکس باز کنید و از ${url} سانس بگیرید؛ لینک نقشه نیز در صورت وجود مختصات همان‌جاست.`,
-        40,
-        80,
-        [
-          'قبل از حرکت، سانس را قطعی کنید تا زمان حضور با نوبت رزرو هماهنگ باشد.',
-          'جزئیات دسترسی فقط بر اساس دادهٔ ثبت‌شده باشگاه بیان می‌شود.',
-        ],
-      ),
+      answer: `${accessText(input)} برای دیدن مسیر، نقشهٔ همین صفحه را باز کنید.`,
     },
     {
       question: `در ${name} چه ورزش‌هایی قابل رزرو است؟`,
-      answer: padFaqAnswer(
-        sports.length
-          ? `در ${name} می‌توانید ${sportsPhrase(sports)} را از طریق اینباکس رزرو کنید. سانس‌های آزاد هر ورزش روی ${url} دیده می‌شود؛ فقط ورزش‌های متصل به زمین‌های همین باشگاه فهرست شده‌اند.`
-          : `ورزش‌های قابل رزرو ${name} از روی زمین‌های فعال همین صفحه مشخص می‌شود. در اینباکس وارد ${url} شوید، نوع زمین را ببینید و سانس آزاد همان ورزش را رزرو کنید.`,
-        40,
-        80,
-        [
-          amenities.length
-            ? `امکانات اعلام‌شده شامل ${amenitiesPhrase(amenities)} است.`
-            : 'امکانات اضافه فقط اگر در پروفایل ثبت شده باشد نمایش داده می‌شود.',
-          'هیچ ورزش یا امکاناتی فراتر از دادهٔ کاتالوگ ادعا نمی‌شود.',
-        ],
-      ),
+      answer: sports.length
+        ? `می‌توانید زمین ${sportsPhrase(sports)} را آنلاین رزرو کنید.`
+        : 'ورزش هر زمین در بخش انتخاب سانس نمایش داده می‌شود.',
     },
     {
       question: `ساعات فعالیت ${name} چگونه است؟`,
-      answer: padFaqAnswer(
-        hours
-          ? `ساعات اعلام‌شدهٔ ${name} ${hours} است. برای انتخاب دقیق، تقویم سانس را در اینباکس روی ${url} باز کنید و فقط سانس‌های آزاد همان بازه را رزرو کنید.`
-          : `ساعات ثابت جداگانه‌ای برای ${name} در پروفایل ثبت نشده است. وضعیت واقعی را از جدول سانس‌های آزاد در اینباکس ببینید و در ${url} تاریخ و ساعت را انتخاب کنید.`,
-        40,
-        80,
-        [
-          'سانس نهایی همان گزینه‌ای است که در صفحه باشگاه آزاد نشان داده می‌شود.',
-          'اگر سانس مدنظر پر بود، روز یا ساعت دیگری را در همان صفحه امتحان کنید.',
-        ],
-      ),
+      answer: hours
+        ? `ساعات فعالیت باشگاه ${hours} است.`
+        : 'سانس‌های آزاد را با انتخاب تاریخ در همین صفحه ببینید.',
     },
     {
       question: `هزینه رزرو زمین در ${name} چقدر است؟`,
-      answer: padFaqAnswer(
-        price
-          ? `بر اساس قیمت‌های ثبت‌شده، هزینه هر سانس در ${name} ${price} است. مبلغ دقیق را هنگام انتخاب سانس در اینباکس روی ${url} ببینید؛ قیمت ساختگی یا تخفیف اعلام‌نشده در این متن نیست.`
-          : `قیمت ثابت جداگانه‌ای در متن این صفحه برای ${name} ثبت نشده است. هزینه هر سانس را پس از انتخاب تاریخ و ساعت در اینباکس روی ${url} ببینید و همان مبلغ نمایش‌داده‌شده را پرداخت کنید.`,
-        40,
-        80,
-        [
-          'قیمت نهایی ممکن است بر اساس زمین یا بازه زمانی همان باشگاه تغییر کند.',
-          'فقط اعداد موجود در کاتالوگ یا سانس انتخابی مرجع هستند.',
-        ],
-      ),
+      answer: price
+        ? `هزینه هر سانس ${price} است. مبلغ نهایی پیش از تأیید رزرو نمایش داده می‌شود.`
+        : 'قیمت هر سانس پس از انتخاب تاریخ و ساعت نمایش داده می‌شود.',
     },
     {
       question: `چطور در اینباکس برای ${name} رزرو کنم؟`,
-      answer: padFaqAnswer(
-        `صفحه ${name} را در اینباکس از ${url} باز کنید، تاریخ را از تقویم انتخاب کنید، سانس آزاد را علامت بزنید و رزرو را تأیید و پرداخت کنید. نیازی به تماس تلفنی برای گرفتن نوبت نیست؛ وضعیت لحظه‌ای سانس‌ها روی همین صفحه به‌روز است.`,
-        40,
-        80,
-        [
-          'پس از پرداخت موفق، جزئیات رزرو در حساب کاربری قابل مشاهده است.',
-          location ? `این باشگاه در ${location} فهرست شده است.` : `تمام مراحل رزرو روی همان آدرس باشگاه انجام می‌شود.`,
-        ],
-      ),
+      answer: 'تاریخ، زمین و سانس آزاد را انتخاب کنید، مبلغ را بررسی کنید و رزرو را تأیید کنید. جزئیات رزرو در حساب کاربری شما نمایش داده می‌شود.',
     },
   ]
-
-  return faqs
 }
 
 /**
  * Build crawlable FA Persian copy for a club page from real fields only.
- * Intro targets 80–120 words; each FAQ answer targets 40–80 words.
  */
 export function buildClubCitationCopy(input: ClubCitationCopyInput): ClubCitationCopy | null {
   const name = input.name?.trim()
@@ -373,11 +201,64 @@ export function buildClubCitationCopy(input: ClubCitationCopyInput): ClubCitatio
     amenities: uniqueNonEmpty(input.amenities || []),
   }
 
+  if (normalized.listOnly) return buildListOnlyCopy(normalized)
+
   return {
     intro: buildIntro(normalized),
     sections: buildSections(normalized),
     faqs: buildFaqs(normalized),
   }
+}
+
+function buildListOnlyCopy(input: ClubCitationCopyInput): ClubCitationCopy {
+  const name = input.name
+  const province = input.listProvince?.trim() || ''
+  const city = input.city?.trim() || ''
+  const district = input.district?.trim() || ''
+  const location = province && district === province
+    ? uniqueNonEmpty([city, `استان ${province}`]).join('، ')
+    : locationPhrase(input)
+  const address = input.address?.trim() || ''
+  const sports = input.sports || []
+  const amenities = input.amenities || []
+  const unavailable = `رزرو آنلاین ${name} فعلاً در اینباکس فعال نیست.`
+
+  const intro = [
+    location ? `${name} باشگاهی در ${location} است.` : `${name} در فهرست باشگاه‌های اینباکس قرار دارد.`,
+    unavailable,
+    'برای رزرو آنلاین می‌توانید باشگاه دیگری را از فهرست باشگاه‌ها انتخاب کنید.',
+  ].join(' ')
+
+  const access = address
+    ? `آدرس ${name}: ${address}. برای دیدن مسیر، نقشهٔ همین صفحه را باز کنید.`
+    : location
+      ? `${name} در ${location} قرار دارد.`
+      : `آدرس ${name} هنوز ثبت نشده است.`
+
+  const sportParts: string[] = []
+  if (sports.length) sportParts.push(`ورزش‌های ${name}: ${joinWithAnd(sports)}.`)
+  if (amenities.length) sportParts.push(`امکانات این باشگاه شامل ${amenitiesPhrase(amenities)} است.`)
+
+  const sections: ClubCitationSection[] = [{ heading: SECTION_HEADINGS.access, body: access }]
+  if (sportParts.length) sections.push({ heading: SECTION_HEADINGS.sports, body: sportParts.join(' ') })
+
+  const faqs: ClubCitationFaq[] = [
+    {
+      question: `آیا می‌توانم ${name} را آنلاین رزرو کنم؟`,
+      answer: `${unavailable} برای رزرو آنلاین می‌توانید باشگاه دیگری را از فهرست باشگاه‌ها انتخاب کنید.`,
+    },
+    {
+      question: `${name} کجاست و چطور بروم؟`,
+      answer: access,
+    },
+  ]
+  if (sports.length) {
+    faqs.push({
+      question: `${name} چه ورزش‌هایی دارد؟`,
+      answer: sportParts.join(' '),
+    })
+  }
+  return { intro, sections, faqs }
 }
 
 /** FAQPage JSON-LD from citation FAQs; omit when empty. */

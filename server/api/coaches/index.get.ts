@@ -26,7 +26,7 @@ export default defineCachedEventHandler(async (event) => {
     include: {
       sport: true,
       club: { select: PUBLIC_CLUB_SUMMARY_SELECT },
-      _count: { select: { reviews: true } },
+      _count: { select: { reviews: true, availability: true } },
     },
     orderBy: [{ featured: 'desc' }, { rating: 'desc' }, { sessionPrice: 'asc' }],
   })
@@ -41,6 +41,7 @@ export default defineCachedEventHandler(async (event) => {
       specialties,
       verified: Boolean(coach.verifiedAt),
       reviewCount,
+      hasAvailability: coach.isBookable && _count.availability > 0,
       verifiedReviewCount: 0,
       rating: coach.rating,
       rankingScore: coachRankingScore({

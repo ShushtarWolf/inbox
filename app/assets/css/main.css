@@ -1815,6 +1815,11 @@
   .canva-legal-footer {
     @apply flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 pt-2 text-[10px] font-medium text-brand-gray-500;
   }
+  @media (min-width: 431px) {
+    .canva-public-footer > .canva-legal-footer {
+      display: none;
+    }
+  }
   /* HTML .mban / .rbanner height 176px */
   .canva-photo-hero {
     @apply relative -mx-4 overflow-hidden text-white min-[431px]:mx-0;

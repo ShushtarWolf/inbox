@@ -1,4 +1,5 @@
 import { ensureNewsFresh } from '../../utils/newsIngest'
+import { publicNewsSport } from '#shared/newsSources.ts'
 
 export default defineEventHandler(async (event) => {
   await ensureNewsFresh()
@@ -18,5 +19,5 @@ export default defineEventHandler(async (event) => {
   if (!item) {
     throw createError({ statusCode: 404, statusMessage: 'News not found' })
   }
-  return item
+  return { ...item, sport: publicNewsSport(item) }
 })

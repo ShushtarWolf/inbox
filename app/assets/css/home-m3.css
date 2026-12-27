@@ -197,43 +197,40 @@
 
 .home-m3-club {
   position: relative;
-  display: block;
-  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  padding-top: 120px;
   overflow: hidden;
-  background: #222;
-  color: #fff !important;
+  background: #fff;
+  border: 1px solid rgba(44, 44, 42, 0.12);
+  border-radius: 0;
+  color: #2c2c2a !important;
 }
 
 .home-m3-club img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  height: 120px;
   object-fit: cover;
 }
 
-.home-m3-club::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(15, 12, 10, 0.88) 0%, rgba(15, 12, 10, 0.35) 40%, rgba(15, 12, 10, 0) 65%);
-}
-
 .home-m3-club-body {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  inset-inline: 0;
-  bottom: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 14px;
+  gap: 6px;
+  padding: 10px;
+  background: #fff;
+  color: #2c2c2a;
 }
 
 .home-m3-club-title {
   margin: 0;
+  color: #2c2c2a;
   font-size: 14px;
   font-weight: 800;
   line-height: 1.6;
@@ -241,13 +238,14 @@
 
 .home-m3-club-meta {
   margin: 0;
-  color: rgba(255, 255, 255, 0.85);
+  color: #2c2c2a;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .home-m3-club-cta {
   display: inline-flex;
-  margin-top: 6px;
+  margin-top: auto;
   padding: 5px 12px;
   background: #c41e1e;
   color: #fff;
@@ -849,7 +847,15 @@
   }
 
   .home-m3-club {
-    aspect-ratio: 16 / 9;
+    padding-top: 240px;
+  }
+
+  .home-m3-club img {
+    height: 240px;
+  }
+
+  .home-m3-club-body {
+    padding: 14px;
   }
 
   .home-m3-club-title {
