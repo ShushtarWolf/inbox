@@ -8,7 +8,7 @@ const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'la
 
 const activeMembership = computed(() => {
   const memberships = user.value?.memberships || []
-  return memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]
+  return memberships.find((m) => m.club?.id === selectedClubId.value) || memberships[0]
 })
 
 const clubStatus = computed(() => activeMembership.value?.club?.status || null)

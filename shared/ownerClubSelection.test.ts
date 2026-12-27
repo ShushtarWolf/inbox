@@ -63,4 +63,13 @@ describe('ownerClubSelection', () => {
     ]
     expect(pickOwnerMembership(listedOnly, 'iust-tennis-hidden-id').club.id).toBe('club-73e479')
   })
+
+  it('skips malformed membership rows without nested club (login hydration race)', () => {
+    const rows = [
+      { role: 'OWNER', isPrimary: true } as { isPrimary: boolean; club: { id: string; status: 'ACTIVE' } },
+      { isPrimary: false, club: { id: 'club-73e479', status: 'ACTIVE' as const } },
+    ]
+    expect(pickDefaultOwnerClubId(rows, 'stale-hidden')).toBe('club-73e479')
+    expect(pickOwnerMembershipForDeskUi(rows, 'stale-hidden').club.id).toBe('club-73e479')
+  })
 })

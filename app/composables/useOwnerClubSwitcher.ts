@@ -29,7 +29,7 @@ export function useOwnerClubSwitcher() {
       const next = pickDefaultOwnerClubId(list, selectedClubId.value)
       if (next && next !== selectedClubId.value && !selectedClubId.value) {
         selectedClubId.value = next
-      } else if (next && selectedClubId.value && !list.some((m) => m.club.id === selectedClubId.value)) {
+      } else if (next && selectedClubId.value && !list.some((m) => m.club?.id === selectedClubId.value)) {
         selectedClubId.value = next
       }
     },

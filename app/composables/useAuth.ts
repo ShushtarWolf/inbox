@@ -86,7 +86,11 @@ export function useAuth() {
   const activeOwnerClub = computed(() => {
     const list = user.value?.memberships || []
     if (!list.length) return null
-    return pickOwnerMembershipForDeskUi(list, ownerClubId.value).club ?? null
+    try {
+      return pickOwnerMembershipForDeskUi(list, ownerClubId.value).club ?? null
+    } catch {
+      return null
+    }
   })
 
   const clubAvatarUrl = computed(() => {
@@ -122,12 +126,13 @@ export function useAuth() {
       method: 'POST',
       body: { email, password, returnTo },
     })
-    profile.value = data
     await refreshSession()
+    // Login body omits memberships; hydrate full auth/me before owner desk chrome runs.
+    await fetch()
     if (data.redirectTo) {
       await navigateTo(data.redirectTo)
     }
-    return data
+    return { ...data, ...profile.value }
   }
 
   async function logout(redirectTo?: string) {

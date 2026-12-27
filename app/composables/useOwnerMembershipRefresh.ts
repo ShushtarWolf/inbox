@@ -9,7 +9,7 @@ export function useOwnerMembershipRefresh() {
   const shouldPollMemberships = computed(() => {
     const memberships = user.value?.memberships || []
     return memberships.some(
-      (m) => m.club.status === 'PENDING' || m.club.status === 'SUSPENDED',
+      (m) => m.club?.status === 'PENDING' || m.club?.status === 'SUSPENDED',
     )
   })
 

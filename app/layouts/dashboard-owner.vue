@@ -73,7 +73,7 @@ watchEffect(() => {
   const next = pickDefaultOwnerClubId(memberships.value, selectedClubId.value)
   if (!selectedClubId.value && next) {
     selectedClubId.value = next
-  } else if (selectedClubId.value && !memberships.value.some((m) => m.club.id === selectedClubId.value) && next) {
+  } else if (selectedClubId.value && !memberships.value.some((m) => m.club?.id === selectedClubId.value) && next) {
     selectedClubId.value = next
   }
 })

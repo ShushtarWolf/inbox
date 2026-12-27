@@ -204,9 +204,18 @@ const showOpenMatchClubCta = computed(() => {
 })
 const { fetchErrorMessage } = useFetchError()
 
+function membershipsReadyForOwnerRedirect(
+  memberships: NonNullable<typeof user.value>['memberships'] | undefined,
+) {
+  return Boolean(
+    memberships?.length
+    && memberships.every((m) => typeof m.club?.id === 'string' && m.club.id.length > 0),
+  )
+}
+
 /** Manager opening their own club from public /clubs → owner panel (no athlete-booking flash). */
 if (club.value?.id && activeRole.value === 'CLUB_ADMIN') {
-  if (user.value && !user.value.memberships?.length) {
+  if (user.value && !membershipsReadyForOwnerRedirect(user.value.memberships)) {
     await fetchAuth()
   }
   const ownsThisClub = user.value?.memberships?.some((m) => m.club?.id === club.value?.id)

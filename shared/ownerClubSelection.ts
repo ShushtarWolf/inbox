@@ -30,8 +30,21 @@ export function pickStrongestStaffMembership<T extends { role?: string }>(rows: 
   )
 }
 
+export function membershipClubId(m: { clubId?: string; club?: { id?: string | null } | null }): string | null {
+  const id = m.clubId ?? m.club?.id
+  return typeof id === 'string' && id.length > 0 ? id : null
+}
+
 function clubIdOf<T extends OwnerClubPickMembership & { clubId?: string }>(m: T): string {
-  return m.clubId ?? m.club.id
+  const id = membershipClubId(m)
+  if (!id) {
+    throw new Error('ownerClubSelection: membership missing club id')
+  }
+  return id
+}
+
+function withResolvedClub<T extends OwnerClubPickMembership & { clubId?: string }>(memberships: readonly T[]): T[] {
+  return memberships.filter((m) => membershipClubId(m) !== null)
 }
 
 /** One row per club — prefer OWNER/MANAGER over desk COACH (client UI only). */
@@ -39,7 +52,7 @@ export function dedupeStaffMembershipsByClub<T extends OwnerClubPickMembership &
   memberships: readonly T[],
 ): T[] {
   const byClub = new Map<string, T[]>()
-  for (const m of memberships) {
+  for (const m of withResolvedClub(memberships)) {
     const id = clubIdOf(m)
     const list = byClub.get(id)
     if (list) list.push(m)
@@ -52,19 +65,20 @@ export function pickDefaultOwnerClubId(
   memberships: OwnerClubPickMembership[],
   selectedClubId?: string | null,
 ): string | null {
-  if (!memberships.length) return null
-  if (selectedClubId && memberships.some((m) => m.club.id === selectedClubId)) {
+  const rows = withResolvedClub(memberships)
+  if (!rows.length) return null
+  if (selectedClubId && rows.some((m) => membershipClubId(m) === selectedClubId)) {
     return selectedClubId
   }
-  const active = memberships.filter((m) => m.club.status === 'ACTIVE')
+  const active = rows.filter((m) => m.club?.status === 'ACTIVE')
   if (active.length) {
-    return (active.find((m) => m.isPrimary) || active[0])!.club.id
+    return membershipClubId((active.find((m) => m.isPrimary) || active[0])!)!
   }
-  return (memberships.find((m) => m.isPrimary) || memberships[0])!.club.id
+  return membershipClubId((rows.find((m) => m.isPrimary) || rows[0])!)!
 }
 
 export function ownerHasActiveClub(memberships: OwnerClubPickMembership[]): boolean {
-  return memberships.some((m) => m.club.status === 'ACTIVE')
+  return withResolvedClub(memberships).some((m) => m.club?.status === 'ACTIVE')
 }
 
 /**
@@ -75,17 +89,19 @@ export function pickOwnerMembership<T extends OwnerClubPickMembership & { clubId
   memberships: T[],
   selectedClubId?: string | null,
 ): T {
+  const rows = withResolvedClub(memberships)
+  if (!rows.length) {
+    throw new Error('pickOwnerMembership: no memberships with club')
+  }
   if (selectedClubId) {
-    const hit = memberships.find(
-      (m) => m.club.id === selectedClubId || m.clubId === selectedClubId,
-    )
+    const hit = rows.find((m) => membershipClubId(m) === selectedClubId)
     if (hit) return hit
   }
-  const active = memberships.filter((m) => m.club.status === 'ACTIVE')
+  const active = rows.filter((m) => m.club?.status === 'ACTIVE')
   if (active.length) {
     return (active.find((m) => m.isPrimary) || active[0])!
   }
-  return (memberships.find((m) => m.isPrimary) || memberships[0])!
+  return (rows.find((m) => m.isPrimary) || rows[0])!
 }
 
 /**
@@ -95,17 +111,16 @@ export function pickOwnerMembershipForDeskUi<T extends OwnerClubPickMembership &
   memberships: T[],
   selectedClubId?: string | null,
 ): T {
-  if (!memberships.length) {
+  const rows = withResolvedClub(memberships)
+  if (!rows.length) {
     throw new Error('pickOwnerMembershipForDeskUi: no memberships')
   }
   if (selectedClubId) {
-    const forClub = memberships.filter(
-      (m) => m.club.id === selectedClubId || m.clubId === selectedClubId,
-    )
+    const forClub = rows.filter((m) => membershipClubId(m) === selectedClubId)
     if (forClub.length) {
       return pickStrongestStaffMembership(forClub)
     }
   }
-  const list = dedupeStaffMembershipsByClub(memberships)
+  const list = dedupeStaffMembershipsByClub(rows)
   return pickOwnerMembership(list, selectedClubId)
 }

@@ -8,7 +8,11 @@ export function useActiveOwnerMembership() {
   const activeMembership = computed(() => {
     const memberships = user.value?.memberships || []
     if (!memberships.length) return undefined
-    return pickOwnerMembershipForDeskUi(memberships, selectedClubId.value)
+    try {
+      return pickOwnerMembershipForDeskUi(memberships, selectedClubId.value)
+    } catch {
+      return undefined
+    }
   })
 
   return { activeMembership, selectedClubId }

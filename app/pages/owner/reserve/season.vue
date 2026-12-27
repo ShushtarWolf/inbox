@@ -253,8 +253,8 @@ function removeOccurrence(index: number) {
 
 const ownerClubId = computed(() => {
   const memberships = user.value?.memberships || []
-  return memberships.find((m) => m.club.id === selectedClubId.value)?.club.id
-    || memberships[0]?.club.id
+  return memberships.find((m) => m.club?.id === selectedClubId.value)?.club?.id
+    || memberships[0]?.club?.id
     || ''
 })
 
