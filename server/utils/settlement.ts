@@ -35,6 +35,12 @@ import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import {
+  GIFT_VOUCHER_META_ID_KEY,
+  giftVoucherAmountFromMeta,
+  settlementGrossWithGiftVoucher,
+} from '#shared/giftVoucher.ts'
+import { ensureGiftVoucherMarketingLedger } from './giftVouchers'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { openMatchSettlementIdempotencyKey } from '#shared/openMatch.ts'
 
@@ -900,8 +906,14 @@ export async function creditOwnerForPaidPayment(
         clubCoachCourtCommissionBps: club?.coachCourtCommissionBps,
       })
     : resolveClubCommissionBps(club?.commissionBps, platformCommissionBps)
-  const split = splitSettlement(payment.amount, bps)
+  const paymentMeta = parsePaymentMetadata(payment.metadataJson)
+  const settlementGross = settlementGrossWithGiftVoucher(payment.amount, paymentMeta)
+  const split = splitSettlement(settlementGross, bps)
   const lockUntilClass = Boolean(resolved.classDate)
+  const giftVoucherId = typeof paymentMeta[GIFT_VOUCHER_META_ID_KEY] === 'string'
+    ? paymentMeta[GIFT_VOUCHER_META_ID_KEY]
+    : ''
+  const giftVoucherAmount = giftVoucherAmountFromMeta(paymentMeta)
 
   const run = async (tx: Prisma.TransactionClient) => {
     const raced = await tx.settlementLedgerEntry.findUnique({ where: { paymentId } })
@@ -928,6 +940,21 @@ export async function creditOwnerForPaidPayment(
         note: `Settlement net (commission ${split.commission})`,
         locked: lockUntilClass,
       }, tx)
+    }
+
+    if (giftVoucherId && giftVoucherAmount > 0) {
+      const code = await tx.giftVoucherCode.findUnique({
+        where: { id: giftVoucherId },
+        select: { id: true, campaignId: true },
+      })
+      if (code) {
+        await ensureGiftVoucherMarketingLedger(tx, {
+          giftVoucherCodeId: code.id,
+          paymentId,
+          campaignId: code.campaignId,
+          amountToman: giftVoucherAmount,
+        })
+      }
     }
 
     return { credited: true as const, reason: 'ok' as const, entry, split, payee: 'club' as const }

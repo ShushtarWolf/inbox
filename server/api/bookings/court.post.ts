@@ -37,6 +37,12 @@ import {
   redeemDiscountCode,
   resolveDiscountForBooking,
 } from '../../utils/discountCodes'
+import {
+  findGiftVoucherByInput,
+  giftVoucherPaymentMetadata,
+  redeemGiftVoucherCode,
+  resolveGiftVoucherForBooking,
+} from '../../utils/giftVouchers'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { syncClubContactForBooking } from '../../utils/contactSync'
 import { rethrowSlotConflict, SlotNotAvailableError } from '../../utils/prismaErrors'
@@ -56,6 +62,7 @@ export default defineEventHandler(async (event) => {
     equipmentIds?: string[]
     equipmentQuantities?: Record<string, number>
     discountCode?: string
+    giftVoucherCode?: string
     payAtClub?: boolean
     marketingLinkId?: string
   }>(event)
@@ -142,15 +149,31 @@ export default defineEventHandler(async (event) => {
   })
   const courtSubtotal = slotAmounts.reduce((sum, n) => sum + n, 0)
   const subtotal = courtSubtotal + nonCourtSubtotal
-  const discount = await resolveDiscountForBooking({
-    code: body.discountCode,
-    clubId,
-    courtSubtotal,
-    nonCourtSubtotal,
-    userId: user.id,
-  })
-  const totalAmount = discount ? discount.total : subtotal
+  const giftCodeInput = body.giftVoucherCode || body.discountCode
+  let resolvedGift: Awaited<ReturnType<typeof resolveGiftVoucherForBooking>> = null
+  if (giftCodeInput) {
+    const giftRow = await findGiftVoucherByInput(giftCodeInput)
+    if (giftRow) {
+      resolvedGift = await resolveGiftVoucherForBooking({ code: giftCodeInput, subtotal })
+    }
+  }
+
+  const discount = resolvedGift
+    ? null
+    : await resolveDiscountForBooking({
+        code: body.discountCode,
+        clubId,
+        courtSubtotal,
+        nonCourtSubtotal,
+        userId: user.id,
+      })
+  const totalAmount = resolvedGift
+    ? resolvedGift.total
+    : discount
+      ? discount.total
+      : subtotal
   const discountAmount = discount?.discountAmount || 0
+  const giftAmount = resolvedGift?.giftAmount || 0
 
   if (wantsPayAtClub) {
     if (!club.allowCashAtClub) {
@@ -191,6 +214,7 @@ export default defineEventHandler(async (event) => {
   try {
     await prisma.$transaction(async (tx) => {
       let remainingDiscount = discountAmount
+      let remainingGift = giftAmount
       for (let i = 0; i < orderedSlots.length; i++) {
         const slot = orderedSlots[i]!
         const isPrimary = i === 0
@@ -206,15 +230,26 @@ export default defineEventHandler(async (event) => {
         else {
           const courtPart = slotAmounts[i]!
           const nonCourtPart = equipmentNonCourtPartForSlot(equipmentItems, i)
-          const cut = Math.min(courtPart, remainingDiscount)
-          remainingDiscount -= cut
-          amount = (courtPart - cut) + nonCourtPart
+          if (resolvedGift) {
+            const lineSubtotal = courtPart + nonCourtPart
+            const giftCut = Math.min(lineSubtotal, remainingGift)
+            remainingGift -= giftCut
+            amount = lineSubtotal - giftCut
+          }
+          else {
+            const cut = Math.min(courtPart, remainingDiscount)
+            remainingDiscount -= cut
+            amount = (courtPart - cut) + nonCourtPart
+          }
         }
         const paymentFields = athletePayAtClub
           ? initialAthletePayAtClubPaymentFields(amount)
           : initialPlatformPaymentFields(amount)
         const discountMeta = isPrimary && discount
           ? discountPaymentMetadata(discount)
+          : null
+        const giftMeta = isPrimary && resolvedGift
+          ? giftVoucherPaymentMetadata(resolvedGift)
           : null
 
         const claimed = await tx.slot.updateMany({
@@ -251,6 +286,7 @@ export default defineEventHandler(async (event) => {
           : null
         const basePaymentMeta = {
           ...(discountMeta || {}),
+          ...(giftMeta || {}),
           ...(sessionPrice !== null ? { sessionPrice } : {}),
           ...(athletePayAtClub ? athletePayAtClubPaymentMetadata() : {}),
         }
@@ -281,6 +317,9 @@ export default defineEventHandler(async (event) => {
               ...(discount && isPrimary
                 ? { discountCode: discount.code, discountAmount: discount.discountAmount }
                 : {}),
+              ...(resolvedGift && isPrimary
+                ? { giftVoucherCode: resolvedGift.code, giftVoucherAmount: resolvedGift.giftAmount }
+                : {}),
             }),
           },
         })
@@ -288,6 +327,17 @@ export default defineEventHandler(async (event) => {
 
       if (discount?.kind === 'code') {
         await redeemDiscountCode(tx, discount.id)
+      }
+
+      if (resolvedGift && primaryBookingId) {
+        const primaryPayment = await tx.payment.findUniqueOrThrow({ where: { bookingId: primaryBookingId } })
+        await redeemGiftVoucherCode(tx, {
+          giftVoucherId: resolvedGift.id,
+          userId: user.id,
+          bookingId: primaryBookingId,
+          paymentId: primaryPayment.id,
+          redeemedAmountToman: resolvedGift.giftAmount,
+        })
       }
 
       // Link sibling payments to primary for post-pay sync (online multi only).
@@ -412,5 +462,7 @@ export default defineEventHandler(async (event) => {
     totalAmount,
     discountAmount,
     discountCode: discount?.code || null,
+    giftVoucherAmount: giftAmount || null,
+    giftVoucherCode: resolvedGift?.code || null,
   }
 })

@@ -103,7 +103,7 @@ const appliedDiscount = ref<{
   code: string
   percent: number
   discountAmount: number
-  kind?: 'code' | 'membership'
+  kind?: 'code' | 'membership' | 'gift'
   label?: string
 } | null>(null)
 const membershipAuto = ref(false)
@@ -421,11 +421,15 @@ function courtOnlyDiscountPreview(percent: number) {
 
 const discountAmount = computed(() => {
   if (!appliedDiscount.value) return 0
+  if (appliedDiscount.value.kind === 'gift') return appliedDiscount.value.discountAmount
   return courtOnlyDiscountPreview(appliedDiscount.value.percent).discountAmount
 })
 
 const totalAmount = computed(() => {
   if (!appliedDiscount.value) return subtotalAmount.value
+  if (appliedDiscount.value.kind === 'gift') {
+    return Math.max(0, subtotalAmount.value - appliedDiscount.value.discountAmount)
+  }
   return courtOnlyDiscountPreview(appliedDiscount.value.percent).total
 })
 
@@ -646,6 +650,37 @@ async function applyDiscount() {
   discountApplying.value = true
   discountError.value = ''
   try {
+    try {
+      const gift = await $fetch<{
+        code: string
+        giftAmount: number
+        campaignNameFa: string
+      }>('/api/gift-vouchers/validate', {
+        method: 'POST',
+        body: {
+          code,
+          courtSubtotal: courtSubtotalAmount.value,
+          nonCourtSubtotal: nonCourtSubtotalAmount.value,
+        },
+      })
+      appliedDiscount.value = {
+        code: gift.code,
+        percent: 0,
+        discountAmount: gift.giftAmount,
+        kind: 'gift',
+        label: gift.campaignNameFa,
+      }
+      membershipAuto.value = false
+      discountInput.value = gift.code
+      return
+    }
+    catch (giftError: unknown) {
+      const giftMsg = (giftError as { data?: { statusMessage?: string } })?.data?.statusMessage || ''
+      if (giftMsg && giftMsg !== 'GIFT_VOUCHER_INVALID' && giftMsg.startsWith('GIFT_VOUCHER')) {
+        throw giftError
+      }
+    }
+
     const result = await $fetch<{
       code: string
       percent: number
@@ -714,7 +749,10 @@ async function submit(preferWallet = false) {
       endTime: slot.endTime,
       slotIds: [slot.id],
       // Membership is resolved server-side from the athlete session — do not send MEMBER:…
-      discountCode: appliedDiscount.value?.kind === 'membership'
+      giftVoucherCode: appliedDiscount.value?.kind === 'gift'
+        ? appliedDiscount.value.code
+        : undefined,
+      discountCode: appliedDiscount.value?.kind === 'membership' || appliedDiscount.value?.kind === 'gift'
         ? undefined
         : appliedDiscount.value?.code,
       preferWallet,
@@ -740,7 +778,10 @@ async function submit(preferWallet = false) {
     clubName: props.clubName,
     equipmentIds,
     equipmentQuantities: quantitiesPayload,
-    discountCode: appliedDiscount.value?.kind === 'membership'
+    giftVoucherCode: appliedDiscount.value?.kind === 'gift'
+      ? appliedDiscount.value.code
+      : undefined,
+    discountCode: appliedDiscount.value?.kind === 'membership' || appliedDiscount.value?.kind === 'gift'
       ? undefined
       : appliedDiscount.value?.code,
     date: props.date,
@@ -1021,6 +1062,12 @@ async function submit(preferWallet = false) {
                   percent: formatNumber(appliedDiscount.percent),
                 }) }}
               </p>
+              <p v-else-if="appliedDiscount?.kind === 'gift'" class="canva-confirm-book-discount-note text-brand-navy">
+                {{ t('booking.giftVoucherApplied', {
+                  code: appliedDiscount.code,
+                  amount: formatCurrency(appliedDiscount.discountAmount),
+                }) }}
+              </p>
               <p v-else-if="appliedDiscount" class="canva-confirm-book-discount-note text-brand-navy">
                 {{ t('booking.discountApplied', {
                   code: appliedDiscount.code,
@@ -1034,15 +1081,17 @@ async function submit(preferWallet = false) {
               class="canva-confirm-book-cost-row"
             >
               <span class="canva-confirm-book-cost-label">{{
-                appliedDiscount.kind === 'membership'
-                  ? t('booking.confirmLineDiscountMembership', {
-                    label: appliedDiscount.label || appliedDiscount.code,
-                    percent: formatNumber(appliedDiscount.percent),
-                  })
-                  : t('booking.confirmLineDiscount', {
-                    code: appliedDiscount.code,
-                    percent: formatNumber(appliedDiscount.percent),
-                  })
+                appliedDiscount.kind === 'gift'
+                  ? t('booking.confirmLineGiftVoucher', { code: appliedDiscount.code })
+                  : appliedDiscount.kind === 'membership'
+                    ? t('booking.confirmLineDiscountMembership', {
+                      label: appliedDiscount.label || appliedDiscount.code,
+                      percent: formatNumber(appliedDiscount.percent),
+                    })
+                    : t('booking.confirmLineDiscount', {
+                      code: appliedDiscount.code,
+                      percent: formatNumber(appliedDiscount.percent),
+                    })
               }}</span>
               <span class="canva-confirm-book-cost-amount text-brand-primary" dir="ltr">−{{ formatCurrency(discountAmount) }}</span>
             </div>
