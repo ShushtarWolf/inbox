@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { findGeoSportHub, siblingGeoSportHub } from '#shared/geoSportHubs.ts'
+import { isBookableClubListing } from '#shared/clubCatalogUi.ts'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -112,7 +113,23 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
         </NuxtLink>
       </div>
 
-      <AppAsyncState :pending="pending" :error="error" :empty="!clubs?.length" skeleton-variant="table">
+      <div
+        v-if="!pending && !error && clubs && !clubs.some(isBookableClubListing)"
+        role="status"
+        class="border border-[#b68a3b] bg-[#f3e9d3] p-4 text-start text-sm leading-7 text-[#2c2c2a]"
+        data-testid="clubs-no-bookable"
+      >
+        <p class="font-bold">{{ t('clubs.noBookableTitle') }}</p>
+        <p v-if="clubs.length">{{ t('clubs.noBookableBody') }}</p>
+        <NuxtLink
+          :to="localePath({ path: '/clubs', query: { bookable: '1' } })"
+          class="mt-2 inline-flex min-h-11 items-center border border-[#2c2c2a] bg-white px-4 py-2 text-sm font-semibold text-[#2c2c2a]"
+        >
+          {{ t('clubs.showAllBookable') }}
+        </NuxtLink>
+      </div>
+
+      <AppAsyncState v-if="pending || error || !clubs || clubs.length > 0" :pending="pending" :error="error" :empty="!clubs?.length" skeleton-variant="table">
         <div class="canva-venue-grid">
           <NuxtLink
             v-for="club in clubs"
@@ -127,6 +144,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
                 <p class="canva-venue-card-meta">
                   <template v-if="clubRating(club)">★ {{ clubRating(club) }} | </template>{{ clubMeta(club) }}
                 </p>
+                <p v-if="club.listOnly" class="canva-court-card-price">{{ t('clubs.listOnlyBadge') }}</p>
               </div>
               <span class="canva-venue-card-cta">{{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookNow') }}</span>
             </div>
