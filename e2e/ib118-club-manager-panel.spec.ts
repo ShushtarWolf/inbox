@@ -25,6 +25,13 @@ async function loginClubManager(page: Page) {
   expect(res.ok(), `manager login ${res.status()}`).toBeTruthy()
 }
 
+async function loginClubOwner(page: Page) {
+  const res = await page.request.post('/api/auth/login', {
+    data: { email: 'owner@inbox.local', password: 'demo1234' },
+  })
+  expect(res.ok(), `owner login ${res.status()}`).toBeTruthy()
+}
+
 async function setClubAdminActiveRole(context: BrowserContext, baseURL: string) {
   const url = baseURL.replace(/\/$/, '') || 'http://127.0.0.1:3000'
   await context.addCookies([
@@ -103,6 +110,74 @@ test.describe('IB-118 — club manager panel (listed desk access)', () => {
       }
       await assertRouteShell(page, route.shell)
     }
+    const fatal = hardClientErrors(clientErrors)
+    expect(fatal, `client errors: ${fatal.join(' | ')}`).toEqual([])
+  })
+
+  test('club lead with settings permission can open hours and session duration editor', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(180_000)
+    const clientErrors = collectClientErrors(page)
+    await loginClubOwner(page)
+    await setClubAdminActiveRole(context, baseURL!)
+    await page.goto('/owner/settings', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await waitForOwnerAuthHydrated(page)
+    const settingsRes = await page.waitForResponse(
+      (r) => r.url().includes('/api/owner/settings') && r.ok(),
+      { timeout: 25_000 },
+    )
+    expect(settingsRes.ok()).toBeTruthy()
+    await assertNoNuxtErrorPage(page)
+    await expect(page.getByRole('heading', { name: 'تنظیمات', level: 1 }).first()).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('heading', { name: 'مدت سانس‌ها' }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('heading', { name: 'مدت سانس‌ها' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('از ساعت', { exact: true })).toBeVisible()
+    await expect(page.getByText('تا ساعت', { exact: true })).toBeVisible()
+    const durationChip = page.locator('.canva-settings-chip-idle, .canva-settings-chip-active').first()
+    await expect(durationChip).toBeVisible({ timeout: 15_000 })
+    const fatal = hardClientErrors(clientErrors)
+    expect(fatal, `client errors: ${fatal.join(' | ')}`).toEqual([])
+  })
+
+  test('manager without settings permission is blocked from settings API (not error page)', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000)
+    await loginClubManager(page)
+    await setClubAdminActiveRole(context, baseURL!)
+    await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await waitForOwnerAuthHydrated(page)
+    const settingsStatus = await page.evaluate(async () => {
+      const res = await fetch('/api/owner/settings', { credentials: 'include' })
+      return res.status
+    })
+    expect(settingsStatus).toBe(403)
+    await page.goto('/owner/settings', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await assertNoNuxtErrorPage(page)
+  })
+
+  test('manager calendar day view opens without error (desk fix for cancel/reschedule)', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(180_000)
+    const clientErrors = collectClientErrors(page)
+    await loginClubManager(page)
+    await setClubAdminActiveRole(context, baseURL!)
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    const iso = tomorrow.toISOString().slice(0, 10)
+    await page.goto(`/owner/calendar?date=${iso}`, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await waitForOwnerAuthHydrated(page)
+    await assertNoNuxtErrorPage(page)
+    await assertOwnerCalendarShell(page)
+    await expect(page.getByRole('button', { name: /انتخاب تاریخ/ })).toBeVisible({ timeout: 20_000 })
     const fatal = hardClientErrors(clientErrors)
     expect(fatal, `client errors: ${fatal.join(' | ')}`).toEqual([])
   })
