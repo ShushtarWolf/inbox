@@ -19,6 +19,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-cancelled-after-block.spec.ts',
   'owner-chat-inbox.spec.ts',
   'owner-season-multi-hour.spec.ts',
+  'owner-season-reserve-layout-ib111.spec.ts',
   /** IB-88 — enable when block/guest autofill lands on main. */
   'owner-block-guest-autofill.spec.ts',
   'owner-unlisted-club.spec.ts',
