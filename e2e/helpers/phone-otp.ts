@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 /** Seed athlete (prisma/seed.ts) — shared across e2e specs unless overridden. */
 export const E2E_ATHLETE_PHONE = '09121234567'
+export const E2E_MANAGER_PHONE = '09127778899'
 
 type OtpRequestJson = { debugCode?: string }
 type OtpErrorJson = { data?: { retryAfterSec?: number } }
@@ -56,7 +57,7 @@ export async function loginAthleteViaApi(page: Page, phone: string = E2E_ATHLETE
 }
 
 /** Drive login UI; waits for otp/request so CI does not race the OTP field. */
-export async function loginAthleteWithPhoneOtpUi(
+export async function loginWithPhoneOtpUi(
   page: Page,
   phone: string,
   destination: RegExp,
@@ -92,4 +93,12 @@ export async function loginAthleteWithPhoneOtpUi(
   await page.locator('button[type="submit"]').filter({ visible: true }).click()
   await page.getByRole('button', { name: 'متوجه شدم' }).click({ timeout: 15_000 })
   await page.waitForURL(destination, { timeout: 20_000 })
+}
+
+export async function loginAthleteWithPhoneOtpUi(
+  page: Page,
+  phone: string,
+  destination: RegExp,
+) {
+  return loginWithPhoneOtpUi(page, phone, destination)
 }

@@ -18,6 +18,8 @@ function defaultAuthChannel(_smsLive?: boolean): AuthFlowChannel {
   return 'otp'
 }
 
+import { reconcileModalBodyLockWithDom } from '~/utils/modalBodyLock.ts'
+
 export function useAuthFlow() {
   const open = useState('auth-flow-open', () => false)
   const step = useState<AuthFlowStep>('auth-flow-step', () => 'closed')
@@ -81,6 +83,9 @@ export function useAuthFlow() {
     notice.value = ''
     summary.value = ''
     pendingRedirect.value = ''
+    if (import.meta.client) {
+      nextTick(() => reconcileModalBodyLockWithDom())
+    }
   }
 
   return {

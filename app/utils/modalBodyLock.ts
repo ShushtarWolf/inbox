@@ -64,3 +64,24 @@ export function releaseModalBodyLock() {
   bodyStyleSnapshot = null
   window.scrollTo(0, scrollY)
 }
+
+/** Drop orphaned locks when no modal overlay remains (welcome/auth dismissed off-route). */
+export function reconcileModalBodyLockWithDom() {
+  if (typeof window === 'undefined') return
+  if (lockCount === 0) return
+  if (document.querySelector('[data-app-modal-overlay]')) return
+  while (lockCount > 0) {
+    releaseModalBodyLock()
+  }
+  if (document.body.style.position === 'fixed') {
+    document.body.style.position = ''
+    document.body.style.top = ''
+    document.body.style.left = ''
+    document.body.style.right = ''
+    document.body.style.width = ''
+    document.body.style.overflow = ''
+    document.documentElement.style.overflow = ''
+    document.documentElement.removeAttribute('data-app-modal-scroll-lock')
+    bodyStyleSnapshot = null
+  }
+}

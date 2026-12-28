@@ -25,6 +25,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-block-guest-autofill.spec.ts',
   'owner-unlisted-club.spec.ts',
   'ib118-club-manager-panel.spec.ts',
+  'ib118-welcome-tap-block.spec.ts',
 ] as const
 
 export function ownerPanelSpecRegex() {

@@ -7,6 +7,7 @@ import {
   type OwnerNavFlags,
 } from '#shared/ownerMoreNav.ts'
 import { pickDefaultOwnerClubId } from '#shared/ownerClubSelection.ts'
+import { reconcileModalBodyLockWithDom } from '~/utils/modalBodyLock.ts'
 
 const { activeMembership } = useActiveOwnerMembership()
 
@@ -100,7 +101,10 @@ function closeMore() {
 }
 
 useOwnerMembershipRefresh()
-onMounted(() => fetchAuth())
+onMounted(() => {
+  fetchAuth()
+  reconcileModalBodyLockWithDom()
+})
 
 const activeClubStatus = computed(() => activeMembership.value?.club?.status || null)
 const showPendingBanner = computed(() => {

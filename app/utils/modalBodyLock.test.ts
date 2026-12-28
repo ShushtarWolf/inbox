@@ -2,7 +2,11 @@
  * @vitest-environment happy-dom
  */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { acquireModalBodyLock, releaseModalBodyLock } from './modalBodyLock.ts'
+import {
+  acquireModalBodyLock,
+  reconcileModalBodyLockWithDom,
+  releaseModalBodyLock,
+} from './modalBodyLock.ts'
 
 describe('modalBodyLock', () => {
   beforeEach(() => {
@@ -31,5 +35,12 @@ describe('modalBodyLock', () => {
     expect(document.body.style.position).toBe('fixed')
     releaseModalBodyLock()
     expect(document.body.style.position).toBe('')
+  })
+
+  it('reconcileModalBodyLockWithDom clears lock when overlay node is gone', () => {
+    acquireModalBodyLock()
+    reconcileModalBodyLockWithDom()
+    expect(document.body.style.position).toBe('')
+    expect(document.documentElement.hasAttribute('data-app-modal-scroll-lock')).toBe(false)
   })
 })

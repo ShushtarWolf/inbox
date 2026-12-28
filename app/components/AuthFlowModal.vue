@@ -816,8 +816,15 @@ watch(step, (next) => {
 watch(
   () => route.fullPath,
   (next, prev) => {
-    if (!open.value || !notice.value || next === prev) return
-    if (step.value === 'welcome') return
+    if (!open.value || next === prev) return
+    if (step.value === 'welcome') {
+      const path = (next.split('?')[0] || next).replace(/^\/en(?=\/|$)/, '') || '/'
+      if (/^\/(owner|coach|athlete)(\/|$)/.test(path)) {
+        handleClose()
+      }
+      return
+    }
+    if (!notice.value) return
     if (step.value === 'login' || step.value === 'register' || step.value === 'otp' || step.value === 'gate' || step.value === 'role') {
       return
     }
