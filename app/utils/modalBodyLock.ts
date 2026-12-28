@@ -1,3 +1,5 @@
+import { nextTick } from 'vue'
+
 /**
  * Nested AppModal instances share one body scroll lock.
  * Clearing overflow when an inner sheet closes must not unlock while an outer modal is still open
@@ -17,6 +19,32 @@ let bodyStyleSnapshot: {
   overflow: string
 } | null = null
 let htmlOverflowSnapshot = ''
+
+function hasModalOverlayInDom(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay], [data-dashboard-nav-overlay]'))
+}
+
+function isBodyPinned(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.body.style.position === 'fixed'
+    || document.documentElement.hasAttribute('data-app-modal-scroll-lock')
+}
+
+function clearOrphanBodyPin() {
+  const body = document.body
+  const scrollY = savedScrollY || Math.abs(Number.parseInt(body.style.top || '0', 10)) || 0
+  body.style.position = ''
+  body.style.top = ''
+  body.style.left = ''
+  body.style.right = ''
+  body.style.width = ''
+  body.style.overflow = ''
+  document.documentElement.style.overflow = htmlOverflowSnapshot || ''
+  document.documentElement.removeAttribute('data-app-modal-scroll-lock')
+  bodyStyleSnapshot = null
+  window.scrollTo(0, scrollY)
+}
 
 export function acquireModalBodyLock() {
   if (typeof window === 'undefined') return
@@ -63,4 +91,32 @@ export function releaseModalBodyLock() {
   document.documentElement.removeAttribute('data-app-modal-scroll-lock')
   bodyStyleSnapshot = null
   window.scrollTo(0, scrollY)
+}
+
+/** Drop orphaned locks when no modal overlay remains (welcome/auth dismissed off-route). */
+export function reconcileModalBodyLockWithDom() {
+  if (typeof window === 'undefined') return
+  if (hasModalOverlayInDom()) return
+
+  while (lockCount > 0) {
+    releaseModalBodyLock()
+  }
+
+  if (isBodyPinned()) {
+    clearOrphanBodyPin()
+  }
+}
+
+/** Run reconcile after AppModal leave transitions (overlay may still be mounted on nextTick). */
+export function scheduleModalBodyLockReconcile() {
+  if (typeof window === 'undefined') return
+  const run = () => reconcileModalBodyLockWithDom()
+  run()
+  nextTick(() => {
+    run()
+    requestAnimationFrame(() => {
+      run()
+      window.setTimeout(run, 280)
+    })
+  })
 }
