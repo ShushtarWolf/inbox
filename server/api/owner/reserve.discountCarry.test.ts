@@ -61,7 +61,10 @@ vi.stubGlobal('prisma', {
   slot: { findFirst: async () => slotRow() },
   coach: { findFirst: async () => null },
   club: { findUnique: async () => ({ phone: null, nameFa: 'باشگاه', nameEn: '', owner: { phone: '09120000000' } }) },
-  payment: { findUnique: async () => ({ id: 'pay-1', amount: 240_000 }) },
+  payment: {
+    findUnique: async () => ({ id: 'pay-1', amount: h.payment.amount, metadataJson: h.payment.metadataJson }),
+    findMany: async () => [{ amount: h.payment.amount }],
+  },
   $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
 })
 

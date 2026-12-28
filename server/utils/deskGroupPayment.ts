@@ -99,7 +99,9 @@ export async function sumDeskGroupPaymentAmount(primaryBookingId: string) {
   const primaryPay = await prisma.payment.findUnique({ where: { bookingId: primaryBookingId } })
   if (!primaryPay) return 0
   const meta = parseSeriesPaymentMeta(primaryPay.metadataJson)
-  const ids = [...new Set([primaryBookingId, ...(meta.groupSiblingBookingIds || [])])]
+  const siblingIds = meta.groupSiblingBookingIds || []
+  if (!siblingIds.length) return primaryPay.amount || 0
+  const ids = [...new Set([primaryBookingId, ...siblingIds])]
   const payments = await prisma.payment.findMany({ where: { bookingId: { in: ids } } })
   return payments.reduce((sum, row) => sum + (row.amount || 0), 0)
 }
