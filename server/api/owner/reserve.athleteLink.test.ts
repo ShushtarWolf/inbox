@@ -32,7 +32,7 @@ vi.stubGlobal('prisma', {
   },
   coach: { findFirst: async () => null },
   club: { findUnique: async () => ({ phone: null, nameFa: 'باشگاه', nameEn: '', owner: { phone: '09120000000' } }) },
-  payment: { findUnique: async () => null },
+  payment: { findUnique: async () => null, findMany: async () => [] },
   $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
 })
 

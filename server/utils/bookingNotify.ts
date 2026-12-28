@@ -12,18 +12,9 @@ import { sendSms } from './sms/service'
 
 export type BookingNotifyKind = 'court' | 'coach' | 'package'
 
-/**
- * Guest SMS on payment-sync paid notify. Owner-desk (`CLUB`) without a guest mobile stays
- * club-only; desk reserve / mark-paid passes `skipGuest` explicitly when a phone exists.
- */
-export function skipGuestBookingSms(booking: {
-  source?: string | null
-  guestMobile?: string | null
-  user?: { phone?: string | null } | null
-}) {
-  if (booking.source !== 'CLUB') return false
-  const raw = booking.user?.phone || booking.guestMobile
-  return !String(raw || '').trim()
+/** Owner desk / club-calendar bookings — never SMS the receipt guest mobile; club-side only. */
+export function skipGuestBookingSms(booking: { source?: string | null }) {
+  return booking.source === 'CLUB'
 }
 
 type CancelSmsBooking = {

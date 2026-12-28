@@ -65,9 +65,8 @@ const guestOnlyOpts = {
 }
 
 describe('skipGuestBookingSms', () => {
-  it('skips CLUB desk walk-in without guest mobile; allows paymentSync when phone exists', () => {
+  it('skips CLUB source (desk guest SMS via reserve.post)', () => {
     expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(true)
-    expect(skipGuestBookingSms({ source: 'CLUB', guestMobile: '09121234567' })).toBe(false)
     expect(skipGuestBookingSms({ source: 'PLATFORM' })).toBe(false)
     expect(skipGuestBookingSms({})).toBe(false)
   })

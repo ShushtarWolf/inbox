@@ -11,7 +11,6 @@ const GUEST_MOBILE = '09129887001'
 type ReserveResult = {
   ok?: boolean
   bookingId?: string
-  deskGroupPrimaryBookingId?: string
   testSms?: Array<{ channel: string; action: string; template?: string; reason?: string }>
   payPin?: string
 }
@@ -148,7 +147,7 @@ test.describe('IB-119 owner desk guest SMS', () => {
     test.skip(!bookable, 'no 3-hour chain')
     const { chain } = bookable!
     const range = { startTime: clock(chain[0]!.startTime), endTime: clock(chain[chain.length - 1]!.endTime) }
-    let primaryId: string | undefined
+    const deskNotifyBookingIds: string[] = []
     const traces: ReserveResult[] = []
     for (let i = 0; i < chain.length; i++) {
       const isLast = i === chain.length - 1
@@ -160,15 +159,12 @@ test.describe('IB-119 owner desk guest SMS', () => {
         paymentMethod: 'CASH',
         paymentStatus: 'PAID',
         displayStatus: 'RESERVED',
-        deskGroupSize: chain.length,
-        deskGroupPrimaryBookingId: primaryId,
+        deskNotifyBookingIds: isLast ? [...deskNotifyBookingIds] : undefined,
         skipNotify: !isLast,
         notifyStartTime: range.startTime,
         notifyEndTime: range.endTime,
       })
-      if (!primaryId && result.bookingId) {
-        primaryId = result.deskGroupPrimaryBookingId || result.bookingId
-      }
+      if (result.bookingId) deskNotifyBookingIds.push(result.bookingId)
       traces.push(result)
     }
     const allGuestSends = traces.flatMap((t) => guestSends(t.testSms))
@@ -182,7 +178,7 @@ test.describe('IB-119 owner desk guest SMS', () => {
     test.skip(!bookable, 'no 2-hour chain')
     const { chain } = bookable!
     const range = { startTime: clock(chain[0]!.startTime), endTime: clock(chain[1]!.endTime) }
-    let primaryId: string | undefined
+    const deskNotifyBookingIds: string[] = []
     for (let i = 0; i < chain.length; i++) {
       const result = await deskReserve(page, {
         slotId: chain[i]!.id,
@@ -192,15 +188,11 @@ test.describe('IB-119 owner desk guest SMS', () => {
         paymentMethod: 'CASH',
         paymentStatus: 'PAY_AT_CLUB',
         displayStatus: 'RESERVED',
-        deskGroupSize: chain.length,
-        deskGroupPrimaryBookingId: primaryId,
         skipNotify: true,
         notifyStartTime: range.startTime,
         notifyEndTime: range.endTime,
       })
-      if (!primaryId && result.bookingId) {
-        primaryId = result.deskGroupPrimaryBookingId || result.bookingId
-      }
+      if (result.bookingId) deskNotifyBookingIds.push(result.bookingId)
     }
     const traces: ReserveResult[] = []
     for (let i = 0; i < chain.length; i++) {
@@ -212,6 +204,7 @@ test.describe('IB-119 owner desk guest SMS', () => {
         guestMobile: GUEST_MOBILE,
         paymentMethod: 'CASH',
         paymentStatus: 'PAID',
+        deskNotifyBookingIds: isLast ? [...deskNotifyBookingIds] : undefined,
         skipNotify: !isLast,
         notifyStartTime: range.startTime,
         notifyEndTime: range.endTime,

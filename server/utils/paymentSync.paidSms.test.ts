@@ -50,7 +50,7 @@ vi.mock('./bookingNotify', () => ({
   notifyOwnerBookingPaid: (...args: unknown[]) => notifyOwnerBookingPaid(...args),
   ownerNotifyPhone: () => '09120000000',
   personNotifyName: (given?: string, family?: string) => [given, family].filter(Boolean).join(' '),
-  skipGuestBookingSms: () => false,
+  skipGuestBookingSms: (booking: { source?: string | null }) => booking.source === 'CLUB',
 }))
 
 import { confirmPaymentAndSync, runPaidBookkeepingThenNotify } from './paymentSync'

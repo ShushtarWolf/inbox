@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { getRequestHeader, type H3Event } from 'h3'
 
 export type TestSmsTraceEntry = {
@@ -7,7 +8,15 @@ export type TestSmsTraceEntry = {
   reason?: string
 }
 
-let activeCapture: TestSmsTraceEntry[] | null = null
+const captureAls = new AsyncLocalStorage<TestSmsTraceEntry[]>()
+
+function channelForTemplate(template?: string, purpose?: string): TestSmsTraceEntry['channel'] {
+  const t = (template || '').toUpperCase()
+  if (t.startsWith('ADMIN_')) return 'admin'
+  if (t.startsWith('OWNER_') || t.includes('OWNER_BOOKING')) return 'owner'
+  if (purpose === 'otp') return 'guest'
+  return 'guest'
+}
 
 export function testSmsTraceEnabled(event: H3Event | undefined): boolean {
   if (process.env.ALLOW_DEMO_AUTH !== 'true') return false
@@ -19,28 +28,27 @@ export function testSmsTraceEnabled(event: H3Event | undefined): boolean {
   }
 }
 
-/** Start per-request SMS capture (E2E only). Never enabled in production without ALLOW_DEMO_AUTH. */
-export function beginTestSmsCapture(): TestSmsTraceEntry[] {
-  const buf: TestSmsTraceEntry[] = []
-  activeCapture = buf
-  return buf
+export async function runWithTestSmsCapture<T>(enabled: boolean, fn: () => Promise<T>): Promise<T> {
+  if (!enabled) return fn()
+  return captureAls.run([], fn)
 }
 
-export function endTestSmsCapture() {
-  activeCapture = null
+export function currentTestSmsCapture(): TestSmsTraceEntry[] | undefined {
+  return captureAls.getStore()
 }
 
 export function recordTestSmsSkip(entry: Omit<TestSmsTraceEntry, 'action'>) {
-  if (activeCapture) activeCapture.push({ ...entry, action: 'skip' })
+  captureAls.getStore()?.push({ ...entry, action: 'skip' })
 }
 
-/** Called from sendSms when a provider is invoked (log/Kavenegar). */
-export function recordTestSmsProviderSend(opts: {
-  template?: string
-  purpose?: string
-}) {
-  if (!activeCapture) return
+export function recordTestSmsProviderSend(opts: { template?: string; purpose?: string }) {
+  const buf = captureAls.getStore()
+  if (!buf) return
   const template = opts.template?.trim()
     || (opts.purpose === 'notify' ? 'SMS_NOTIFY' : opts.purpose || 'SMS')
-  activeCapture.push({ channel: 'guest', action: 'send', template })
+  buf.push({
+    channel: channelForTemplate(template, opts.purpose),
+    action: 'send',
+    template,
+  })
 }

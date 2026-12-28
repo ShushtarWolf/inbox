@@ -24,9 +24,13 @@ vi.stubGlobal('requireOwnerClub', async () => ({
 
 const tx = {
   booking: { create: (...args: unknown[]) => txCreate(...args), update: vi.fn() },
-  payment: { create: vi.fn() },
+  payment: {
+    create: vi.fn(),
+    findUnique: vi.fn(async () => ({ metadataJson: null })),
+    upsert: vi.fn(),
+  },
   reservationEvent: { create: vi.fn() },
-  slot: { updateMany: vi.fn(async () => ({ count: 1 })) },
+  slot: { updateMany: vi.fn(async () => ({ count: 1 })), update: vi.fn() },
 }
 vi.stubGlobal('prisma', {
   slot: {
@@ -51,7 +55,10 @@ vi.stubGlobal('prisma', {
       owner: { phone: '09120000001' },
     }),
   },
-  payment: { findUnique: async () => ({ id: 'pay-1', amount: 500_000 }) },
+  payment: {
+    findUnique: async () => ({ id: 'pay-1', amount: 500_000 }),
+    findMany: async () => [{ bookingId: 'booking-ib119', amount: 400_000 }],
+  },
   $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
 })
 
@@ -81,9 +88,10 @@ vi.mock('../../utils/bookingNotify', () => ({
 vi.mock('../../utils/prismaErrors', () => ({ rethrowSlotConflict: (e: unknown) => { throw e } }))
 vi.mock('../../utils/payPin', () => ({ assignBookingPayPin: async () => 'PIN12345' }))
 vi.mock('../../utils/receipt', () => ({ payUrlForPin: (p: string) => `https://inboxs.ir/p/${p}` }))
+const slotActiveBooking = vi.fn(() => null)
 vi.mock('../../utils/reservations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/reservations')>()
-  return { ...actual, slotActiveBooking: () => null }
+  return { ...actual, slotActiveBooking: (...a: unknown[]) => slotActiveBooking(...a) }
 })
 vi.mock('../../utils/onlinePaymentHold', () => ({ releaseExpiredOnlinePaymentHolds: vi.fn() }))
 vi.mock('../../utils/settlement', () => ({ clawbackOwnerForPayment: vi.fn(), creditOwnerForPaidPayment: vi.fn() }))
@@ -136,6 +144,7 @@ function event(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  slotActiveBooking.mockReturnValue(null)
   ensureDesk.mockResolvedValue(null)
   txCreate.mockResolvedValue({ id: 'booking-ib119', userId: null })
   notifyBookingConfirmed.mockResolvedValue(undefined)
@@ -173,6 +182,25 @@ describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
     expect(notifyBookingPaid).not.toHaveBeenCalled()
     expect(notifyBookingConfirmed).not.toHaveBeenCalled()
     expect(notifyOwnerBookingPaid).not.toHaveBeenCalled()
+  })
+
+  it('mark-paid without phone: notifyBookingPaid runs with skipGuest (admin SMS)', async () => {
+    slotActiveBooking.mockReturnValue({
+      id: 'booking-existing',
+      userId: null,
+      guestMobile: null,
+      guestName: 'میهمان',
+      paymentMethod: 'CASH',
+      paymentStatus: 'PAY_AT_CLUB',
+      payment: { id: 'pay-existing', status: 'PAY_AT_CLUB', method: 'CASH', amount: 400_000 },
+      user: null,
+    } as never)
+    await reservePost(event({ guestMobile: '', paymentStatus: 'PAID' }))
+    expect(notifyBookingConfirmed).not.toHaveBeenCalled()
+    expect(notifyBookingPaid).toHaveBeenCalledTimes(1)
+    const paid = notifyBookingPaid.mock.calls[0]![0] as { skipGuest: boolean, phone: string | null }
+    expect(paid.skipGuest).toBe(true)
+    expect(notifyOwnerBookingPaid).toHaveBeenCalledTimes(1)
   })
 
   it('unpaid desk: pay-link path, guest not skipped when mobile present', async () => {

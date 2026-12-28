@@ -3038,7 +3038,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
     let payLinkSmsAutoAttempted = false
     for (const group of groups.values()) {
       const range = bookingTimeRange(group)
-      let deskGroupPrimaryBookingId: string | undefined
+      const deskNotifyBookingIds: string[] = []
       for (let i = 0; i < group.length; i++) {
         const slot = group[i]!
         const isLast = i === group.length - 1
@@ -3046,7 +3046,6 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
           payUrl?: string
           payPin?: string
           bookingId?: string
-          deskGroupPrimaryBookingId?: string
           guestPayLinkSmsAutoSent?: boolean
           guestPayLinkSmsAttempted?: boolean
         }>('/api/owner/reserve', {
@@ -3068,15 +3067,14 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
             complimentary: activePanel.value === 'payConfirm' && deskPayMode.value === 'complimentary',
             displayStatus: slot.displayStatus === 'FREE' ? 'RESERVED' : reserveDisplayStatus(),
             coachId: resolveReserveCoachId(),
-            deskGroupSize: group.length > 1 ? group.length : undefined,
-            deskGroupPrimaryBookingId: group.length > 1 ? deskGroupPrimaryBookingId : undefined,
+            deskNotifyBookingIds: group.length > 1 && isLast ? [...deskNotifyBookingIds] : undefined,
             skipNotify: !isLast,
             notifyStartTime: range.startTime,
             notifyEndTime: range.endTime,
           },
         })
-        if (group.length > 1 && !deskGroupPrimaryBookingId && result.bookingId) {
-          deskGroupPrimaryBookingId = result.deskGroupPrimaryBookingId || result.bookingId
+        if (result.bookingId) {
+          deskNotifyBookingIds.push(result.bookingId)
         }
         if (result.guestPayLinkSmsAttempted) {
           payLinkSmsAutoAttempted = true
@@ -3307,16 +3305,24 @@ async function doMarkPaid() {
   actionError.value = ''
   try {
     const range = bookingTimeRange(targets)
+    const deskNotifyBookingIds = targets
+      .map((s) => activeBooking(s)?.id)
+      .filter((id): id is string => Boolean(id))
     for (let i = 0; i < targets.length; i++) {
       const slot = targets[i]!
       const isLast = i === targets.length - 1
       await $fetch('/api/owner/reserve', {
         method: 'POST',
-        body: deskCashPaymentBody(slot, 'PAID', {
-          skipNotify: !isLast,
-          notifyStartTime: range.startTime,
-          notifyEndTime: range.endTime,
-        }),
+        body: {
+          ...deskCashPaymentBody(slot, 'PAID', {
+            skipNotify: !isLast,
+            notifyStartTime: range.startTime,
+            notifyEndTime: range.endTime,
+          }),
+          deskNotifyBookingIds: deskNotifyBookingIds.length > 1 && isLast
+            ? deskNotifyBookingIds
+            : undefined,
+        },
       })
     }
     await refreshDeskPaymentSheet('PAID')
