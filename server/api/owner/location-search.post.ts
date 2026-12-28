@@ -42,7 +42,7 @@ async function requestNominatim(url: URL): Promise<Response> {
     nextNominatimRequestAt = Date.now() + MIN_REQUEST_INTERVAL_MS
     return fetch(url, {
       headers: {
-        'user-agent': 'Inbox club location picker (https://inboxs.ir)',
+        'user-agent': 'Inboxs club location picker (https://inboxs.ir)',
         'accept-language': 'fa,en',
         accept: 'application/json',
       },

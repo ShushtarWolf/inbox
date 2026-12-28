@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { buildBrandJsonLdGraph } from './brandJsonLd.ts'
 
 describe('buildBrandJsonLdGraph', () => {
-  it('grounds اینباکس / Inbox to https://inboxs.ir with verified Instagram sameAs only', () => {
+  it('grounds اینباکس / Inboxs to https://inboxs.ir with verified Instagram sameAs only', () => {
     const graph = buildBrandJsonLdGraph({
       siteUrl: 'https://inboxs.ir/',
-      description: 'اینباکس (Inbox) فقط روی https://inboxs.ir — رزرو آنلاین پدل و تنیس.',
+      description: 'اینباکس (Inboxs) فقط روی https://inboxs.ir — رزرو آنلاین پدل و تنیس.',
       appOfferDescription: 'رزرو آنلاین زمین پدل و تنیس',
     })
 
@@ -14,7 +14,7 @@ describe('buildBrandJsonLdGraph', () => {
 
     expect(org['@type']).toBe('Organization')
     expect(org.name).toBe('اینباکس')
-    expect(org.alternateName).toEqual(['Inbox', 'inbox', 'inboxs'])
+    expect(org.alternateName).toEqual(['Inboxs', 'inboxs', 'Inbox', 'inbox'])
     expect(org.url).toBe('https://inboxs.ir')
     expect(org.sameAs).toEqual(['https://www.instagram.com/inboxs.ir'])
     expect(org).not.toHaveProperty('aggregateRating')

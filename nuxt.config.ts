@@ -6,7 +6,7 @@ import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
-const PWA_RESET_VERSION = '62'
+const PWA_RESET_VERSION = '63'
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -62,7 +62,7 @@ export default defineNuxtConfig({
     /** Ball-in-box splash until Vue hydrates (matches AppInboxLoader / inbox-loader.svg). */
     spaLoadingTemplate: true,
     head: {
-      title: 'inbox',
+      title: 'inboxs',
       script: [
         {
           key: 'inbox-pwa-reset',
@@ -97,9 +97,9 @@ export default defineNuxtConfig({
         { name: 'description', content: 'با اینباکس زمین پدل و تنیس را در تهران و ایران آنلاین رزرو کنید؛ سانس‌های آزاد باشگاه‌ها را ببینید و سریع رزرو ثبت کنید.' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
-        { name: 'apple-mobile-web-app-title', content: 'inbox' },
+        { name: 'apple-mobile-web-app-title', content: 'inboxs' },
         { name: 'mobile-web-app-capable', content: 'yes' },
-        { property: 'og:site_name', content: 'inbox' },
+        { property: 'og:site_name', content: 'inboxs' },
         { property: 'og:locale', content: 'fa_IR' },
         { property: 'og:type', content: 'website' },
         ...(siteUrl
@@ -163,9 +163,9 @@ export default defineNuxtConfig({
     // PWA stays off unless NUXT_PUBLIC_ENABLE_PWA=true; FA copy ready when enabled.
     manifest: {
       id: '/',
-      name: 'inbox — رزرو زمین',
-      short_name: 'inbox',
-      description: 'پدل و تنیس — رزرو زمین و باشگاه در inbox',
+      name: 'inboxs — رزرو زمین',
+      short_name: 'inboxs',
+      description: 'پدل و تنیس — رزرو زمین و باشگاه در inboxs',
       lang: 'fa',
       dir: 'rtl',
       theme_color: '#C41E1E',
