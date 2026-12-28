@@ -1,35 +1,19 @@
 import { expect, test } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { PNG } from 'pngjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const shotDir = process.env.IB117_SHOT_DIR || '/opt/cursor/artifacts'
+
+/** Pre–#346 (d352a1c2) lockup PNG — logo must stay until designer approves Inboxs mark. */
+const ORIGINAL_LOCKUP_PNG_SHA256 = '949b26eee456d8dad97ec6b184d66986747375759b624a9322521e658b25bda4'
 
 const viewports = [
   { name: 'mobile', width: 390, height: 844 },
   { name: 'desktop', width: 1366, height: 768 },
 ] as const
-
-function assertPngHasTransparency(pngBytes: Buffer, label: string) {
-  const png = PNG.sync.read(pngBytes)
-  expect(png.colorType, `${label}: expected RGBA color type`).toBe(6)
-  let transparentSamples = 0
-  for (let y = 0; y < png.height; y += 2) {
-    for (let x = 0; x < png.width; x += 2) {
-      const idx = (png.width * y + x) * 4
-      if (png.data[idx + 3] < 250) transparentSamples++
-    }
-  }
-  expect(transparentSamples, `${label}: expected transparent pixels in logo PNG`).toBeGreaterThan(50)
-}
-
-function embeddedPngFromSvg(svg: string): Buffer {
-  const match = svg.match(/base64,([A-Za-z0-9+/=]+)/)
-  expect(match, 'SVG should embed base64 PNG').toBeTruthy()
-  return Buffer.from(match![1], 'base64')
-}
 
 async function gotoHomeReady(page: import('@playwright/test').Page) {
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
@@ -38,14 +22,14 @@ async function gotoHomeReady(page: import('@playwright/test').Page) {
 
 test.describe.configure({ mode: 'serial' })
 
-test('IB-117 lockup PNG and embedded asset have transparency', () => {
+test('IB-117 lockup still uses pre-#346 logo asset (name is Inboxs elsewhere)', () => {
   const pngPath = join(repoRoot, 'public/brand/inbox-logo-lockup.png')
   const svgPath = join(repoRoot, 'public/brand/inbox-logo-lockup.svg')
-  assertPngHasTransparency(readFileSync(pngPath), 'lockup.png')
+  const pngSha = createHash('sha256').update(readFileSync(pngPath)).digest('hex')
+  expect(pngSha, 'lockup PNG must match pre-#346 bytes').toBe(ORIGINAL_LOCKUP_PNG_SHA256)
   const svg = readFileSync(svgPath, 'utf8')
-  expect(svg).toMatch(/aria-label="Inboxs"/)
-  expect(svg).not.toMatch(/aria-label="inbox"/i)
-  assertPngHasTransparency(embeddedPngFromSvg(svg), 'embedded svg png')
+  expect(svg, 'SVG lockup is the original inbox mark+wordmark embed').toMatch(/aria-label="inbox"/)
+  expect(svg).not.toMatch(/aria-label="Inboxs"/)
 })
 
 for (const viewport of viewports) {

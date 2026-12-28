@@ -33,7 +33,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-111 | `owner-season-reserve-layout-ib111.spec.ts` | Season reserve wizard mobile/desktop layout (header, delete, footer) |
 | IB-111 | `owner-walk-in-keyboard-ib111.spec.ts` | Walk-in sheet keyboard layout + guest autocomplete dedupe |
 | IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
-| IB-117 | `brand-inboxs-ib117.spec.ts` | Public home hero + header lockup show Inboxs (mobile + desktop) |
+| IB-117 | `brand-inboxs-ib117.spec.ts` | Public home hero Inboxs + header lockup; logo asset pinned to pre-#346 until design approves (mobile + desktop) |
 | IB-120 | `ib-120-bottom-nav-stable.spec.ts` | Six-tab public bottom bar stable (390/360 + desktop top bar); tap home→clubs→athlete hub |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
