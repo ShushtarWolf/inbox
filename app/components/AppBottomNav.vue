@@ -6,12 +6,16 @@ const NuxtLink = resolveComponent('NuxtLink')
 
 const props = withDefaults(defineProps<{
   items: NavItem[]
+  /** Ignored on phone (≤430): bottom bar always spans the viewport width. */
   maxWidthClass?: string
   dark?: boolean
   landmarkLabel?: string
+  /** Admin ops: pan when more than five tabs. Product nav never scrolls. */
+  overflowScroll?: boolean
 }>(), {
   maxWidthClass: 'max-w-lg',
   dark: false,
+  overflowScroll: false,
 })
 
 const { t } = useI18n()
@@ -21,17 +25,22 @@ const navAriaLabel = computed(() => props.landmarkLabel ?? t('nav.landmarkBottom
 
 const linkItems = computed(() => props.items.filter((item) => !item.action))
 
-/** Six+ ops tabs (admin) need horizontal pan; public product nav stays a full-width grid through five tabs. */
-const scrollLayout = computed(() => props.items.length > 5)
+/** Admin console only — product nav uses equal-width grid (through six public tabs). */
+const scrollLayout = computed(() => props.overflowScroll && props.items.length > 5)
 
-const fiveColumnGrid = computed(() => !scrollLayout.value && props.items.length === 5)
+/** Five–six FA labels on ~360–390px: smaller type, two lines, full-width grid (no horizontal scroll). */
+const compactGrid = computed(() => !scrollLayout.value && props.items.length >= 5)
 
 const columnsClass = computed(() => {
-  if (props.items.length <= 3) return 'grid-cols-3'
-  if (props.items.length === 4) return 'grid-cols-4'
-  if (props.items.length === 5) return 'grid-cols-5'
+  const n = props.items.length
+  if (n <= 3) return 'grid-cols-3'
+  if (n === 4) return 'grid-cols-4'
+  if (n === 5) return 'grid-cols-5'
+  if (n === 6) return 'grid-cols-6'
   return ''
 })
+
+const iconSize = computed(() => (compactGrid.value ? 'sm' : 'md'))
 
 const navEl = ref<HTMLElement | null>(null)
 
@@ -66,7 +75,7 @@ watch(
   <nav
     ref="navEl"
     :aria-label="navAriaLabel"
-    class="fixed inset-x-0 bottom-0 z-50 border-t pb-[var(--sz-safe-bottom)] shadow-venus-sm"
+    class="fixed inset-x-0 bottom-0 z-50 border-t pb-[var(--sz-safe-bottom)] shadow-venus-sm min-h-[calc(var(--sz-tab-bar-height)+var(--sz-safe-bottom))]"
     :class="[
       'min-[431px]:hidden',
       dark ? 'border-white/10 bg-brand-primary-dark' : 'border-brand-gray-200 bg-white',
@@ -79,7 +88,7 @@ watch(
       :class="
         scrollLayout
           ? 'inline-flex w-max min-w-full flex-nowrap px-3'
-          : ['mx-auto grid min-h-16 w-full', maxWidthClass, columnsClass]
+          : ['grid h-[var(--sz-tab-bar-height)] w-full max-w-none', columnsClass]
       "
     >
       <component
@@ -88,12 +97,12 @@ watch(
         :key="item.to + item.label"
         v-bind="item.action ? { type: 'button' } : { to: item.to }"
         :aria-current="item.action ? undefined : primaryNavAriaCurrent(isActive(item.to), false)"
-        class="relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 py-3 text-center font-medium leading-tight transition-colors"
+        class="relative flex h-full min-h-0 cursor-pointer flex-col items-center justify-center gap-0.5 py-1.5 text-center font-medium leading-tight transition-colors"
         :class="[
           scrollLayout
             ? 'min-w-[5.25rem] w-max max-w-none shrink-0 flex-none whitespace-nowrap px-3 text-xs'
-            : fiveColumnGrid
-              ? 'min-w-0 px-1 text-[10px]'
+            : compactGrid
+              ? 'min-w-0 px-0.5 text-[9px] leading-snug'
               : 'px-2 text-xs',
           !item.action && isActive(item.to)
             ? (dark ? 'text-brand-gold' : 'text-brand-primary')
@@ -104,11 +113,11 @@ watch(
         <span
           v-if="!item.action && isActive(item.to) && !dark"
           class="absolute top-0 h-0.5 bg-brand-primary"
-          :class="fiveColumnGrid ? 'inset-x-1' : 'inset-x-4'"
+          :class="compactGrid ? 'inset-x-0.5' : 'inset-x-4'"
           aria-hidden="true"
         />
-        <AppIcon :name="item.icon || 'circle'" size="md" :filled="!item.action && isActive(item.to)" />
-        <span class="w-full min-w-0" :class="fiveColumnGrid ? 'line-clamp-2' : ''">{{ item.label }}</span>
+        <AppIcon :name="item.icon || 'circle'" :size="iconSize" :filled="!item.action && isActive(item.to)" />
+        <span class="w-full min-w-0 hyphens-none" :class="compactGrid ? 'line-clamp-2' : ''">{{ item.label }}</span>
         <span v-if="item.badge" class="absolute end-2 top-2 bg-brand-primary px-1 text-[9px] font-medium text-white" style="border-radius: var(--sz-canva-radius);">{{ item.badge }}</span>
       </component>
     </div>

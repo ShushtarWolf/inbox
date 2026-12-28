@@ -1,5 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { loginAthleteViaApi } from './helpers/phone-otp.ts'
+
+/** Matches production inboxs.ir: coach + competitions tabs on public nav. */
+const LIVE_PUBLIC_BOTTOM_NAV_ITEMS = 6
 
 type BottomNavMetrics = {
   height: number
@@ -8,81 +11,110 @@ type BottomNavMetrics = {
   clippedLabels: string[]
 }
 
-async function bottomNavMetrics(page: Page): Promise<BottomNavMetrics | null> {
-  return page.evaluate(() => {
-    const nav = document.querySelector('nav[aria-label="ناوبری اصلی پایین"]')
-    if (!nav) return null
-    const items = [...nav.querySelectorAll('a, button')].map((el) => {
-      const rect = el.getBoundingClientRect()
-      const label = (el.textContent || '').trim()
+function bottomNav(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'ناوبری اصلی پایین' })
+}
+
+async function readBottomNavMetrics(page: Page): Promise<BottomNavMetrics> {
+  const nav = bottomNav(page)
+  await expect(nav, 'bottom nav must be visible on signed-in phone routes').toBeVisible({ timeout: 30_000 })
+  return nav.evaluate((el) => {
+    const items = [...el.querySelectorAll('a, button')].map((item) => {
+      const rect = item.getBoundingClientRect()
+      const label = (item.textContent || '').trim()
       const clipped = rect.left < -1 || rect.right > window.innerWidth + 1
       return { label, clipped }
     })
     return {
-      height: Math.round(nav.getBoundingClientRect().height),
-      scrollMode: !!nav.querySelector('.inline-flex'),
+      height: Math.round(el.getBoundingClientRect().height),
+      scrollMode: !!el.querySelector('.inline-flex'),
       itemCount: items.length,
       clippedLabels: items.filter((i) => i.clipped).map((i) => i.label),
     }
   })
 }
 
-async function topNavHeight(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const nav = document.querySelector('nav[aria-label="ناوبری اصلی بالا"]')
-    return nav ? Math.round(nav.getBoundingClientRect().height) : 0
+async function attachNavScreenshot(page: Page, testInfo: TestInfo, name: string) {
+  const nav = bottomNav(page)
+  await expect(nav).toBeVisible()
+  const box = await nav.boundingBox()
+  if (!box) throw new Error('bottom nav bounding box missing')
+  await testInfo.attach(name, {
+    body: await page.screenshot({
+      clip: { x: box.x, y: box.y, width: box.width, height: box.height },
+    }),
+    contentType: 'image/png',
   })
 }
 
-const viewports = [
-  { label: 'mobile', width: 390, height: 844 },
-  { label: 'desktop', width: 1366, height: 768 },
-] as const
+async function assertPublicProductNav(metrics: BottomNavMetrics, width: number) {
+  expect(
+    metrics.itemCount,
+    'IB-120 needs PILOT_NO_COACH=false and COMPETITIONS_ENABLED=true (see ci.yml e2e env)',
+  ).toBe(LIVE_PUBLIC_BOTTOM_NAV_ITEMS)
+  expect(metrics.scrollMode, `public nav must not scroll at ${width}px`).toBe(false)
+  expect(metrics.clippedLabels, `tabs must not clip at ${width}px`).toEqual([])
+}
+
+async function topNavHeight(page: Page): Promise<number> {
+  const topNav = page.getByRole('navigation', { name: 'ناوبری اصلی بالا' })
+  await expect(topNav).toBeVisible({ timeout: 30_000 })
+  return topNav.evaluate((el) => Math.round(el.getBoundingClientRect().height))
+}
+
+const mobileWidths = [390, 360] as const
 
 test.describe('IB-120 bottom nav stability', () => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
 
-  test('home → clubs: stable bar on mobile and desktop top bar', async ({ page }) => {
+  test('tap home → clubs → greeting hub: stable chrome at live six-tab config', async ({ page }, testInfo) => {
     await loginAthleteViaApi(page)
 
-    for (const vp of viewports) {
-      await page.setViewportSize({ width: vp.width, height: vp.height })
+    let publicBarHeight = 0
+
+    for (const width of mobileWidths) {
+      await page.setViewportSize({ width, height: 844 })
 
       await page.goto('/')
       await expect(page.locator('.home-m3')).toBeVisible({ timeout: 60_000 })
+      const home = await readBottomNavMetrics(page)
+      await assertPublicProductNav(home, width)
+      publicBarHeight = home.height
 
-      const homeBottom = vp.label === 'mobile' ? await bottomNavMetrics(page) : null
-      const homeTop = vp.label === 'desktop' ? await topNavHeight(page) : 0
-      if (vp.label === 'mobile') {
-        await page.screenshot({ path: '/opt/cursor/artifacts/ib-120-before-home-mobile.png', fullPage: false })
-      }
-
-      await page.goto('/clubs')
+      await bottomNav(page).getByRole('link', { name: 'باشگاه‌ها', exact: true }).click()
+      await expect(page).toHaveURL(/\/clubs/)
       await expect(page.locator('.canva-clubs-chip-row, .canva-clubs-section-head').first()).toBeVisible({
         timeout: 60_000,
       })
 
-      const clubsBottom = vp.label === 'mobile' ? await bottomNavMetrics(page) : null
-      const clubsTop = vp.label === 'desktop' ? await topNavHeight(page) : 0
-      if (vp.label === 'mobile') {
-        await page.screenshot({ path: '/opt/cursor/artifacts/ib-120-after-clubs-mobile.png', fullPage: false })
-      } else {
-        await page.screenshot({ path: '/opt/cursor/artifacts/ib-120-desktop-clubs.png', fullPage: false })
+      const clubs = await readBottomNavMetrics(page)
+      await assertPublicProductNav(clubs, width)
+      expect(Math.abs(clubs.height - publicBarHeight)).toBeLessThanOrEqual(2)
+
+      if (width === 390) {
+        await attachNavScreenshot(page, testInfo, `ib-120-six-tab-clubs-${width}px`)
       }
 
-      if (vp.label === 'mobile' && homeBottom && clubsBottom) {
-        expect(homeBottom.itemCount).toBeGreaterThanOrEqual(4)
-        expect(clubsBottom.itemCount).toBe(homeBottom.itemCount)
-        expect(clubsBottom.scrollMode).toBe(homeBottom.scrollMode)
-        expect(Math.abs(clubsBottom.height - homeBottom.height)).toBeLessThanOrEqual(2)
-        expect(clubsBottom.scrollMode).toBe(false)
-        expect(clubsBottom.clippedLabels).toEqual([])
-      }
+      await page.goto('/')
+      await expect(page.locator('.home-m3')).toBeVisible({ timeout: 60_000 })
+      await page.locator('.canva-home-login').first().click()
+      await expect(page).toHaveURL(/\/athlete(\/home)?\/?$/, { timeout: 60_000 })
 
-      if (vp.label === 'desktop') {
-        expect(homeTop).toBeGreaterThan(0)
-        expect(clubsTop).toBe(homeTop)
-      }
+      const athlete = await readBottomNavMetrics(page)
+      expect(athlete.scrollMode).toBe(false)
+      expect(athlete.clippedLabels).toEqual([])
+      expect(Math.abs(athlete.height - publicBarHeight)).toBeLessThanOrEqual(2)
     }
+
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto('/')
+    await expect(page.locator('.home-m3')).toBeVisible({ timeout: 60_000 })
+    const homeTop = await topNavHeight(page)
+    await page.goto('/clubs')
+    await expect(page.locator('.canva-clubs-chip-row, .canva-clubs-section-head').first()).toBeVisible({
+      timeout: 60_000,
+    })
+    const clubsTop = await topNavHeight(page)
+    expect(clubsTop).toBe(homeTop)
   })
 })
