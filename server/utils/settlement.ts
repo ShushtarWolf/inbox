@@ -35,6 +35,7 @@ import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { ensureGiftVoucherMarketingLedger, finalizeGiftVoucherForPaidPayment } from './giftVouchers'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { openMatchSettlementIdempotencyKey } from '#shared/openMatch.ts'
 
@@ -799,6 +800,7 @@ export async function creditOwnerForPaidPayment(
   if (!payment || payment.status !== 'PAID' || payment.purpose === 'topup') {
     return { credited: false as const, reason: 'not_paid_booking' as const }
   }
+  const giftFinalize = await finalizeGiftVoucherForPaidPayment(paymentId, db)
   // Athlete open-match shares settle once on match confirm (see settleOpenMatchOnConfirm).
   if (payment.purpose === 'open_match') {
     const meta = parsePaymentMetadata(payment.metadataJson)
@@ -900,7 +902,11 @@ export async function creditOwnerForPaidPayment(
         clubCoachCourtCommissionBps: club?.coachCourtCommissionBps,
       })
     : resolveClubCommissionBps(club?.commissionBps, platformCommissionBps)
-  const split = splitSettlement(payment.amount, bps)
+  const athletePaid = Math.max(0, Math.floor(Number(payment.amount) || 0))
+  const giftVoucherAmount = giftFinalize.finalized ? giftFinalize.giftAmountToman : 0
+  const giftVoucherId = giftFinalize.finalized ? giftFinalize.giftVoucherId : ''
+  const settlementGross = athletePaid + giftVoucherAmount
+  const split = splitSettlement(settlementGross, bps)
   const lockUntilClass = Boolean(resolved.classDate)
 
   const run = async (tx: Prisma.TransactionClient) => {
@@ -928,6 +934,21 @@ export async function creditOwnerForPaidPayment(
         note: `Settlement net (commission ${split.commission})`,
         locked: lockUntilClass,
       }, tx)
+    }
+
+    if (giftFinalize.finalized && giftVoucherId && giftVoucherAmount > 0) {
+      const code = await tx.giftVoucherCode.findUnique({
+        where: { id: giftVoucherId },
+        select: { id: true, campaignId: true, status: true, redeemedPaymentId: true },
+      })
+      if (code?.status === 'REDEEMED' && code.redeemedPaymentId === paymentId) {
+        await ensureGiftVoucherMarketingLedger(tx, {
+          giftVoucherCodeId: code.id,
+          paymentId,
+          campaignId: code.campaignId,
+          amountToman: giftVoucherAmount,
+        })
+      }
     }
 
     return { credited: true as const, reason: 'ok' as const, entry, split, payee: 'club' as const }

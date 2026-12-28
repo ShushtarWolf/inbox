@@ -126,6 +126,7 @@ export function useCourtBooking() {
     equipmentIds?: string[]
     equipmentQuantities?: Record<string, number>
     discountCode?: string
+    giftVoucherCode?: string
     returnTo?: string
     date?: string
     courtId?: string
@@ -174,6 +175,7 @@ export function useCourtBooking() {
             ? opts.equipmentQuantities
             : undefined,
           discountCode: opts.discountCode || undefined,
+          giftVoucherCode: opts.giftVoucherCode || undefined,
           payAtClub: opts.payAtClub === true ? true : undefined,
           marketingLinkId: readStoredMarketingLinkId() || undefined,
         },

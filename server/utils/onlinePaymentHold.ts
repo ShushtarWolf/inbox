@@ -84,6 +84,8 @@ async function releaseOneOnlineHold(
     })
     const { releaseSplitWalletDebit } = await import('./splitPayWallet')
     await releaseSplitWalletDebit(booking.payment.id, db)
+    const { releaseGiftVoucherReservationForPayment } = await import('./giftVouchers')
+    await releaseGiftVoucherReservationForPayment(booking.payment.id, db)
   }
 
   await db.reservationEvent.create({
