@@ -43,4 +43,13 @@ describe('modalBodyLock', () => {
     expect(document.body.style.position).toBe('')
     expect(document.documentElement.hasAttribute('data-app-modal-scroll-lock')).toBe(false)
   })
+
+  it('reconcileModalBodyLockWithDom clears orphan body pin when lockCount is already zero', () => {
+    document.body.style.position = 'fixed'
+    document.body.style.top = '-40px'
+    document.documentElement.setAttribute('data-app-modal-scroll-lock', '')
+    reconcileModalBodyLockWithDom()
+    expect(document.body.style.position).toBe('')
+    expect(document.documentElement.hasAttribute('data-app-modal-scroll-lock')).toBe(false)
+  })
 })

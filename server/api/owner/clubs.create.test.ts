@@ -28,7 +28,7 @@ vi.stubGlobal('prisma', {
   staffMembership: {
     findFirst: (...args: unknown[]) => prismaStaffFindFirst(...args),
     findMany: async () => [
-      { club: { id: 'club-1', status: 'ACTIVE' }, isPrimary: true },
+      { club: { status: 'ACTIVE' }, isPrimary: true },
     ],
   },
   $transaction: (fn: (tx: unknown) => Promise<unknown>) => prismaTransaction(fn),

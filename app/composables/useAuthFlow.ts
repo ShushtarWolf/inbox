@@ -1,3 +1,5 @@
+import { scheduleModalBodyLockReconcile } from '~/utils/modalBodyLock.ts'
+
 export type AuthFlowStep =
   | 'closed'
   | 'gate'
@@ -17,8 +19,6 @@ export type AuthWelcomeVariant = 'athlete' | 'coach' | 'owner' | 'login'
 function defaultAuthChannel(_smsLive?: boolean): AuthFlowChannel {
   return 'otp'
 }
-
-import { reconcileModalBodyLockWithDom } from '~/utils/modalBodyLock.ts'
 
 export function useAuthFlow() {
   const open = useState('auth-flow-open', () => false)
@@ -84,7 +84,7 @@ export function useAuthFlow() {
     summary.value = ''
     pendingRedirect.value = ''
     if (import.meta.client) {
-      nextTick(() => reconcileModalBodyLockWithDom())
+      scheduleModalBodyLockReconcile()
     }
   }
 

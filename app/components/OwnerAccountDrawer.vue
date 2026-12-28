@@ -380,7 +380,7 @@ onUnmounted(() => {
               @touchstart.stop="onClubControlPointerDown"
               @change="onClubSelectChange(($event.target as HTMLSelectElement).value)"
             >
-              <option v-for="item in memberships" :key="item.club?.id" :value="item.club?.id">
+              <option v-for="item in memberships" :key="item.club.id" :value="item.club.id">
                 {{ localizedField(item.club, 'nameFa', 'nameEn') }}
               </option>
             </select>

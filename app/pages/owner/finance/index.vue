@@ -265,7 +265,7 @@ async function ackDeskCashReturn(paymentId: string) {
 
 const activeMembership = computed(() => {
   const memberships = user.value?.memberships || []
-  return memberships.find((item) => item.club?.id === selectedClubId.value) || memberships[0]
+  return memberships.find((item) => item.club.id === selectedClubId.value) || memberships[0]
 })
 const permissions = computed(() => parsePermissions(activeMembership.value?.permissionsJson))
 const isOwner = computed(() => activeMembership.value?.role === 'OWNER')

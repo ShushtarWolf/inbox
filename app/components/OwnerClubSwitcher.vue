@@ -30,7 +30,7 @@ const {
         :disabled="switching"
         @change="onSelectChange(($event.target as HTMLSelectElement).value)"
       >
-        <option v-for="item in memberships" :key="item.club?.id" :value="item.club?.id">
+        <option v-for="item in memberships" :key="item.club.id" :value="item.club.id">
           {{ clubOptionLabel(item) }}
         </option>
       </select>

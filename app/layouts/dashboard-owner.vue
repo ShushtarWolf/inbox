@@ -7,7 +7,7 @@ import {
   type OwnerNavFlags,
 } from '#shared/ownerMoreNav.ts'
 import { pickDefaultOwnerClubId } from '#shared/ownerClubSelection.ts'
-import { reconcileModalBodyLockWithDom } from '~/utils/modalBodyLock.ts'
+import { scheduleModalBodyLockReconcile } from '~/utils/modalBodyLock.ts'
 
 const { activeMembership } = useActiveOwnerMembership()
 
@@ -74,7 +74,7 @@ watchEffect(() => {
   const next = pickDefaultOwnerClubId(memberships.value, selectedClubId.value)
   if (!selectedClubId.value && next) {
     selectedClubId.value = next
-  } else if (selectedClubId.value && !memberships.value.some((m) => m.club?.id === selectedClubId.value) && next) {
+  } else if (selectedClubId.value && !memberships.value.some((m) => m.club.id === selectedClubId.value) && next) {
     selectedClubId.value = next
   }
 })
@@ -103,7 +103,7 @@ function closeMore() {
 useOwnerMembershipRefresh()
 onMounted(() => {
   fetchAuth()
-  reconcileModalBodyLockWithDom()
+  scheduleModalBodyLockReconcile()
 })
 
 const activeClubStatus = computed(() => activeMembership.value?.club?.status || null)

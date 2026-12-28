@@ -54,11 +54,7 @@ export function usePlatformRoles() {
   const ownerClubStatus = computed(() => {
     const memberships = user.value?.memberships || []
     if (!memberships.length) return null
-    try {
-      return pickOwnerMembershipForDeskUi(memberships, selectedClubId.value).club?.status || null
-    } catch {
-      return null
-    }
+    return pickOwnerMembershipForDeskUi(memberships, selectedClubId.value).club?.status || null
   })
 
   function roleCardState(role: PlatformRole): 'live' | 'pending' | 'missing' {

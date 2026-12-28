@@ -629,7 +629,7 @@ const { user } = useAuth()
 const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
 const clubCalendarTitle = computed(() => {
   const memberships = user.value?.memberships || []
-  const membership = memberships.find((m) => m.club?.id === selectedClubId.value) || memberships[0]
+  const membership = memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]
   if (membership?.club) return localizedField(membership.club, 'nameFa', 'nameEn')
   return t('owner.calendar')
 })
@@ -653,7 +653,7 @@ useAsciiDigits(deskPercentInput)
 const deskPayMode = ref<'cash' | 'unpaid' | 'complimentary'>('cash')
 /** Owner hero must show the active club's own cover; Canva stock photos are placeholders. */
 const clubHeroImage = computed(() => {
-  const membership = ownerMemberships.value.find((m) => m.club?.id === selectedClubId.value) || ownerMemberships.value[0]
+  const membership = ownerMemberships.value.find((m) => m.club.id === selectedClubId.value) || ownerMemberships.value[0]
   const raw = membership?.club?.image || '/hero/tennis-court.jpg'
   return raw.replace(/^\/uploads\/uploads\//, '/uploads/')
 })
@@ -4731,7 +4731,7 @@ onMounted(() => {
           :disabled="clubSwitching"
           @change="onSelectChange(($event.target as HTMLSelectElement).value)"
         >
-          <option v-for="item in ownerMemberships" :key="item.club?.id" :value="item.club?.id">
+          <option v-for="item in ownerMemberships" :key="item.club.id" :value="item.club.id">
             {{ clubOptionLabel(item) }}
           </option>
         </select>

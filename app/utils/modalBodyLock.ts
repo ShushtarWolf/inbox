@@ -1,3 +1,5 @@
+import { nextTick } from 'vue'
+
 /**
  * Nested AppModal instances share one body scroll lock.
  * Clearing overflow when an inner sheet closes must not unlock while an outer modal is still open
@@ -12,11 +14,36 @@ let bodyStyleSnapshot: {
   position: string
   top: string
   left: string
-  right: string
   width: string
   overflow: string
 } | null = null
 let htmlOverflowSnapshot = ''
+
+function hasModalOverlayInDom(): boolean {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay]'))
+}
+
+function isBodyPinned(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.body.style.position === 'fixed'
+    || document.documentElement.hasAttribute('data-app-modal-scroll-lock')
+}
+
+function clearOrphanBodyPin() {
+  const body = document.body
+  const scrollY = savedScrollY || Math.abs(Number.parseInt(body.style.top || '0', 10)) || 0
+  body.style.position = ''
+  body.style.top = ''
+  body.style.left = ''
+  body.style.right = ''
+  body.style.width = ''
+  body.style.overflow = ''
+  document.documentElement.style.overflow = htmlOverflowSnapshot || ''
+  document.documentElement.removeAttribute('data-app-modal-scroll-lock')
+  bodyStyleSnapshot = null
+  window.scrollTo(0, scrollY)
+}
 
 export function acquireModalBodyLock() {
   if (typeof window === 'undefined') return
@@ -68,20 +95,27 @@ export function releaseModalBodyLock() {
 /** Drop orphaned locks when no modal overlay remains (welcome/auth dismissed off-route). */
 export function reconcileModalBodyLockWithDom() {
   if (typeof window === 'undefined') return
-  if (lockCount === 0) return
-  if (document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay]')) return
+  if (hasModalOverlayInDom()) return
+
   while (lockCount > 0) {
     releaseModalBodyLock()
   }
-  if (document.body.style.position === 'fixed') {
-    document.body.style.position = ''
-    document.body.style.top = ''
-    document.body.style.left = ''
-    document.body.style.right = ''
-    document.body.style.width = ''
-    document.body.style.overflow = ''
-    document.documentElement.style.overflow = ''
-    document.documentElement.removeAttribute('data-app-modal-scroll-lock')
-    bodyStyleSnapshot = null
+
+  if (isBodyPinned()) {
+    clearOrphanBodyPin()
   }
+}
+
+/** Run reconcile after AppModal leave transitions (overlay may still be mounted on nextTick). */
+export function scheduleModalBodyLockReconcile() {
+  if (typeof window === 'undefined') return
+  const run = () => reconcileModalBodyLockWithDom()
+  run()
+  nextTick(() => {
+    run()
+    requestAnimationFrame(() => {
+      run()
+      window.setTimeout(run, 280)
+    })
+  })
 }

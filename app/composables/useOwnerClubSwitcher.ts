@@ -29,7 +29,7 @@ export function useOwnerClubSwitcher() {
       const next = pickDefaultOwnerClubId(list, selectedClubId.value)
       if (next && next !== selectedClubId.value && !selectedClubId.value) {
         selectedClubId.value = next
-      } else if (next && selectedClubId.value && !list.some((m) => m.club?.id === selectedClubId.value)) {
+      } else if (next && selectedClubId.value && !list.some((m) => m.club.id === selectedClubId.value)) {
         selectedClubId.value = next
       }
     },
@@ -39,11 +39,7 @@ export function useOwnerClubSwitcher() {
   const activeMembership = computed(() => {
     const list = memberships.value
     if (!list.length) return undefined
-    try {
-      return pickOwnerMembershipForDeskUi(list, selectedClubId.value)
-    } catch {
-      return undefined
-    }
+    return pickOwnerMembershipForDeskUi(list, selectedClubId.value)
   })
 
   function clubStatusLabel(status?: string | null) {

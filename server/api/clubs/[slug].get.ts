@@ -3,7 +3,7 @@ import { clubReviewPublicWhere } from '#shared/clubReview.ts'
 import { parseJsonValue, reviewSummary } from '../../utils/catalog'
 import { parseFacilitiesJson } from '#shared/courtFacilities.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
-import { isOfficialPilotClub, PILOT_CLUB_LAT, PILOT_CLUB_LNG } from '#shared/pilotClub.ts'
+import { PILOT_CLUB_LAT, PILOT_CLUB_LNG, PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
 import { clubCatalogPriceRange } from '#shared/clubReadiness.ts'
 import { sortCourtsByOrdinal } from '#shared/courtDisplay.ts'
 import { PUBLIC_CLUB_SELECT, PUBLIC_REVIEW_SELECT } from '#shared/publicClub.ts'
@@ -64,9 +64,9 @@ export default defineEventHandler(async (event) => {
   const correctedPadel = listOnlyMeta.listOnly && listOnlyMeta.listSportSlug === 'padel'
     && listOnlySportSlug(club.credentialsJson) === 'tennis'
 
-  // Pilot map pin fallback until DB rows are re-synced with lat/lng (incl. club-73e479 slug).
-  const lat = club.lat ?? (isOfficialPilotClub(club) ? PILOT_CLUB_LAT : null)
-  const lng = club.lng ?? (isOfficialPilotClub(club) ? PILOT_CLUB_LNG : null)
+  // Pilot map pin fallback until DB rows are re-synced with lat/lng.
+  const lat = club.lat ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LAT : null)
+  const lng = club.lng ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LNG : null)
 
   const today = todayDateStr()
 

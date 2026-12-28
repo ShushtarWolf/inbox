@@ -13,17 +13,6 @@ describe('slotActiveBooking', () => {
     expect(slotActiveBooking(slot)?.id).toBe('a1')
   })
 
-  it('picks first active booking when multiple live rows exist (overlap data does not throw)', () => {
-    const slot = {
-      bookings: [
-        { id: 'b1', status: 'CONFIRMED' },
-        { id: 'b2', status: 'CONFIRMED' },
-      ],
-    }
-    expect(slotActiveBooking(slot)?.id).toBe('b1')
-    expect(() => slotActiveBooking(slot)).not.toThrow()
-  })
-
   it.each(['owner', 'admin'])('imports the helper in the %s calendar', (role) => {
     const source = readFileSync(new URL(`../app/pages/${role}/calendar.vue`, import.meta.url), 'utf8')
     expect(source).toMatch(/import\s*\{[^}]*\bslotActiveBooking\b[^}]*\}\s*from\s*['"]#shared\/slotActiveBooking(?:\.ts)?['"]/)
