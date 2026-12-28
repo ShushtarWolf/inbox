@@ -37,15 +37,7 @@ import { syncClubContactForBooking } from '../../utils/contactSync'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { resolveDeskPaymentWrite } from '#shared/deskPaidGuard.ts'
 import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountCarry.ts'
-import {
-  assertDeskNotifyBatchAllowed,
-  deskNotifyGroupTotals,
-  deskPayLinkBatchMetaActive,
-  linkDeskUnpaidOnlinePayBatch,
-  resolveDeskNotifyGroupIds,
-  resolveDeskPayLinkBatchIds,
-  unsplitDeskPayLinkBatchPayments,
-} from '../../utils/deskNotifyGroup'
+import { deskPaidNotifyTotals } from '../../utils/deskNotifyGroup'
 import {
   currentTestSmsCapture,
   recordTestSmsSkip,
@@ -53,40 +45,20 @@ import {
   testSmsTraceEnabled,
 } from '../../utils/testSmsTrace'
 
-/** Prefer normalized 09… for SMS; fall back to trimmed raw for storage. */
+/** Valid Iranian mobile for desk guest row + SMS (same rule as pay-link-sms endpoint). */
 function resolveGuestMobile(raw?: string | null) {
   if (!raw?.trim()) return undefined
-  return normalizeIranPhone(raw) || raw.trim()
+  return normalizeIranPhone(raw) || undefined
+}
+
+function deskGuestSmsPhone(guestMobile?: string | null, linkedPhone?: string | null) {
+  return normalizeIranPhone(guestMobile || '') || normalizeIranPhone(linkedPhone || '') || null
 }
 
 async function deskPayLinkFields(bookingId: string, paymentStatus: string) {
   if (!isOnlinePaymentsEnabled() || paymentStatus === 'PAID') return {}
   const payPin = await assignBookingPayPin(bookingId)
   return { payPin, payUrl: payUrlForPin(payPin) }
-}
-
-async function deskNotifyGroupForBooking(opts: {
-  clubId: string
-  bodyIds?: string[]
-  currentBookingId: string
-  guestMobile?: string | null
-  paymentStatus: string
-  preparePayLink: boolean
-}) {
-  const groupIds = resolveDeskNotifyGroupIds(opts.bodyIds, opts.currentBookingId)
-  if (groupIds.length > 1) {
-    await assertDeskNotifyBatchAllowed(opts.clubId, groupIds, { guestMobile: opts.guestMobile })
-    if (
-      opts.preparePayLink
-      && isOnlinePaymentsEnabled()
-      && opts.paymentStatus !== 'PAID'
-    ) {
-      await prisma.$transaction(async (tx) => {
-        await linkDeskUnpaidOnlinePayBatch(tx, groupIds)
-      })
-    }
-  }
-  return deskNotifyGroupTotals(groupIds)
 }
 
 export default defineEventHandler(async (event) => {
@@ -308,18 +280,6 @@ export default defineEventHandler(async (event) => {
       && isPaidPaymentStatus(previousPayment.status),
     )
     await prisma.$transaction(async (tx) => {
-      if (becomingPaid && paymentMethod === 'CASH') {
-        const batchIds = await resolveDeskPayLinkBatchIds(tx, existing.id)
-        if (batchIds.length > 1) {
-          const batchPayments = await tx.payment.findMany({
-            where: { bookingId: { in: batchIds } },
-            select: { metadataJson: true },
-          })
-          if (batchPayments.some((p) => deskPayLinkBatchMetaActive(p.metadataJson))) {
-            await unsplitDeskPayLinkBatchPayments(tx, batchIds)
-          }
-        }
-      }
       if (becomingUnpaid && previousPayment) {
         if (previousPayment.method === 'CASH' && isPaidPaymentStatus(previousPayment.status)) {
           await clawbackOwnerForPayment(previousPayment.id, tx)
@@ -391,23 +351,26 @@ export default defineEventHandler(async (event) => {
       }
       const skipNotify = Boolean(body.skipNotify)
       if (!skipNotify) {
-        const phone = existing.user?.phone || guestMobile || existing.guestMobile
+        const phone = deskGuestSmsPhone(guestMobile || existing.guestMobile, existing.user?.phone)
         const guestName = personNotifyName(guest.guestName, guest.guestFamily)
           || existing.user?.name
           || ''
         const notifyStart = (body.notifyStartTime || slot.startTime).trim()
         const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
-        const group = await deskNotifyGroupForBooking({
-          clubId: club.id,
-          bodyIds: body.deskNotifyBookingIds,
-          currentBookingId: existing.id,
-          guestMobile: guestMobile || existing.guestMobile,
-          paymentStatus,
-          preparePayLink: false,
-        })
+        const group = await deskPaidNotifyTotals(
+          club.id,
+          body.deskNotifyBookingIds,
+          existing.id,
+          guestMobile || existing.guestMobile,
+        )
         const amountPaid = group.amount || paidPayment?.amount || totalAmount
         const smsBookingId = group.smsBookingId || existing.id
-        if (!phone) recordTestSmsSkip({ channel: 'guest', reason: 'no_phone' })
+        if (!phone) {
+          recordTestSmsSkip({
+            channel: 'guest',
+            reason: guestMobile || existing.guestMobile || existing.user?.phone ? 'invalid_phone' : 'no_phone',
+          })
+        }
         await notifyBookingPaid({
           userId: existing.userId,
           email: existing.user?.email,
@@ -510,22 +473,16 @@ export default defineEventHandler(async (event) => {
   await syncClubContactForBooking(createdBooking.id)
 
   const skipNotify = Boolean(body.skipNotify)
-  const notifyPhone = guestMobile || linkedUser?.phone || null
+  const notifyPhone = deskGuestSmsPhone(guestMobile, linkedUser?.phone)
   const skipGuest = !notifyPhone
   const notifyStart = (body.notifyStartTime || slot.startTime).trim()
   const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
   const guestName = personNotifyName(guest.guestName, guest.guestFamily)
-  const preparePayLink = !skipNotify && paymentStatus !== 'PAID'
-  const groupTotals = await deskNotifyGroupForBooking({
-    clubId: club.id,
-    bodyIds: body.deskNotifyBookingIds,
-    currentBookingId: createdBooking.id,
-    guestMobile,
-    paymentStatus,
-    preparePayLink,
-  })
-  const payBookingId = groupTotals.payBookingId || createdBooking.id
-  const payLink = await deskPayLinkFields(payBookingId, paymentStatus)
+  const isPaidCreate = paymentStatus === 'PAID'
+  const groupTotals = isPaidCreate
+    ? await deskPaidNotifyTotals(club.id, body.deskNotifyBookingIds, createdBooking.id, guestMobile)
+    : null
+  const payLink = await deskPayLinkFields(createdBooking.id, paymentStatus)
 
   let payLinkSmsSent = false
   if (skipNotify) {
@@ -538,7 +495,7 @@ export default defineEventHandler(async (event) => {
       kind: 'court' as const,
       clubName: clubNotifyName(club),
       clubId: club.id,
-      bookingId: groupTotals.smsBookingId || createdBooking.id,
+      bookingId: isPaidCreate ? (groupTotals!.smsBookingId || createdBooking.id) : createdBooking.id,
       date: slot.date,
       startTime: notifyStart,
       endTime: notifyEnd,
@@ -549,15 +506,20 @@ export default defineEventHandler(async (event) => {
         startTime: notifyStart,
         endTime: notifyEnd,
       }],
-      paymentPaid: paymentStatus === 'PAID',
+      paymentPaid: isPaidCreate,
       guestName,
-      amountPaid: groupTotals.amount || totalAmount,
+      amountPaid: isPaidCreate ? (groupTotals!.amount || totalAmount) : totalAmount,
       skipGuest,
       payPin: payLink.payPin,
       payUrl: payLink.payUrl,
       ...clubNotifyLocation(club),
     }
-    if (skipGuest) recordTestSmsSkip({ channel: 'guest', reason: 'no_phone' })
+    if (skipGuest) {
+      recordTestSmsSkip({
+        channel: 'guest',
+        reason: guestMobile || linkedUser?.phone ? 'invalid_phone' : 'no_phone',
+      })
+    }
     const confirmResult = await notifyBookingConfirmed(notifyBase)
     payLinkSmsSent = Boolean(confirmResult?.payLinkSmsSent)
     if (paymentStatus === 'PAID') {
@@ -570,14 +532,14 @@ export default defineEventHandler(async (event) => {
         ownerPhone: ownerClub ? ownerNotifyPhone(ownerClub) : club.phone,
         clubName: clubNotifyName(ownerClub || club),
         clubId: club.id,
-        bookingId: groupTotals.smsBookingId || createdBooking.id,
+        bookingId: groupTotals!.smsBookingId || createdBooking.id,
         date: slot.date,
         startTime: notifyStart,
         endTime: notifyEnd,
         courtName: courtNotifyName(slot.court),
         guestName,
         guestPhone: notifyPhone,
-        amountPaid: groupTotals.amount || totalAmount,
+        amountPaid: groupTotals!.amount || totalAmount,
       })
     }
   }

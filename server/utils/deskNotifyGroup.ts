@@ -1,13 +1,10 @@
 import { createError } from 'h3'
 import { normalizeIranPhone } from '#shared/phone.ts'
-import { isPaidPaymentStatus } from '#shared/bookingPayment.ts'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { prisma } from './prisma'
-import type { Prisma } from '@prisma/client'
 
 /**
- * Desk multi-hour notify/pay-link helpers — no silent cross-club access.
- * Unpaid online batches link payments like platform multi-slot (primary holds total).
+ * Desk multi-hour notify helpers only — never mutates payments or metadata.
  */
 export async function deskNotifyGroupTotals(bookingIds: string[]) {
   const unique = [...new Set(bookingIds.map((id) => id?.trim()).filter(Boolean))] as string[]
@@ -39,88 +36,6 @@ export function hasDeskGroupSeriesMeta(metadataJson: string | null | undefined) 
   )
 }
 
-/** Owner desk unpaid pay-link batch (not season / platform season). */
-export function deskPayLinkBatchMetaActive(metadataJson: string | null | undefined): boolean {
-  const meta = parsePaymentMetadata(metadataJson)
-  if (typeof meta.seasonBookingId === 'string' && meta.seasonBookingId.trim()) return false
-  if (typeof meta.coveredByBookingId === 'string' && meta.coveredByBookingId.trim()) return true
-  const siblings = meta.groupSiblingBookingIds
-  return Array.isArray(siblings) && siblings.length > 0
-}
-
-export function clearDeskPayLinkBatchMeta(meta: Record<string, unknown>) {
-  const out = { ...meta }
-  delete out.groupPrimaryBookingId
-  delete out.groupSiblingBookingIds
-  delete out.coveredByBookingId
-  return out
-}
-
-type PayDb = Pick<Prisma.TransactionClient, 'payment' | 'booking'>
-
-export async function resolveDeskPayLinkBatchIds(
-  db: PayDb,
-  bookingId: string,
-): Promise<string[]> {
-  const payment = await db.payment.findUnique({
-    where: { bookingId },
-    select: { bookingId: true, metadataJson: true },
-  })
-  if (!payment) return [bookingId]
-  const meta = parsePaymentMetadata(payment.metadataJson)
-  if (typeof meta.seasonBookingId === 'string' && meta.seasonBookingId.trim()) {
-    return [bookingId]
-  }
-  const coveredBy = typeof meta.coveredByBookingId === 'string' ? meta.coveredByBookingId.trim() : ''
-  if (coveredBy) {
-    const primaryPayment = await db.payment.findUnique({
-      where: { bookingId: coveredBy },
-      select: { metadataJson: true },
-    })
-    const primaryMeta = parsePaymentMetadata(primaryPayment?.metadataJson)
-    const siblings = Array.isArray(primaryMeta.groupSiblingBookingIds)
-      ? primaryMeta.groupSiblingBookingIds.filter((id): id is string => typeof id === 'string')
-      : []
-    return [coveredBy, ...siblings]
-  }
-  const siblings = Array.isArray(meta.groupSiblingBookingIds)
-    ? meta.groupSiblingBookingIds.filter((id): id is string => typeof id === 'string')
-    : []
-  if (siblings.length) return [bookingId, ...siblings]
-  return [bookingId]
-}
-
-/**
- * Restore per-hour payment amounts and remove pay-link batch metadata; payment status unchanged.
- */
-export async function unsplitDeskPayLinkBatchPayments(
-  db: PayDb,
-  orderedBookingIds: string[],
-) {
-  if (orderedBookingIds.length <= 1) return
-
-  const payments = await db.payment.findMany({
-    where: { bookingId: { in: orderedBookingIds } },
-    select: { id: true, bookingId: true, amount: true, status: true, metadataJson: true },
-  })
-  if (!payments.some((p) => deskPayLinkBatchMetaActive(p.metadataJson))) return
-
-  for (const row of payments) {
-    const meta = parsePaymentMetadata(row.metadataJson)
-    const sessionPrice = typeof meta.sessionPrice === 'number' && meta.sessionPrice >= 0
-      ? Math.round(meta.sessionPrice)
-      : Math.max(0, row.amount || 0)
-    const cleanMeta = clearDeskPayLinkBatchMeta(meta)
-    await db.payment.update({
-      where: { id: row.id },
-      data: {
-        amount: sessionPrice,
-        metadataJson: JSON.stringify(cleanMeta),
-      },
-    })
-  }
-}
-
 type BatchBookingRow = {
   id: string
   guestMobile: string | null
@@ -146,9 +61,7 @@ function guestMobileKey(booking: BatchBookingRow) {
   return normalizeIranPhone(raw) || raw.trim()
 }
 
-/**
- * Verify every booking id is an owner-desk row in this club and the same calendar batch.
- */
+/** Paid multi-hour confirmation SMS: ids must be same club desk batch (read-only). */
 export async function assertDeskNotifyBatchAllowed(
   clubId: string,
   orderedBookingIds: string[],
@@ -208,86 +121,20 @@ export async function assertDeskNotifyBatchAllowed(
     }
   }
 
-  const linked = ordered.filter((b) => deskPayLinkBatchMetaActive(b.payment?.metadataJson))
-  const plain = ordered.filter((b) => !deskPayLinkBatchMetaActive(b.payment?.metadataJson))
-  if (linked.length && plain.length) {
-    throw createError({ statusCode: 400, statusMessage: 'Desk notify batch mix of linked and unlinked hours' })
-  }
-  if (linked.length) {
-    const canonical = await resolveDeskPayLinkBatchIds(prisma, unique[0]!)
-    const canonSet = new Set(canonical)
-    if (canonical.length !== unique.length || unique.some((id) => !canonSet.has(id))) {
-      throw createError({ statusCode: 400, statusMessage: 'Desk notify ids do not match pay-link batch' })
-    }
-  }
-
   return { ordered, primaryBookingId: unique[0]!, bookingIds: unique }
 }
 
-/**
- * Online unpaid multi-hour desk: primary payment holds combined total; siblings covered (platform pattern).
- */
-export async function linkDeskUnpaidOnlinePayBatch(
-  db: Prisma.TransactionClient,
-  orderedBookingIds: string[],
+async function deskPaidNotifyTotals(
+  clubId: string,
+  bodyIds: string[] | undefined,
+  currentBookingId: string,
+  guestMobile?: string | null,
 ) {
-  if (orderedBookingIds.length <= 1) return
-
-  const primaryId = orderedBookingIds[0]!
-  const siblingIds = orderedBookingIds.slice(1)
-
-  const payments = await db.payment.findMany({
-    where: { bookingId: { in: orderedBookingIds } },
-    select: { bookingId: true, amount: true, status: true, metadataJson: true },
-  })
-  const byBooking = new Map(payments.map((p) => [p.bookingId, p]))
-  for (const id of orderedBookingIds) {
-    const row = byBooking.get(id)
-    if (!row) throw createError({ statusCode: 409, statusMessage: 'Desk batch payment missing' })
-    if (isPaidPaymentStatus(row.status)) {
-      throw createError({ statusCode: 409, statusMessage: 'Desk batch hour already paid' })
-    }
-    if (deskPayLinkBatchMetaActive(row.metadataJson)) {
-      throw createError({ statusCode: 409, statusMessage: 'Desk batch payment already linked' })
-    }
-    const rowMeta = parsePaymentMetadata(row.metadataJson)
-    if (typeof rowMeta.seasonBookingId === 'string' && rowMeta.seasonBookingId.trim()) {
-      throw createError({ statusCode: 409, statusMessage: 'Desk batch payment is a season row' })
-    }
+  const groupIds = resolveDeskNotifyGroupIds(bodyIds, currentBookingId)
+  if (groupIds.length > 1) {
+    await assertDeskNotifyBatchAllowed(clubId, groupIds, { guestMobile })
   }
-
-  const sessionPrices = orderedBookingIds.map((id) => Math.max(0, byBooking.get(id)!.amount || 0))
-  const total = sessionPrices.reduce((sum, n) => sum + n, 0)
-
-  const primaryPayment = byBooking.get(primaryId)!
-  const primaryMeta = parsePaymentMetadata(primaryPayment.metadataJson)
-  await db.payment.update({
-    where: { bookingId: primaryId },
-    data: {
-      amount: total,
-      metadataJson: JSON.stringify({
-        ...primaryMeta,
-        sessionPrice: sessionPrices[0],
-        groupPrimaryBookingId: primaryId,
-        groupSiblingBookingIds: siblingIds,
-      }),
-    },
-  })
-
-  for (let i = 1; i < orderedBookingIds.length; i++) {
-    const siblingId = orderedBookingIds[i]!
-    const siblingPayment = byBooking.get(siblingId)!
-    const siblingMeta = parsePaymentMetadata(siblingPayment.metadataJson)
-    await db.payment.update({
-      where: { bookingId: siblingId },
-      data: {
-        amount: 0,
-        metadataJson: JSON.stringify({
-          ...siblingMeta,
-          sessionPrice: sessionPrices[i],
-          coveredByBookingId: primaryId,
-        }),
-      },
-    })
-  }
+  return deskNotifyGroupTotals(groupIds)
 }
+
+export { deskPaidNotifyTotals }

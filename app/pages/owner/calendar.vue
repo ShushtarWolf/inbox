@@ -3039,6 +3039,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
     for (const group of groups.values()) {
       const range = bookingTimeRange(group)
       const deskNotifyBookingIds: string[] = []
+      const paidMultiHourNotify = deskPayment.status === 'PAID'
       for (let i = 0; i < group.length; i++) {
         const slot = group[i]!
         const isLast = i === group.length - 1
@@ -3067,11 +3068,12 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
             complimentary: activePanel.value === 'payConfirm' && deskPayMode.value === 'complimentary',
             displayStatus: slot.displayStatus === 'FREE' ? 'RESERVED' : reserveDisplayStatus(),
             coachId: resolveReserveCoachId(),
-            // Prior-hour ids only; reserve appends this hour’s booking id server-side.
-            deskNotifyBookingIds: group.length > 1 && isLast ? [...deskNotifyBookingIds] : undefined,
-            skipNotify: !isLast,
-            notifyStartTime: range.startTime,
-            notifyEndTime: range.endTime,
+            deskNotifyBookingIds: group.length > 1 && isLast && paidMultiHourNotify
+              ? [...deskNotifyBookingIds]
+              : undefined,
+            skipNotify: paidMultiHourNotify ? !isLast : false,
+            notifyStartTime: paidMultiHourNotify ? range.startTime : slot.startTime,
+            notifyEndTime: paidMultiHourNotify ? range.endTime : slot.endTime,
           },
         })
         if (result.bookingId) {

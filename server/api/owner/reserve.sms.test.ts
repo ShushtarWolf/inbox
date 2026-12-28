@@ -213,4 +213,13 @@ describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
     expect(confirm.skipGuest).toBe(false)
     expect(confirm.payPin).toBe('PIN12345')
   })
+
+  it('invalid guest mobile: auto pay-link SMS skipped like pay-link-sms endpoint', async () => {
+    const res = await reservePost(event({ guestMobile: 'not-a-phone', paymentStatus: 'PAY_AT_CLUB' })) as {
+      guestPayLinkSmsAutoSent?: boolean
+    }
+    expect(res.guestPayLinkSmsAutoSent).not.toBe(true)
+    const confirm = notifyBookingConfirmed.mock.calls[0]![0] as { skipGuest: boolean }
+    expect(confirm.skipGuest).toBe(true)
+  })
 })

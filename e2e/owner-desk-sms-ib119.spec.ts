@@ -142,7 +142,30 @@ test.describe('IB-119 owner desk guest SMS', () => {
     }
   })
 
-  test('multi-hour reserve: one guest SMS on last hour only', async ({ page }) => {
+  test('multi-hour unpaid: one pay-link SMS per independent hour', async ({ page }) => {
+    const bookable = await findBookableChain(page, 2)
+    test.skip(!bookable, 'no 2-hour chain')
+    const { chain } = bookable!
+    const traces: ReserveResult[] = []
+    for (let i = 0; i < chain.length; i++) {
+      const slot = chain[i]!
+      const result = await deskReserve(page, {
+        slotId: slot.id,
+        guestName: 'تست',
+        guestFamily: 'لینک',
+        guestMobile: GUEST_MOBILE,
+        paymentMethod: 'CASH',
+        paymentStatus: 'PAY_AT_CLUB',
+        displayStatus: 'RESERVED',
+      })
+      traces.push(result)
+    }
+    const payLinkSends = traces.flatMap((t) => guestSends(t.testSms).filter((e) => e.template === 'BOOKING_PAY_LINK'))
+    expect(payLinkSends.length).toBeGreaterThanOrEqual(chain.length)
+    expect(traces.every((t) => !guestSends(t.testSms).some((e) => e.template === 'BOOKING_PAID'))).toBe(true)
+  })
+
+  test('multi-hour reserve paid cash: one guest SMS on last hour only', async ({ page }) => {
     const bookable = await findBookableChain(page, 3)
     test.skip(!bookable, 'no 3-hour chain')
     const { chain } = bookable!

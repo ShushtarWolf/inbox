@@ -1,5 +1,5 @@
 /**
- * Desk reserve payments stay per-hour (main semantics). Notify grouping is SMS-only.
+ * Desk reserve payments stay independent per hour (main semantics). Notify grouping is SMS-only.
  *
  *   MONEY_IT_DATABASE_URL="postgresql://…" npm run test:money -- server/api/owner/reserve.deskNotify.it.ts
  */
@@ -9,14 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { addDaysToIsoDate, todayDateString } from '#shared/localDate.ts'
 import { resolveMoneyItDatabaseUrl } from '../../utils/moneyItEnv'
 import { cancelCourtBooking } from '../../utils/cancellations'
-import {
-  assertDeskNotifyBatchAllowed,
-  deskNotifyGroupTotals,
-  deskPayLinkBatchMetaActive,
-  hasDeskGroupSeriesMeta,
-  linkDeskUnpaidOnlinePayBatch,
-  unsplitDeskPayLinkBatchPayments,
-} from '../../utils/deskNotifyGroup'
+import { deskNotifyGroupTotals, hasDeskGroupSeriesMeta } from '../../utils/deskNotifyGroup'
 
 const url = resolveMoneyItDatabaseUrl()
 const suite = url ? describe : describe.skip
@@ -100,58 +93,7 @@ suite('owner desk reserve — per-hour payments (IB-119)', () => {
     await db.$disconnect()
   })
 
-  it('unpaid online batch links primary total and covered siblings', async () => {
-    const f = await deskFixtures()
-    const price = 300_000
-    const a = await deskHourBooking(f.court.id, { date: future, startTime: '08:00', endTime: '09:00', price })
-    const b = await deskHourBooking(f.court.id, { date: future, startTime: '09:00', endTime: '10:00', price })
-
-    await db.$transaction(async (tx) => {
-      await linkDeskUnpaidOnlinePayBatch(tx, [a.booking.id, b.booking.id])
-    })
-
-    const afterPrimary = await db.payment.findUniqueOrThrow({ where: { id: a.payment.id } })
-    const afterSibling = await db.payment.findUniqueOrThrow({ where: { id: b.payment.id } })
-    expect(afterPrimary.amount).toBe(price * 2)
-    expect(afterSibling.amount).toBe(0)
-    expect(hasDeskGroupSeriesMeta(afterPrimary.metadataJson)).toBe(true)
-    expect(JSON.parse(afterSibling.metadataJson || '{}').coveredByBookingId).toBe(a.booking.id)
-
-    const totals = await deskNotifyGroupTotals([a.booking.id, b.booking.id])
-    expect(totals.amount).toBe(price * 2)
-  })
-
-  it('linked pay-link batch allows notify assert then unsplit for cash mark-paid', async () => {
-    const f = await deskFixtures()
-    const price = 290_000
-    const a = await deskHourBooking(f.court.id, { date: future, startTime: '06:00', endTime: '07:00', price })
-    const b = await deskHourBooking(f.court.id, { date: future, startTime: '07:00', endTime: '08:00', price })
-
-    await db.$transaction(async (tx) => {
-      await linkDeskUnpaidOnlinePayBatch(tx, [a.booking.id, b.booking.id])
-    })
-
-    await expect(
-      assertDeskNotifyBatchAllowed(f.club.id, [a.booking.id, b.booking.id], { guestMobile: '09121234567' }),
-    ).resolves.toBeDefined()
-
-    await db.$transaction(async (tx) => {
-      await unsplitDeskPayLinkBatchPayments(tx, [a.booking.id, b.booking.id])
-    })
-
-    const afterPrimary = await db.payment.findUniqueOrThrow({ where: { id: a.payment.id } })
-    const afterSibling = await db.payment.findUniqueOrThrow({ where: { id: b.payment.id } })
-    expect(afterPrimary.amount).toBe(price)
-    expect(afterSibling.amount).toBe(price)
-    expect(deskPayLinkBatchMetaActive(afterPrimary.metadataJson)).toBe(false)
-    expect(deskPayLinkBatchMetaActive(afterSibling.metadataJson)).toBe(false)
-
-    await expect(
-      assertDeskNotifyBatchAllowed(f.club.id, [a.booking.id, b.booking.id], { guestMobile: '09121234567' }),
-    ).resolves.toBeDefined()
-  })
-
-  it('multi-hour without link keeps full amount on each payment row', async () => {
+  it('multi-hour bookings keep independent payment amounts and no group metadata', async () => {
     const f = await deskFixtures()
     const price = 420_000
     const a = await deskHourBooking(f.court.id, { date: future, startTime: '10:00', endTime: '11:00', price })
@@ -207,6 +149,9 @@ suite('owner desk reserve — per-hour payments (IB-119)', () => {
     })
 
     const afterA = await db.payment.findUniqueOrThrow({ where: { id: a.payment.id } })
+    const afterB = await db.payment.findUniqueOrThrow({ where: { id: b.payment.id } })
     expect(afterA.amount).toBe(price)
+    expect(afterA.status).toBe('PAY_AT_CLUB')
+    expect(afterB.amount).toBe(price)
   })
 })
