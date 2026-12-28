@@ -1,3 +1,5 @@
+import { scheduleModalBodyLockReconcile } from '~/utils/modalBodyLock.ts'
+
 export type AuthFlowStep =
   | 'closed'
   | 'gate'
@@ -81,6 +83,9 @@ export function useAuthFlow() {
     notice.value = ''
     summary.value = ''
     pendingRedirect.value = ''
+    if (import.meta.client) {
+      scheduleModalBodyLockReconcile()
+    }
   }
 
   return {
