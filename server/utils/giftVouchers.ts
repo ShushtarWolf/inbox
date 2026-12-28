@@ -16,9 +16,75 @@ import {
   normalizeGiftVoucherCode,
   normalizeVanityGiftVoucherCode,
 } from '#shared/giftVoucher.ts'
+import {
+  isReversedCaptureReadyToReplace,
+  shouldPreserveUnsettledCapture,
+} from '#shared/paymentInFlight.ts'
 import { prisma } from './prisma'
 
 type DbClient = Prisma.TransactionClient | typeof prisma
+
+const paymentSelectForGiftReleaseGuard = {
+  status: true,
+  gatewayRef: true,
+  metadataJson: true,
+  bookingId: true,
+} as const
+
+type GiftReleaseGuardPayment = {
+  status: string
+  gatewayRef?: string | null
+  metadataJson?: string | null
+}
+
+/** Do not release/revoke RESERVED back to ACTIVE while capture or settlement may still apply. */
+export function paymentBlocksGiftVoucherReservationRelease(
+  payment: GiftReleaseGuardPayment | null | undefined,
+): boolean {
+  if (!payment) return false
+  if (payment.status === 'PAID' || payment.status === 'REFUNDED') return true
+  if (shouldPreserveUnsettledCapture(payment) && !isReversedCaptureReadyToReplace(payment.metadataJson)) {
+    return true
+  }
+  return false
+}
+
+async function linkedPaymentsBlockGiftReservationRelease(
+  opts: { redeemedPaymentId: string | null; redeemedBookingId: string | null },
+  db: DbClient,
+): Promise<boolean> {
+  const paymentClient = (db as Prisma.TransactionClient).payment
+  if (!paymentClient) return false
+
+  const scan = (rows: GiftReleaseGuardPayment[]) =>
+    rows.some(payment => paymentBlocksGiftVoucherReservationRelease(payment))
+
+  if (opts.redeemedPaymentId && paymentClient.findUnique) {
+    const row = await paymentClient.findUnique({
+      where: { id: opts.redeemedPaymentId },
+      select: paymentSelectForGiftReleaseGuard,
+    })
+    if (paymentBlocksGiftVoucherReservationRelease(row)) return true
+    const bookingId = row?.bookingId || opts.redeemedBookingId
+    if (bookingId && paymentClient.findMany) {
+      const rows = await paymentClient.findMany({
+        where: { bookingId },
+        select: paymentSelectForGiftReleaseGuard,
+      })
+      if (scan(rows)) return true
+    }
+    return false
+  }
+
+  if (opts.redeemedBookingId && paymentClient.findMany) {
+    const rows = await paymentClient.findMany({
+      where: { bookingId: opts.redeemedBookingId },
+      select: paymentSelectForGiftReleaseGuard,
+    })
+    return scan(rows)
+  }
+  return false
+}
 
 export type ResolvedGiftVoucher = {
   id: string
@@ -158,6 +224,12 @@ export async function releaseGiftVoucherReservationForBooking(
 ) {
   if (!bookingId) return
   if (!(db as Prisma.TransactionClient).giftVoucherCode?.updateMany) return
+  if (await linkedPaymentsBlockGiftReservationRelease(
+    { redeemedPaymentId: null, redeemedBookingId: bookingId },
+    db,
+  )) {
+    return
+  }
   await db.giftVoucherCode.updateMany({
     where: {
       status: 'RESERVED',
@@ -194,6 +266,12 @@ export async function releaseGiftVoucherReservationForPayment(
 ) {
   if (!paymentId) return
   if (!(db as Prisma.TransactionClient).giftVoucherCode?.updateMany) return
+  if (await linkedPaymentsBlockGiftReservationRelease(
+    { redeemedPaymentId: paymentId, redeemedBookingId: null },
+    db,
+  )) {
+    return
+  }
   await db.giftVoucherCode.updateMany({
     where: {
       status: 'RESERVED',
@@ -276,6 +354,7 @@ export async function giftVoucherReservedByActivePayableCheckout(
   db: DbClient = prisma,
 ): Promise<boolean> {
   if (code.status !== 'RESERVED') return false
+  if (await linkedPaymentsBlockGiftReservationRelease(code, db)) return true
   const paymentClient = (db as Prisma.TransactionClient).payment
   const bookingClient = (db as Prisma.TransactionClient).booking
   if (!paymentClient?.findUnique) return false
