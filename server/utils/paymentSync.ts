@@ -364,6 +364,10 @@ async function notifyPaidUnsafe(paymentId: string) {
 
   try {
     if (payment.booking) {
+      const coveredMeta = parseSeriesPaymentMeta(payment.metadataJson)
+      if (coveredMeta.coveredByBookingId && payment.amount <= 0) {
+        return
+      }
       const b = payment.booking
       const club = b.slot.court.club
       const rawGuest = b.guestMobile

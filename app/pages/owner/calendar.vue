@@ -3034,12 +3034,20 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
       groups.set(key, list)
     }
     let payLink: { payUrl?: string; payPin?: string } = {}
+    let payLinkSmsAutoSent = false
     for (const group of groups.values()) {
       const range = bookingTimeRange(group)
+      let deskGroupPrimaryBookingId: string | undefined
       for (let i = 0; i < group.length; i++) {
         const slot = group[i]!
         const isLast = i === group.length - 1
-        const result = await $fetch<{ payUrl?: string; payPin?: string }>('/api/owner/reserve', {
+        const result = await $fetch<{
+          payUrl?: string
+          payPin?: string
+          bookingId?: string
+          deskGroupPrimaryBookingId?: string
+          guestPayLinkSmsAutoSent?: boolean
+        }>('/api/owner/reserve', {
           method: 'POST',
           body: {
             slotId: slot.id,
@@ -3058,11 +3066,19 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
             complimentary: activePanel.value === 'payConfirm' && deskPayMode.value === 'complimentary',
             displayStatus: slot.displayStatus === 'FREE' ? 'RESERVED' : reserveDisplayStatus(),
             coachId: resolveReserveCoachId(),
+            deskGroupSize: group.length > 1 ? group.length : undefined,
+            deskGroupPrimaryBookingId: group.length > 1 ? deskGroupPrimaryBookingId : undefined,
             skipNotify: !isLast,
             notifyStartTime: range.startTime,
             notifyEndTime: range.endTime,
           },
         })
+        if (group.length > 1 && !deskGroupPrimaryBookingId && result.bookingId) {
+          deskGroupPrimaryBookingId = result.deskGroupPrimaryBookingId || result.bookingId
+        }
+        if (result.guestPayLinkSmsAutoSent) {
+          payLinkSmsAutoSent = true
+        }
         if (result.payUrl && result.payPin) {
           payLink = { payUrl: result.payUrl, payPin: result.payPin }
         }
@@ -3077,7 +3093,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
       }
       payLinkCopied.value = false
       payLinkSmsPending.value = false
-      payLinkSmsStatus.value = 'idle'
+      payLinkSmsStatus.value = payLinkSmsAutoSent ? 'sent' : 'idle'
       payLinkSmsError.value = ''
       multiSelectMode.value = false
       clearSelection()
@@ -6125,7 +6141,7 @@ onMounted(() => {
             <button
               type="button"
               class="canva-gate-btn-secondary w-full"
-              :disabled="payLinkSmsPending || !lastPayLink"
+              :disabled="payLinkSmsPending || !lastPayLink || payLinkSmsStatus === 'sent'"
               @click="sendPayLinkSms"
             >
               {{

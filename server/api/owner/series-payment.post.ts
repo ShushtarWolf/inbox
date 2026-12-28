@@ -125,7 +125,7 @@ export default defineEventHandler(async (event) => {
       clubName: clubNotifyName(club),
       amountPaid: amount,
       paymentPaid: true,
-      skipGuest: true,
+      skipGuest: !phone,
     })
     const ownerClub = await prisma.club.findUnique({
       where: { id: club.id },

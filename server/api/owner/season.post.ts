@@ -194,9 +194,33 @@ export default defineEventHandler(async (event) => {
         })),
         paymentPaid: paymentStatus === 'PAID',
         guestName: personNotifyName(guest.guestName, guest.guestFamily),
-        skipGuest: true,
+        skipGuest: !guestMobile,
         ...clubNotifyLocation(club),
       })
+      if (paymentStatus === 'PAID' && guestMobile) {
+        await notifyBookingPaid({
+          phone: guestMobile,
+          kind: 'court' as const,
+          clubName: clubNotifyName(club),
+          clubId: club.id,
+          bookingId: edit.addedBookingIds[0] || replaceSeasonBookingId,
+          date: first?.date || body.startDate,
+          finishDate: last?.date || body.finishDate,
+          startTime: first?.startTime || '',
+          endTime: first?.endTime || '',
+          sessionCount: edit.added,
+          sessions: edit.addedUnits.map((s) => ({
+            courtName: courtNotifyName(courtById.get(s.courtId) || { nameFa: s.courtId }),
+            date: s.date,
+            startTime: s.startTime,
+            endTime: s.endTime,
+          })),
+          paymentPaid: true,
+          guestName: personNotifyName(guest.guestName, guest.guestFamily),
+          skipGuest: false,
+          ...clubNotifyLocation(club),
+        })
+      }
     }
     return {
       id: replaceSeasonBookingId,

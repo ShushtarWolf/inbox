@@ -123,6 +123,33 @@ describe('notifyPaymentPaidIfNeeded season sessions', () => {
     }))
   })
 
+  it('skips guest SMS for covered sibling payments (primary sends once)', async () => {
+    findUnique.mockResolvedValue({
+      id: 'pay-sib',
+      status: 'PAID',
+      method: 'IPG',
+      amount: 0,
+      metadataJson: JSON.stringify({ coveredByBookingId: 'b1' }),
+      booking: {
+        id: 'b2',
+        source: 'CLUB',
+        userId: null,
+        guestName: 'علی',
+        guestFamily: '',
+        guestMobile: '09121111111',
+        user: null,
+        slot: slot('2026-09-28'),
+      },
+      coachSession: null,
+      packageBooking: null,
+    })
+
+    await notifyPaymentPaidIfNeeded('pay-sib', 'PENDING_ONLINE')
+
+    expect(notifyBookingPaid).not.toHaveBeenCalled()
+    expect(notifyOwnerBookingPaid).not.toHaveBeenCalled()
+  })
+
   it('sends guest SMS when a desk booking is paid online (CLUB source, IB-119)', async () => {
     findUnique.mockResolvedValue({
       ...paidCourt({}),

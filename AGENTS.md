@@ -33,7 +33,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-111 | `owner-season-reserve-layout-ib111.spec.ts` | Season reserve wizard mobile/desktop layout (header, delete, footer) |
 | IB-111 | `owner-walk-in-keyboard-ib111.spec.ts` | Walk-in sheet keyboard layout + guest autocomplete dedupe |
 | IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
-| IB-119 | `owner-desk-pay-confirm.spec.ts`, `reserve.sms.test.ts` | Owner desk cash/unpaid reserve SMSes athlete mobile when present |
+| IB-119 | `owner-desk-sms-ib119.spec.ts`, `reserve.sms.test.ts` | Owner desk guest SMS: paid confirmation, unpaid pay-link, multi-hour once |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |

@@ -217,12 +217,12 @@ export default defineEventHandler(async (event) => {
       sessionCount: result.created,
       paymentPaid: paymentStatus === 'PAID',
       guestName,
-      skipGuest: true,
+      skipGuest: !phone,
       ...clubNotifyLocation(club),
     }
     await notifyBookingConfirmed(notifyOpts)
     if (paymentStatus === 'PAID') {
-      await notifyBookingPaid(notifyOpts)
+      await notifyBookingPaid({ ...notifyOpts, skipGuest: !phone })
       await notifyOwnerBookingPaid({
         ownerPhone: ownerNotifyPhone(club),
         clubName: clubNotifyName(club),

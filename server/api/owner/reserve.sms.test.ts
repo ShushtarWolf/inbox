@@ -142,12 +142,18 @@ beforeEach(() => {
 
 describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
   it('cash PAID desk create: guest gets BOOKING_PAID (skipGuest false)', async () => {
-    await reservePost(event())
+    const res = await reservePost(event()) as { guestPayLinkSmsAutoSent?: boolean, payPin?: string }
     expect(notifyBookingPaid).toHaveBeenCalledTimes(1)
-    const opts = notifyBookingPaid.mock.calls[0]![0] as { skipGuest: boolean, phone: string, paymentPaid: boolean }
+    const opts = notifyBookingPaid.mock.calls[0]![0] as { skipGuest: boolean, phone: string, paymentPaid: boolean, payPin?: string }
+    const confirm = notifyBookingConfirmed.mock.calls[0]![0] as { paymentPaid: boolean, payPin?: string }
     expect(opts.skipGuest).toBe(false)
     expect(opts.phone).toBe('09129876543')
     expect(opts.paymentPaid).toBe(true)
+    expect(confirm.paymentPaid).toBe(true)
+    expect(confirm.payPin).toBeUndefined()
+    expect(opts.payPin).toBeUndefined()
+    expect(res.guestPayLinkSmsAutoSent).not.toBe(true)
+    expect(res.payPin).toBeUndefined()
     expect(notifyOwnerBookingPaid).toHaveBeenCalledTimes(1)
   })
 
@@ -159,8 +165,18 @@ describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
     expect(notifyOwnerBookingPaid).toHaveBeenCalledTimes(1)
   })
 
+  it('skipNotify: no guest SMS attempted on create', async () => {
+    await reservePost(event({ skipNotify: true }))
+    expect(notifyBookingPaid).not.toHaveBeenCalled()
+    expect(notifyBookingConfirmed).not.toHaveBeenCalled()
+    expect(notifyOwnerBookingPaid).not.toHaveBeenCalled()
+  })
+
   it('unpaid desk: pay-link path, guest not skipped when mobile present', async () => {
-    await reservePost(event({ paymentStatus: 'PAY_AT_CLUB', paymentMethod: 'CASH' }))
+    const res = await reservePost(event({ paymentStatus: 'PAY_AT_CLUB', paymentMethod: 'CASH' })) as {
+      guestPayLinkSmsAutoSent?: boolean
+    }
+    expect(res.guestPayLinkSmsAutoSent).toBe(true)
     expect(notifyBookingPaid).not.toHaveBeenCalled()
     const confirm = notifyBookingConfirmed.mock.calls[0]![0] as { skipGuest: boolean, payPin?: string }
     expect(confirm.skipGuest).toBe(false)
