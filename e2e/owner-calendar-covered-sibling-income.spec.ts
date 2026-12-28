@@ -414,6 +414,127 @@ test.describe('owner calendar combined checkout income (IB-113)', () => {
   })
 })
 
+const unpaidPrimaryId = 'b-paid-primary-unpaid-ib113'
+const unpaidSiblingId = 'b-unpaid-sibling-ib113'
+const unpaidSlotPrimary = 'slot-paid-primary-unpaid-ib113'
+const unpaidSlotSibling = 'slot-unpaid-sibling-ib113'
+
+function buildPaidPrimaryUnpaidSiblingCalendar(date: string) {
+  const listPrimary = 600_000
+  const listSibling = 400_000
+  const seasonId = 'season-unpaid-mock-ib113'
+  const seriesPaymentPeers = [
+    {
+      id: unpaidPrimaryId,
+      status: 'CONFIRMED',
+      listPrice: listPrimary,
+      payment: {
+        id: 'pay-unpaid-primary',
+        amount: listPrimary,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          groupPrimaryBookingId: unpaidPrimaryId,
+          groupSiblingBookingIds: [unpaidSiblingId],
+          sessionPrice: listPrimary,
+        }),
+      },
+    },
+    {
+      id: unpaidSiblingId,
+      status: 'CONFIRMED',
+      listPrice: listSibling,
+      payment: {
+        id: 'pay-unpaid-sibling',
+        amount: listSibling,
+        status: 'PAY_AT_CLUB',
+        method: 'PAY_AT_CLUB',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          coveredByBookingId: unpaidPrimaryId,
+          sessionPrice: listSibling,
+        }),
+      },
+    },
+  ]
+  return {
+    date,
+    seriesPaymentPeers,
+    courts: [{
+      id: courtId,
+      nameFa: 'زمین ۳',
+      nameEn: 'Court 3',
+      effectiveOpenHour: 8,
+      effectiveCloseHour: 22,
+    }],
+    slots: [
+      {
+        id: unpaidSlotPrimary,
+        courtId,
+        date,
+        price: listPrimary,
+        startTime: '12:00',
+        endTime: '13:00',
+        displayStatus: 'PUBLIC',
+        booking: {
+          id: unpaidPrimaryId,
+          status: 'CONFIRMED',
+          source: 'PLATFORM',
+          guestName: 'پرداخت',
+          guestFamily: 'بعدی',
+          paymentStatus: 'PAID',
+          payment: seriesPaymentPeers[0]!.payment,
+        },
+      },
+      {
+        id: unpaidSlotSibling,
+        courtId,
+        date,
+        price: listSibling,
+        startTime: '13:00',
+        endTime: '14:00',
+        displayStatus: 'PUBLIC',
+        booking: {
+          id: unpaidSiblingId,
+          status: 'CONFIRMED',
+          source: 'PLATFORM',
+          guestName: 'پرداخت',
+          guestFamily: 'بعدی',
+          paymentStatus: 'PAY_AT_CLUB',
+          payment: seriesPaymentPeers[1]!.payment,
+        },
+      },
+    ],
+    clubOpenHour: 8,
+    clubCloseHour: 22,
+    sessionDurationMinutes: 60,
+  }
+}
+
+test.describe('owner calendar paid primary + unpaid sibling (IB-113)', () => {
+  test.beforeEach(async ({ page }) => {
+    const mockDate = todayIsoTehran()
+    await page.route('**/api/owner/calendar**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.has('from') || url.searchParams.has('to')) {
+        await route.continue()
+        return
+      }
+      await route.fulfill({ json: buildPaidPrimaryUnpaidSiblingCalendar(mockDate) })
+    })
+    await loginOwnerPassword(page)
+  })
+
+  test('paid primary shows 600k (not 360k split)', async ({ page }) => {
+    await assertIncomeOnSlot(page, unpaidSlotPrimary, '۶۰۰٬۰۰۰', '۳۶۰٬۰۰۰')
+  })
+
+  test('unpaid sibling does not show split income (240k)', async ({ page }) => {
+    await assertIncomeOnSlot(page, unpaidSlotSibling, '۰', '۲۴۰٬۰۰۰')
+  })
+})
+
 test.describe('owner calendar separately paid sessions (IB-113)', () => {
   test.beforeEach(async ({ page }) => {
     const mockDate = todayIsoTehran()

@@ -1,5 +1,10 @@
 import { isSeriesPaymentGroup, parseSeriesPaymentMeta, type SeriesPaymentMeta } from './athleteSeason.ts'
-import { financeIncomeAmount, financeSessionValue, isPaidPaymentStatus } from './bookingPayment.ts'
+import {
+  financeIncomeAmount,
+  financeSessionValue,
+  isPaidPaymentStatus,
+  isUnpaidPaymentStatus,
+} from './bookingPayment.ts'
 import { countsTowardCollectedRevenue } from './ownerRevenue.ts'
 import type { FinanceLedgerIncomePayment } from './financeLedgerIncome.ts'
 import { allocateSessionNets, type SeasonUnlockSession } from './seasonSettlementUnlock.ts'
@@ -37,6 +42,7 @@ function singleRowDisplayIncome(
     return payment.amount
   }
   if (payment?.status === 'FAILED') return 0
+  if (payment && isUnpaidPaymentStatus(payment.status)) return 0
   return financeIncomeAmount(payment, listPrice, {
     deskHold: opts?.deskHold,
     clubDeskHold: opts?.clubDeskHold,
@@ -81,6 +87,19 @@ function collectGroupBookingIds(
   return [...ids]
 }
 
+/** Sibling row paid by the primary's single checkout (0 amount, covered, PAID). */
+export function isCoveredZeroPaidSibling(
+  primaryId: string,
+  row: FinanceCalendarDetailPeer,
+): boolean {
+  const covered = parseSeriesPaymentMeta(row.payment?.metadataJson).coveredByBookingId?.trim()
+  if (covered !== primaryId) return false
+  const amount = row.payment?.amount ?? 0
+  if (amount > 0) return false
+  const status = row.payment?.status
+  return Boolean(status && isPaidPaymentStatus(status))
+}
+
 /**
  * True when one checkout on the primary pays for every session (siblings amount 0 + coveredBy).
  * Per-session desk / recurring pays show each row's own amount instead.
@@ -105,8 +124,7 @@ export function isCombinedMultiSessionCheckout(
     if (amount > 0 && status && isPaidPaymentStatus(status)) {
       return false
     }
-    const covered = parseSeriesPaymentMeta(row.payment?.metadataJson).coveredByBookingId?.trim()
-    if (covered !== primaryId && amount > 0) {
+    if (!isCoveredZeroPaidSibling(primaryId, row)) {
       return false
     }
   }

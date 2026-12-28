@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { financeCalendarDetailIncome, isCombinedMultiSessionCheckout } from './financeCalendarDetailIncome.ts'
+import {
+  financeCalendarDetailIncome,
+  isCombinedMultiSessionCheckout,
+  isCoveredZeroPaidSibling,
+} from './financeCalendarDetailIncome.ts'
 
 /** IB-113: calendar «رزرو فعلی» — combined vs separately paid multi-session. */
 describe.each([
@@ -237,6 +241,94 @@ describe.each([
     )).toBe(400_000)
   })
 
+})
+
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
+])('financeCalendarDetailIncome — paid primary + unpaid sibling — $viewport', () => {
+  const primaryId = 'b-paid-primary-unpaid-sib'
+  const siblingId = 'b-unpaid-sibling'
+  const seasonId = 'season-recurring-unpaid'
+  const mixedPeers = [
+    {
+      id: primaryId,
+      status: 'CONFIRMED',
+      listPrice: 600_000,
+      payment: {
+        amount: 600_000,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          groupPrimaryBookingId: primaryId,
+          groupSiblingBookingIds: [siblingId],
+          sessionPrice: 600_000,
+        }),
+      },
+    },
+    {
+      id: siblingId,
+      status: 'CONFIRMED',
+      listPrice: 400_000,
+      payment: {
+        amount: 400_000,
+        status: 'PAY_AT_CLUB',
+        method: 'PAY_AT_CLUB',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          coveredByBookingId: primaryId,
+          sessionPrice: 400_000,
+        }),
+      },
+    },
+  ]
+
+  it('does not treat unpaid separately-priced sibling as combined checkout', () => {
+    expect(isCombinedMultiSessionCheckout(primaryId, [primaryId, siblingId], mixedPeers)).toBe(false)
+    expect(isCoveredZeroPaidSibling(primaryId, mixedPeers[1]!)).toBe(false)
+  })
+
+  it('primary keeps full 600k; unpaid sibling shows 0 collected (not 240k split)', () => {
+    expect(financeCalendarDetailIncome(
+      primaryId,
+      'CONFIRMED',
+      mixedPeers[0]!.payment,
+      600_000,
+      { peers: mixedPeers },
+    )).toBe(600_000)
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      mixedPeers[1]!.payment,
+      400_000,
+      { peers: mixedPeers, deskHold: true },
+    )).toBe(0)
+  })
+
+  it('mixed series: one paid-at-club sibling paid, one still unpaid — only covered-zero rows combine', () => {
+    const thirdId = 'b-unpaid-later'
+    const peers = [
+      ...mixedPeers,
+      {
+        id: thirdId,
+        status: 'CONFIRMED',
+        listPrice: 400_000,
+        payment: {
+          amount: 0,
+          status: 'PAID',
+          method: 'CASH',
+          metadataJson: JSON.stringify({
+            seasonBookingId: seasonId,
+            coveredByBookingId: primaryId,
+            sessionPrice: 400_000,
+          }),
+        },
+      },
+    ]
+    expect(isCombinedMultiSessionCheckout(primaryId, [primaryId, siblingId, thirdId], peers)).toBe(false)
+    expect(isCoveredZeroPaidSibling(primaryId, peers[2]!)).toBe(true)
+  })
 })
 
 describe.each([
