@@ -5,7 +5,7 @@ import { ownerCalendarReserveBarKind } from '#shared/ownerCalendarReserveBar.ts'
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
 import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
-import { financeCalendarDetailIncome } from '#shared/financeSeriesLedgerIncome.ts'
+import { financeCalendarDetailIncome } from '#shared/financeCalendarDetailIncome.ts'
 import { addDaysToIsoDate, isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { countFutureFreeOverviewSlots } from '#shared/ownerCalendarOverview.ts'
 import {

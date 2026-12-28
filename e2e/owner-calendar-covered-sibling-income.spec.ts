@@ -19,7 +19,6 @@ const courtId = 'court-mock-ib113'
 function buildMockCalendar(date: string) {
   const collected = 145_000
   const listPerSession = 5000
-  const perSessionIncome = 72_500
   const primaryMeta = JSON.stringify({
     groupPrimaryBookingId: primaryId,
     groupSiblingBookingIds: [siblingId],
@@ -115,7 +114,109 @@ async function assertPerSessionIncome(page: import('@playwright/test').Page, slo
   await expect(panel).toBeHidden()
 }
 
-test.describe('owner calendar per-session income (IB-113)', () => {
+const sepPrimaryId = 'b-desk-primary-ib113'
+const sepSiblingId = 'b-desk-sibling-ib113'
+const sepSlotPrimary = 'slot-desk-primary-ib113'
+const sepSlotSibling = 'slot-desk-sibling-ib113'
+
+function buildSeparatelyPaidCalendar(date: string) {
+  const listPrimary = 600_000
+  const listSibling = 400_000
+  return {
+    date,
+    courts: [{
+      id: courtId,
+      nameFa: 'زمین ۳',
+      nameEn: 'Court 3',
+      effectiveOpenHour: 8,
+      effectiveCloseHour: 22,
+    }],
+    slots: [
+      {
+        id: sepSlotPrimary,
+        courtId,
+        date,
+        price: listPrimary,
+        startTime: '10:00',
+        endTime: '11:00',
+        displayStatus: 'PUBLIC',
+        booking: {
+          id: sepPrimaryId,
+          status: 'CONFIRMED',
+          source: 'CLUB',
+          guestName: 'بهناز',
+          guestFamily: 'تست',
+          paymentStatus: 'PAID',
+          payment: {
+            id: 'pay-desk-primary',
+            amount: listPrimary,
+            status: 'PAID',
+            method: 'CASH',
+            metadataJson: JSON.stringify({
+              groupPrimaryBookingId: sepPrimaryId,
+              groupSiblingBookingIds: [sepSiblingId],
+              sessionPrice: listPrimary,
+              seasonBookingId: 'season-mock-ib113',
+            }),
+          },
+        },
+      },
+      {
+        id: sepSlotSibling,
+        courtId,
+        date,
+        price: listSibling,
+        startTime: '11:00',
+        endTime: '12:00',
+        displayStatus: 'PUBLIC',
+        booking: {
+          id: sepSiblingId,
+          status: 'CONFIRMED',
+          source: 'CLUB',
+          guestName: 'بهناز',
+          guestFamily: 'تست',
+          paymentStatus: 'PAID',
+          payment: {
+            id: 'pay-desk-sibling',
+            amount: listSibling,
+            status: 'PAID',
+            method: 'CASH',
+            metadataJson: JSON.stringify({
+              coveredByBookingId: sepPrimaryId,
+              sessionPrice: listSibling,
+              seasonBookingId: 'season-mock-ib113',
+            }),
+          },
+        },
+      },
+    ],
+    clubOpenHour: 8,
+    clubCloseHour: 22,
+    sessionDurationMinutes: 60,
+  }
+}
+
+async function assertIncomeOnSlot(
+  page: import('@playwright/test').Page,
+  slotId: string,
+  expectedLabel: string,
+  mustNotShow?: string,
+) {
+  const cell = page.locator(`button[data-owner-cal-slot="${slotId}"]`)
+  await expect(cell).toBeVisible({ timeout: 20_000 })
+  await cell.scrollIntoViewIfNeeded()
+  await cell.click()
+  const panel = bookingDetailRoot(page)
+  await expect(panel).toBeVisible({ timeout: 10_000 })
+  await expect(panel.getByText(expectedLabel, { exact: false })).toBeVisible()
+  if (mustNotShow) {
+    await expect(panel.getByText(mustNotShow, { exact: false })).toHaveCount(0)
+  }
+  await panel.getByRole('button', { name: 'بستن' }).click()
+  await expect(panel).toBeHidden()
+}
+
+test.describe('owner calendar combined checkout income (IB-113)', () => {
   test.beforeEach(async ({ page }) => {
     const mockDate = todayIsoTehran()
     await page.route('**/api/owner/calendar**', async (route) => {
@@ -135,5 +236,28 @@ test.describe('owner calendar per-session income (IB-113)', () => {
 
   test('primary slot shows per-session income, not checkout total', async ({ page }) => {
     await assertPerSessionIncome(page, slotPrimary, '۷۲٬۵۰۰')
+  })
+})
+
+test.describe('owner calendar separately paid sessions (IB-113)', () => {
+  test.beforeEach(async ({ page }) => {
+    const mockDate = todayIsoTehran()
+    await page.route('**/api/owner/calendar**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.has('from') || url.searchParams.has('to')) {
+        await route.continue()
+        return
+      }
+      await route.fulfill({ json: buildSeparatelyPaidCalendar(mockDate) })
+    })
+    await loginOwnerPassword(page)
+  })
+
+  test('first session shows 600k (not 360k split)', async ({ page }) => {
+    await assertIncomeOnSlot(page, sepSlotPrimary, '۶۰۰٬۰۰۰', '۳۶۰٬۰۰۰')
+  })
+
+  test('second session shows 400k (not 240k split)', async ({ page }) => {
+    await assertIncomeOnSlot(page, sepSlotSibling, '۴۰۰٬۰۰۰', '۲۴۰٬۰۰۰')
   })
 })

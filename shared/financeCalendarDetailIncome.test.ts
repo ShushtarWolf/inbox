@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest'
+import { financeCalendarDetailIncome, isCombinedMultiSessionCheckout } from './financeCalendarDetailIncome.ts'
+
+/** IB-113: calendar «رزرو فعلی» — combined vs separately paid multi-session. */
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
+])('financeCalendarDetailIncome — combined checkout — $viewport', () => {
+  const primaryId = 'cmxnd758x0014kf4egh6lmz64'
+  const siblingId = 'cmxnd75bp001dkf4e5lz25hov'
+  const collected = 145_000
+  const listPerSession = 5000
+  const peers = [
+    {
+      id: primaryId,
+      status: 'CONFIRMED',
+      listPrice: listPerSession,
+      payment: {
+        amount: collected,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          groupPrimaryBookingId: primaryId,
+          groupSiblingBookingIds: [siblingId],
+          sessionPrice: collected,
+          subtotalBeforeDiscount: 150_000,
+          discountPercent: 50,
+        }),
+      },
+    },
+    {
+      id: siblingId,
+      status: 'CONFIRMED',
+      listPrice: listPerSession,
+      payment: {
+        amount: 0,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          sessionPrice: listPerSession,
+          coveredByBookingId: primaryId,
+        }),
+      },
+    },
+  ]
+  const perSessionCollected = 72_500
+
+  it('detects single checkout across covered siblings', () => {
+    expect(isCombinedMultiSessionCheckout(primaryId, [primaryId, siblingId], peers)).toBe(true)
+  })
+
+  it('covered sibling shows its session share', () => {
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listPerSession,
+      { peers },
+    )).toBe(perSessionCollected)
+  })
+
+  it('primary shows its session share (not full checkout)', () => {
+    expect(financeCalendarDetailIncome(
+      primaryId,
+      'CONFIRMED',
+      peers[0]!.payment,
+      listPerSession,
+      { peers },
+    )).toBe(perSessionCollected)
+  })
+
+  it('equal 600k slots with 15% discount — 510k per session', () => {
+    const behPrimary = 'b-beh-primary'
+    const behSibling = 'b-beh-sibling'
+    const slotList = 600_000
+    const checkoutTotal = 1_020_000
+    const behPeers = [
+      {
+        id: behPrimary,
+        status: 'CONFIRMED',
+        listPrice: slotList,
+        payment: {
+          amount: checkoutTotal,
+          status: 'PAID',
+          method: 'IPG',
+          metadataJson: JSON.stringify({
+            groupPrimaryBookingId: behPrimary,
+            groupSiblingBookingIds: [behSibling],
+            sessionPrice: slotList,
+            discountPercent: 15,
+          }),
+        },
+      },
+      {
+        id: behSibling,
+        status: 'CONFIRMED',
+        listPrice: slotList,
+        payment: {
+          amount: 0,
+          status: 'PAID',
+          method: 'IPG',
+          metadataJson: JSON.stringify({
+            coveredByBookingId: behPrimary,
+            sessionPrice: slotList,
+          }),
+        },
+      },
+    ]
+    const perSession = 510_000
+    expect(financeCalendarDetailIncome(
+      behPrimary,
+      'CONFIRMED',
+      behPeers[0]!.payment,
+      slotList,
+      { peers: behPeers },
+    )).toBe(perSession)
+    expect(financeCalendarDetailIncome(
+      behSibling,
+      'CONFIRMED',
+      behPeers[1]!.payment,
+      slotList,
+      { peers: behPeers },
+    )).toBe(perSession)
+    expect(perSession * 2).toBe(checkoutTotal)
+  })
+
+  it('partial cancel: remaining active session shows full net collected', () => {
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listPerSession,
+      {
+        peers: [
+          { ...peers[0]!, status: 'CANCELLED' },
+          peers[1]!,
+        ],
+      },
+    )).toBe(145_000)
+  })
+
+  it('uneven list prices split net collected by weight', () => {
+    const p = 'b-p'
+    const s = 'b-s'
+    const net = 850_000
+    const unequalPeers = [
+      {
+        id: p,
+        status: 'CONFIRMED',
+        listPrice: 600_000,
+        payment: {
+          amount: net,
+          status: 'PAID',
+          method: 'IPG',
+          metadataJson: JSON.stringify({
+            groupPrimaryBookingId: p,
+            groupSiblingBookingIds: [s],
+            sessionPrice: 600_000,
+          }),
+        },
+      },
+      {
+        id: s,
+        status: 'CONFIRMED',
+        listPrice: 400_000,
+        payment: {
+          amount: 0,
+          status: 'PAID',
+          method: 'IPG',
+          metadataJson: JSON.stringify({ coveredByBookingId: p, sessionPrice: 400_000 }),
+        },
+      },
+    ]
+    expect(financeCalendarDetailIncome(p, 'CONFIRMED', unequalPeers[0]!.payment, 600_000, { peers: unequalPeers })).toBe(510_000)
+    expect(financeCalendarDetailIncome(s, 'CONFIRMED', unequalPeers[1]!.payment, 400_000, { peers: unequalPeers })).toBe(340_000)
+  })
+})
+
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
+])('financeCalendarDetailIncome — separately paid at club — $viewport', () => {
+  const primaryId = 'b-desk-primary'
+  const siblingId = 'b-desk-sibling'
+  const separatePeers = [
+    {
+      id: primaryId,
+      status: 'CONFIRMED',
+      listPrice: 600_000,
+      payment: {
+        amount: 600_000,
+        status: 'PAID',
+        method: 'CASH',
+        metadataJson: JSON.stringify({
+          groupPrimaryBookingId: primaryId,
+          groupSiblingBookingIds: [siblingId],
+          sessionPrice: 600_000,
+          seasonBookingId: 'season-1',
+        }),
+      },
+    },
+    {
+      id: siblingId,
+      status: 'CONFIRMED',
+      listPrice: 400_000,
+      payment: {
+        amount: 400_000,
+        status: 'PAID',
+        method: 'CASH',
+        metadataJson: JSON.stringify({
+          coveredByBookingId: primaryId,
+          sessionPrice: 400_000,
+          seasonBookingId: 'season-1',
+        }),
+      },
+    },
+  ]
+
+  it('does not treat as combined checkout', () => {
+    expect(isCombinedMultiSessionCheckout(primaryId, [primaryId, siblingId], separatePeers)).toBe(false)
+  })
+
+  it('each session shows its own collected amount (600k / 400k), not 360k / 240k', () => {
+    expect(financeCalendarDetailIncome(
+      primaryId,
+      'CONFIRMED',
+      separatePeers[0]!.payment,
+      600_000,
+      { peers: separatePeers },
+    )).toBe(600_000)
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      separatePeers[1]!.payment,
+      400_000,
+      { peers: separatePeers },
+    )).toBe(400_000)
+  })
+
+})
+
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
+])('financeCalendarDetailIncome — single session — $viewport', () => {
+  it('single-session booking unchanged', () => {
+    const soloPaid = { amount: 300_000, status: 'PAID', method: 'IPG', metadataJson: null }
+    expect(financeCalendarDetailIncome(
+      'solo',
+      'CONFIRMED',
+      soloPaid,
+      300_000,
+    )).toBe(300_000)
+  })
+})
