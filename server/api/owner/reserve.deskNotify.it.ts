@@ -10,9 +10,12 @@ import { addDaysToIsoDate, todayDateString } from '#shared/localDate.ts'
 import { resolveMoneyItDatabaseUrl } from '../../utils/moneyItEnv'
 import { cancelCourtBooking } from '../../utils/cancellations'
 import {
+  assertDeskNotifyBatchAllowed,
   deskNotifyGroupTotals,
+  deskPayLinkBatchMetaActive,
   hasDeskGroupSeriesMeta,
   linkDeskUnpaidOnlinePayBatch,
+  unsplitDeskPayLinkBatchPayments,
 } from '../../utils/deskNotifyGroup'
 
 const url = resolveMoneyItDatabaseUrl()
@@ -116,6 +119,36 @@ suite('owner desk reserve — per-hour payments (IB-119)', () => {
 
     const totals = await deskNotifyGroupTotals([a.booking.id, b.booking.id])
     expect(totals.amount).toBe(price * 2)
+  })
+
+  it('linked pay-link batch allows notify assert then unsplit for cash mark-paid', async () => {
+    const f = await deskFixtures()
+    const price = 290_000
+    const a = await deskHourBooking(f.court.id, { date: future, startTime: '06:00', endTime: '07:00', price })
+    const b = await deskHourBooking(f.court.id, { date: future, startTime: '07:00', endTime: '08:00', price })
+
+    await db.$transaction(async (tx) => {
+      await linkDeskUnpaidOnlinePayBatch(tx, [a.booking.id, b.booking.id])
+    })
+
+    await expect(
+      assertDeskNotifyBatchAllowed(f.club.id, [a.booking.id, b.booking.id], { guestMobile: '09121234567' }),
+    ).resolves.toBeDefined()
+
+    await db.$transaction(async (tx) => {
+      await unsplitDeskPayLinkBatchPayments(tx, [a.booking.id, b.booking.id])
+    })
+
+    const afterPrimary = await db.payment.findUniqueOrThrow({ where: { id: a.payment.id } })
+    const afterSibling = await db.payment.findUniqueOrThrow({ where: { id: b.payment.id } })
+    expect(afterPrimary.amount).toBe(price)
+    expect(afterSibling.amount).toBe(price)
+    expect(deskPayLinkBatchMetaActive(afterPrimary.metadataJson)).toBe(false)
+    expect(deskPayLinkBatchMetaActive(afterSibling.metadataJson)).toBe(false)
+
+    await expect(
+      assertDeskNotifyBatchAllowed(f.club.id, [a.booking.id, b.booking.id], { guestMobile: '09121234567' }),
+    ).resolves.toBeDefined()
   })
 
   it('multi-hour without link keeps full amount on each payment row', async () => {

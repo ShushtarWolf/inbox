@@ -40,8 +40,11 @@ import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountC
 import {
   assertDeskNotifyBatchAllowed,
   deskNotifyGroupTotals,
+  deskPayLinkBatchMetaActive,
   linkDeskUnpaidOnlinePayBatch,
   resolveDeskNotifyGroupIds,
+  resolveDeskPayLinkBatchIds,
+  unsplitDeskPayLinkBatchPayments,
 } from '../../utils/deskNotifyGroup'
 import {
   currentTestSmsCapture,
@@ -305,6 +308,18 @@ export default defineEventHandler(async (event) => {
       && isPaidPaymentStatus(previousPayment.status),
     )
     await prisma.$transaction(async (tx) => {
+      if (becomingPaid && paymentMethod === 'CASH') {
+        const batchIds = await resolveDeskPayLinkBatchIds(tx, existing.id)
+        if (batchIds.length > 1) {
+          const batchPayments = await tx.payment.findMany({
+            where: { bookingId: { in: batchIds } },
+            select: { metadataJson: true },
+          })
+          if (batchPayments.some((p) => deskPayLinkBatchMetaActive(p.metadataJson))) {
+            await unsplitDeskPayLinkBatchPayments(tx, batchIds)
+          }
+        }
+      }
       if (becomingUnpaid && previousPayment) {
         if (previousPayment.method === 'CASH' && isPaidPaymentStatus(previousPayment.status)) {
           await clawbackOwnerForPayment(previousPayment.id, tx)
