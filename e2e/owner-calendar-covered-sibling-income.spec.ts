@@ -44,6 +44,10 @@ function buildMockCalendar(date: string) {
   }
   return {
     date,
+    seriesPaymentPeers: [
+      { id: primaryId, status: 'CONFIRMED', listPrice: listPerSession, payment: paymentPrimary },
+      { id: siblingId, status: 'CONFIRMED', listPrice: listPerSession, payment: paymentSibling },
+    ],
     courts: [{
       id: courtId,
       nameFa: 'زمین ۳',
@@ -114,6 +118,141 @@ async function assertPerSessionIncome(page: import('@playwright/test').Page, slo
   await expect(panel).toBeHidden()
 }
 
+const seasonMultiId = 'season-multiday-ib113'
+const mdPrimaryId = 'b-md-primary'
+const mdSiblingId = 'b-md-sibling'
+const mdSlotDay2 = 'slot-md-day2-ib113'
+
+function buildMultiDaySeasonDay2Calendar(date: string) {
+  const listEach = 100_000
+  const checkout = 200_000
+  const paymentPrimary = {
+    id: 'pay-md-primary',
+    amount: checkout,
+    status: 'PAID',
+    method: 'IPG',
+    metadataJson: JSON.stringify({
+      seasonBookingId: seasonMultiId,
+      groupPrimaryBookingId: mdPrimaryId,
+      groupSiblingBookingIds: [mdSiblingId],
+      sessionPrice: listEach,
+    }),
+  }
+  const paymentSibling = {
+    id: 'pay-md-sibling',
+    amount: 0,
+    status: 'PAID',
+    method: 'IPG',
+    metadataJson: JSON.stringify({
+      seasonBookingId: seasonMultiId,
+      coveredByBookingId: mdPrimaryId,
+      sessionPrice: listEach,
+    }),
+  }
+  return {
+    date,
+    seriesPaymentPeers: [
+      { id: mdPrimaryId, status: 'CONFIRMED', listPrice: listEach, payment: paymentPrimary },
+      { id: mdSiblingId, status: 'CONFIRMED', listPrice: listEach, payment: paymentSibling },
+    ],
+    courts: [{
+      id: courtId,
+      nameFa: 'زمین ۳',
+      nameEn: 'Court 3',
+      effectiveOpenHour: 8,
+      effectiveCloseHour: 22,
+    }],
+    slots: [{
+      id: mdSlotDay2,
+      courtId,
+      date,
+      price: listEach,
+      startTime: '16:00',
+      endTime: '17:00',
+      displayStatus: 'PUBLIC',
+      booking: {
+        id: mdSiblingId,
+        status: 'CONFIRMED',
+        source: 'PLATFORM',
+        guestName: 'فصل',
+        guestFamily: 'چندروزه',
+        paymentStatus: 'PAID',
+        payment: paymentSibling,
+      },
+    }],
+    clubOpenHour: 8,
+    clubCloseHour: 22,
+    sessionDurationMinutes: 60,
+  }
+}
+
+const cancelPrimaryId = 'b-cancel-primary-ib113'
+const cancelSiblingId = 'b-cancel-sibling-ib113'
+const cancelSlotSibling = 'slot-cancel-sibling-ib113'
+
+function buildCancelledPrimaryDay2Calendar(date: string) {
+  const listEach = 100_000
+  const checkout = 200_000
+  const paymentPrimary = {
+    id: 'pay-cancel-primary',
+    amount: checkout,
+    status: 'PAID',
+    method: 'IPG',
+    metadataJson: JSON.stringify({
+      groupPrimaryBookingId: cancelPrimaryId,
+      groupSiblingBookingIds: [cancelSiblingId],
+      sessionPrice: listEach,
+      sessionRefundsTotal: 100_000,
+      sessionRefundedBookingIds: [cancelPrimaryId],
+    }),
+  }
+  const paymentSibling = {
+    id: 'pay-cancel-sibling',
+    amount: 0,
+    status: 'PAID',
+    method: 'IPG',
+    metadataJson: JSON.stringify({
+      coveredByBookingId: cancelPrimaryId,
+      sessionPrice: listEach,
+    }),
+  }
+  return {
+    date,
+    seriesPaymentPeers: [
+      { id: cancelPrimaryId, status: 'CANCELLED', listPrice: listEach, payment: paymentPrimary },
+      { id: cancelSiblingId, status: 'CONFIRMED', listPrice: listEach, payment: paymentSibling },
+    ],
+    courts: [{
+      id: courtId,
+      nameFa: 'زمین ۳',
+      nameEn: 'Court 3',
+      effectiveOpenHour: 8,
+      effectiveCloseHour: 22,
+    }],
+    slots: [{
+      id: cancelSlotSibling,
+      courtId,
+      date,
+      price: listEach,
+      startTime: '17:00',
+      endTime: '18:00',
+      displayStatus: 'PUBLIC',
+      booking: {
+        id: cancelSiblingId,
+        status: 'CONFIRMED',
+        source: 'PLATFORM',
+        guestName: 'لغو',
+        guestFamily: 'اصلی',
+        paymentStatus: 'PAID',
+        payment: paymentSibling,
+      },
+    }],
+    clubOpenHour: 8,
+    clubCloseHour: 22,
+    sessionDurationMinutes: 60,
+  }
+}
+
 const sepPrimaryId = 'b-desk-primary-ib113'
 const sepSiblingId = 'b-desk-sibling-ib113'
 const sepSlotPrimary = 'slot-desk-primary-ib113'
@@ -122,8 +261,44 @@ const sepSlotSibling = 'slot-desk-sibling-ib113'
 function buildSeparatelyPaidCalendar(date: string) {
   const listPrimary = 600_000
   const listSibling = 400_000
+  const seriesPaymentPeers = [
+    {
+      id: sepPrimaryId,
+      status: 'CONFIRMED',
+      listPrice: listPrimary,
+      payment: {
+        id: 'pay-desk-primary',
+        amount: listPrimary,
+        status: 'PAID',
+        method: 'CASH',
+        metadataJson: JSON.stringify({
+          groupPrimaryBookingId: sepPrimaryId,
+          groupSiblingBookingIds: [sepSiblingId],
+          sessionPrice: listPrimary,
+          seasonBookingId: 'season-mock-ib113',
+        }),
+      },
+    },
+    {
+      id: sepSiblingId,
+      status: 'CONFIRMED',
+      listPrice: listSibling,
+      payment: {
+        id: 'pay-desk-sibling',
+        amount: listSibling,
+        status: 'PAID',
+        method: 'CASH',
+        metadataJson: JSON.stringify({
+          coveredByBookingId: sepPrimaryId,
+          sessionPrice: listSibling,
+          seasonBookingId: 'season-mock-ib113',
+        }),
+      },
+    },
+  ]
   return {
     date,
+    seriesPaymentPeers,
     courts: [{
       id: courtId,
       nameFa: 'زمین ۳',
@@ -259,5 +434,43 @@ test.describe('owner calendar separately paid sessions (IB-113)', () => {
 
   test('second session shows 400k (not 240k split)', async ({ page }) => {
     await assertIncomeOnSlot(page, sepSlotSibling, '۴۰۰٬۰۰۰', '۲۴۰٬۰۰۰')
+  })
+})
+
+test.describe('owner calendar multi-day season peers (IB-113)', () => {
+  test.beforeEach(async ({ page }) => {
+    const mockDate = todayIsoTehran()
+    await page.route('**/api/owner/calendar**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.has('from') || url.searchParams.has('to')) {
+        await route.continue()
+        return
+      }
+      await route.fulfill({ json: buildMultiDaySeasonDay2Calendar(mockDate) })
+    })
+    await loginOwnerPassword(page)
+  })
+
+  test('day-2 slot shows 100k share, not full 200k checkout', async ({ page }) => {
+    await assertIncomeOnSlot(page, mdSlotDay2, '۱۰۰٬۰۰۰', '۲۰۰٬۰۰۰')
+  })
+})
+
+test.describe('owner calendar cancelled primary peer (IB-113)', () => {
+  test.beforeEach(async ({ page }) => {
+    const mockDate = todayIsoTehran()
+    await page.route('**/api/owner/calendar**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.has('from') || url.searchParams.has('to')) {
+        await route.continue()
+        return
+      }
+      await route.fulfill({ json: buildCancelledPrimaryDay2Calendar(mockDate) })
+    })
+    await loginOwnerPassword(page)
+  })
+
+  test('active sibling shows 100k remaining net, not 0', async ({ page }) => {
+    await assertIncomeOnSlot(page, cancelSlotSibling, '۱۰۰٬۰۰۰')
   })
 })

@@ -242,6 +242,156 @@ describe.each([
 describe.each([
   { viewport: 'desktop' },
   { viewport: 'mobile' },
+])('financeCalendarDetailIncome — multi-day season peers — $viewport', () => {
+  const seasonId = 'season-md-ib113'
+  const primaryId = 'b-day1-primary'
+  const siblingDay2 = 'b-day2-sibling'
+  const siblingDay3 = 'b-day3-sibling'
+  const checkout = 300_000
+  const listEach = 100_000
+  const peers = [
+    {
+      id: primaryId,
+      status: 'CONFIRMED',
+      listPrice: listEach,
+      payment: {
+        amount: checkout,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          groupPrimaryBookingId: primaryId,
+          groupSiblingBookingIds: [siblingDay2, siblingDay3],
+          sessionPrice: listEach,
+        }),
+      },
+    },
+    {
+      id: siblingDay2,
+      status: 'CONFIRMED',
+      listPrice: listEach,
+      payment: {
+        amount: 0,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          coveredByBookingId: primaryId,
+          sessionPrice: listEach,
+        }),
+      },
+    },
+    {
+      id: siblingDay3,
+      status: 'CONFIRMED',
+      listPrice: listEach,
+      payment: {
+        amount: 0,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          seasonBookingId: seasonId,
+          coveredByBookingId: primaryId,
+          sessionPrice: listEach,
+        }),
+      },
+    },
+  ]
+
+  it('later-day cell shows one-third of checkout when full series peers are loaded', () => {
+    expect(financeCalendarDetailIncome(
+      siblingDay2,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listEach,
+      { peers },
+    )).toBe(100_000)
+    expect(financeCalendarDetailIncome(
+      siblingDay3,
+      'CONFIRMED',
+      peers[2]!.payment,
+      listEach,
+      { peers },
+    )).toBe(100_000)
+  })
+
+  it('without off-day peers, covered sibling cannot resolve checkout (calendar must supply peers)', () => {
+    expect(financeCalendarDetailIncome(
+      siblingDay2,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listEach,
+      { peers: [peers[1]!] },
+    )).toBe(0)
+  })
+})
+
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
+])('financeCalendarDetailIncome — cancelled primary peer — $viewport', () => {
+  const primaryId = 'b-cancelled-primary'
+  const siblingId = 'b-active-sibling'
+  const collected = 200_000
+  const listEach = 100_000
+  const peers = [
+    {
+      id: primaryId,
+      status: 'CANCELLED',
+      listPrice: listEach,
+      payment: {
+        amount: collected,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          groupPrimaryBookingId: primaryId,
+          groupSiblingBookingIds: [siblingId],
+          sessionPrice: listEach,
+          sessionRefundsTotal: 100_000,
+          sessionRefundedBookingIds: [primaryId],
+        }),
+      },
+    },
+    {
+      id: siblingId,
+      status: 'CONFIRMED',
+      listPrice: listEach,
+      payment: {
+        amount: 0,
+        status: 'PAID',
+        method: 'IPG',
+        metadataJson: JSON.stringify({
+          coveredByBookingId: primaryId,
+          sessionPrice: listEach,
+        }),
+      },
+    },
+  ]
+
+  it('active sibling shows remaining net when cancelled primary is in peers', () => {
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listEach,
+      { peers },
+    )).toBe(100_000)
+  })
+
+  it('active sibling shows 0 when cancelled primary is missing from peers', () => {
+    expect(financeCalendarDetailIncome(
+      siblingId,
+      'CONFIRMED',
+      peers[1]!.payment,
+      listEach,
+      { peers: [peers[1]!] },
+    )).toBe(0)
+  })
+})
+
+describe.each([
+  { viewport: 'desktop' },
+  { viewport: 'mobile' },
 ])('financeCalendarDetailIncome — single session — $viewport', () => {
   it('single-session booking unchanged', () => {
     const soloPaid = { amount: 300_000, status: 'PAID', method: 'IPG', metadataJson: null }
