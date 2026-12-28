@@ -49,7 +49,7 @@ for (const viewport of [MOBILE, DESKTOP] as const) {
 
     test('IB-123b open-map uses Google Maps when club has no coordinates', async ({ page, request }) => {
       const probe = await request.get(`/api/clubs/${MAP_NO_COORDS_CLUB}`)
-      test.skip(!probe.ok(), 'requires seeded e2e-map-no-coords club (CI db:seed)')
+      expect(probe.ok(), `seeded club ${MAP_NO_COORDS_CLUB} required (CI db:seed)`).toBeTruthy()
       await page.goto(`/clubs/${MAP_NO_COORDS_CLUB}`, { waitUntil: 'load' })
       const openMap = page.getByRole('link', { name: 'باز کردن نقشه' })
       await expect(openMap).toBeVisible({ timeout: 60_000 })
@@ -64,19 +64,24 @@ for (const viewport of [MOBILE, DESKTOP] as const) {
         failOnStatusCode: false,
         headers: { 'Accept-Encoding': 'identity' },
       })
-      if (!logoRes.ok() && logoRes.status() === 404) {
-        test.skip(true, 'NUXT_PUBLIC_ENAMAD_ID/CODE not set on server (CI e2e sets these)')
-      }
-      expect(logoRes.ok()).toBeTruthy()
+      expect(
+        logoRes.ok(),
+        `Enamad proxy must return image (status ${logoRes.status()}); set NUXT_PUBLIC_ENAMAD_ID/CODE in CI e2e`,
+      ).toBeTruthy()
       expect(logoRes.headers()['content-type'] || '').toMatch(/^image\//)
+      const logoBody = await logoRes.body()
+      expect(logoBody.byteLength).toBeGreaterThan(50)
 
       await page.goto('/about', { waitUntil: 'load' })
       const badgeLink = page.locator('a.enamad-badge')
       await expect(badgeLink).toBeVisible()
       await expect(badgeLink).toHaveAttribute('href', /trustseal\.enamad\.ir/)
       const img = badgeLink.locator('img')
+      await expect(img).toBeVisible()
       await expect(img).toHaveAttribute('src', /\/enamad\/logo/)
       await expect(img).toHaveAttribute('code', /.+/ )
+      const naturalWidth = await img.evaluate((el: HTMLImageElement) => el.naturalWidth)
+      expect(naturalWidth).toBeGreaterThan(0)
     })
 
     test('IB-125 mobile greeting shows role in parentheses', async ({ page }) => {

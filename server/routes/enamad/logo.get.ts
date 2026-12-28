@@ -12,10 +12,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Enamad not configured' })
   }
 
-  const { body, contentType, fetchedAt } = await fetchEnamadLogo(id, code)
-  const ageSec = Math.max(0, Math.floor((Date.now() - fetchedAt) / 1000))
+  const { body, contentType, fetchedAt, source } = await fetchEnamadLogo(id, code)
+  const ageSec = fetchedAt > 0 ? Math.max(0, Math.floor((Date.now() - fetchedAt) / 1000)) : 0
   setHeader(event, 'Content-Type', contentType)
   setHeader(event, 'Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
   setHeader(event, 'Age', String(ageSec))
+  setHeader(event, 'X-Enamad-Logo-Source', source)
   return body
 })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ENAMAD_BUNDLED_FALLBACK_URL } from '#shared/enamadLogoConstants'
+
 const config = useRuntimeConfig()
 
 const enamadId = computed(() => String(config.public.enamadId || '').trim())
@@ -9,28 +11,36 @@ const href = computed(
   () => `https://trustseal.enamad.ir/?id=${encodeURIComponent(enamadId.value)}&Code=${encodeURIComponent(enamadCode.value)}`,
 )
 
-const imgSrc = computed(() => (ready.value ? '/enamad/logo' : ''))
+const proxySrc = computed(() => (ready.value ? '/enamad/logo' : ''))
 
-const imgBroken = ref(false)
-const bustCache = ref(false)
+/** Primary proxy URL, one cache-bust retry, then shipped static PNG; text only if all images fail. */
+const imgPhase = ref<'proxy' | 'proxy-retry' | 'bundled' | 'failed'>('proxy')
 
 const displaySrc = computed(() => {
-  if (!imgSrc.value) return ''
-  return bustCache.value ? `${imgSrc.value}?retry=1` : imgSrc.value
+  if (!ready.value) return ''
+  if (imgPhase.value === 'bundled' || imgPhase.value === 'failed') return ENAMAD_BUNDLED_FALLBACK_URL
+  if (imgPhase.value === 'proxy-retry') return `${proxySrc.value}?retry=1`
+  return proxySrc.value
 })
 
-function onImgError(event: Event) {
-  const img = event.target as HTMLImageElement | null
-  if (img && !bustCache.value) {
-    bustCache.value = true
+const showTextFallback = computed(() => imgPhase.value === 'failed')
+
+function onImgError() {
+  if (imgPhase.value === 'proxy') {
+    imgPhase.value = 'proxy-retry'
     return
   }
-  imgBroken.value = true
+  if (imgPhase.value === 'proxy-retry') {
+    imgPhase.value = 'bundled'
+    return
+  }
+  if (imgPhase.value === 'bundled') {
+    imgPhase.value = 'failed'
+  }
 }
 
-watch(imgSrc, () => {
-  imgBroken.value = false
-  bustCache.value = false
+watch(proxySrc, () => {
+  imgPhase.value = 'proxy'
 })
 </script>
 
@@ -45,7 +55,8 @@ watch(imgSrc, () => {
     :aria-label="$t('legal.enamad')"
   >
     <img
-      v-show="!imgBroken"
+      v-if="!showTextFallback"
+      :key="displaySrc"
       :src="displaySrc"
       alt=""
       width="64"
@@ -54,14 +65,11 @@ watch(imgSrc, () => {
       decoding="async"
       loading="eager"
       referrerpolicy="origin"
-      v-bind="{ code: enamadCode }"
-      onerror="if(!this.dataset.ibxRetry){this.dataset.ibxRetry='1';this.src=(this.src||'').replace(/\?.*$/,'')+'?retry=1';}else{this.style.visibility='hidden';const f=this.nextElementSibling;if(f)f.hidden=false;}"
+      :code="enamadCode"
       @error="onImgError"
     >
     <span
-      v-show="imgBroken"
-      hidden
-      data-enamad-fallback
+      v-else
       class="max-w-20 px-1"
     >{{ $t('legal.enamad') }}</span>
   </a>
