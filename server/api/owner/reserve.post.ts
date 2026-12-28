@@ -39,18 +39,33 @@ import { resolveDeskPaymentWrite } from '#shared/deskPaidGuard.ts'
 import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountCarry.ts'
 import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
 import {
+  assertDeskGroupLinkAllowed,
+  applyDeskGroupExistingPaymentWrite,
   deskGroupNotifyAnchor,
   initDeskGroupPrimary,
   isDeskGroupFirstHour,
   isDeskGroupSiblingHour,
   linkDeskGroupSibling,
 } from '../../utils/deskGroupPayment'
-import { testSmsTraceEnabled, traceSms, type TestSmsTraceEntry } from '../../utils/testSmsTrace'
+import {
+  beginTestSmsCapture,
+  endTestSmsCapture,
+  recordTestSmsSkip,
+  testSmsTraceEnabled,
+  type TestSmsTraceEntry,
+} from '../../utils/testSmsTrace'
 
 /** Prefer normalized 09… for SMS; fall back to trimmed raw for storage. */
 function resolveGuestMobile(raw?: string | null) {
   if (!raw?.trim()) return undefined
   return normalizeIranPhone(raw) || raw.trim()
+}
+
+function mergeDeskSessionMeta(paymentMetadataJson: string | undefined, sessionPrice: number) {
+  return JSON.stringify({
+    ...parsePaymentMetadata(paymentMetadataJson),
+    sessionPrice,
+  })
 }
 
 async function deskPayLinkFields(bookingId: string, paymentStatus: string) {
@@ -86,7 +101,8 @@ export default defineEventHandler(async (event) => {
     deskGroupSize?: number
     deskGroupPrimaryBookingId?: string
   }>(event)
-  const smsTrace: TestSmsTraceEntry[] | null = testSmsTraceEnabled(event) ? [] : null
+  const smsTrace: TestSmsTraceEntry[] | null = testSmsTraceEnabled(event) ? beginTestSmsCapture() : null
+  try {
   if (!body.slotId) throw createError({ statusCode: 400, statusMessage: 'slotId required' })
   const guestMobile = resolveGuestMobile(body.guestMobile)
   const linkedUser = guestMobile
@@ -326,27 +342,47 @@ export default defineEventHandler(async (event) => {
       // Merge discount fields into the row's current metadata (refund / mark-unpaid flags survive).
       const currentPayment = await tx.payment.findUnique({
         where: { bookingId: existing.id },
-        select: { metadataJson: true },
+        select: { metadataJson: true, amount: true, status: true },
       })
-      const mergedMetadataJson = discountMeta
-        ? JSON.stringify({ ...parsePaymentMetadata(currentPayment?.metadataJson), ...discountMeta })
-        : undefined
+      const deskWrite = await applyDeskGroupExistingPaymentWrite({
+        bookingId: existing.id,
+        clubId: club.id,
+        sessionAmount: totalAmount,
+        paymentStatus,
+        previousPayment: currentPayment
+          ? {
+              amount: currentPayment.amount ?? totalAmount,
+              status: previousPayment?.status || existing.paymentStatus,
+              metadataJson: currentPayment.metadataJson,
+            }
+          : existing.payment
+            ? {
+                amount: existing.payment.amount ?? totalAmount,
+                status: existing.payment.status,
+                metadataJson: existing.payment.metadataJson,
+              }
+            : null,
+        becomingPaid,
+        becomingUnpaid,
+        discountMeta,
+        db: tx,
+      })
       await tx.payment.upsert({
         where: { bookingId: existing.id },
         update: {
-          amount: totalAmount,
+          amount: deskWrite.amount,
           method: paymentMethod,
           status: paymentStatus,
           ...(provider ? { provider } : {}),
-          ...(mergedMetadataJson ? { metadataJson: mergedMetadataJson } : {}),
+          ...(deskWrite.metadataJson ? { metadataJson: deskWrite.metadataJson } : {}),
         },
         create: {
           bookingId: existing.id,
-          amount: totalAmount,
+          amount: deskWrite.amount,
           method: paymentMethod,
           status: paymentStatus,
           ...(provider ? { provider } : {}),
-          ...(paymentMetadataJson ? { metadataJson: paymentMetadataJson } : {}),
+          ...(deskWrite.metadataJson || paymentMetadataJson ? { metadataJson: deskWrite.metadataJson || paymentMetadataJson } : {}),
         },
       })
       await tx.slot.update({
@@ -364,10 +400,6 @@ export default defineEventHandler(async (event) => {
       // Multi-hour desk mark-paid: client sends skipNotify on all but the last hour
       // so guest/owner get one SMS covering the full range (not N hangs).
       const skipNotify = Boolean(body.skipNotify)
-      if (skipNotify) {
-        traceSms(smsTrace, { channel: 'guest', action: 'skip', reason: 'skipNotify' })
-        traceSms(smsTrace, { channel: 'owner', action: 'skip', reason: 'skipNotify' })
-      }
       if (!skipNotify) {
         const phone = existing.user?.phone || guestMobile || existing.guestMobile
         const guestName = personNotifyName(guest.guestName, guest.guestFamily)
@@ -383,9 +415,8 @@ export default defineEventHandler(async (event) => {
         const notifyStart = (body.notifyStartTime || slot.startTime).trim()
         const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
         if (!phone) {
-          traceSms(smsTrace, { channel: 'guest', action: 'skip', reason: 'no_phone' })
+          recordTestSmsSkip({ channel: 'guest', reason: 'no_phone' })
         } else {
-          traceSms(smsTrace, { channel: 'guest', action: 'send', template: 'BOOKING_PAID' })
           await notifyBookingPaid({
             userId: existing.userId,
             email: existing.user?.email,
@@ -408,7 +439,6 @@ export default defineEventHandler(async (event) => {
           where: { id: club.id },
           select: { phone: true, nameFa: true, nameEn: true, owner: { select: { phone: true } } },
         })
-        traceSms(smsTrace, { channel: 'owner', action: 'send', template: 'OWNER_BOOKING_CONFIRMED' })
         await notifyOwnerBookingPaid({
           ownerPhone: ownerClub ? ownerNotifyPhone(ownerClub) : club.phone,
           clubName: clubNotifyName(ownerClub || club),
@@ -422,6 +452,9 @@ export default defineEventHandler(async (event) => {
           guestPhone: phone,
           amountPaid,
         })
+      } else {
+        recordTestSmsSkip({ channel: 'guest', reason: 'skipNotify' })
+        recordTestSmsSkip({ channel: 'owner', reason: 'skipNotify' })
       }
     }
   } else {
@@ -429,6 +462,16 @@ export default defineEventHandler(async (event) => {
     const deskGroupSibling = isDeskGroupSiblingHour(deskGroupPrimaryId)
     const combineDeskAmount = deskGroupSibling && paymentStatus !== 'PAID'
     const deskPaymentAmount = combineDeskAmount ? 0 : totalAmount
+    if (deskGroupSibling) {
+      await assertDeskGroupLinkAllowed({
+        clubId: club.id,
+        primaryBookingId: deskGroupPrimaryId,
+        siblingSlot: { date: slot.date, courtId: slot.courtId },
+        guestMobile,
+        combineAmount: combineDeskAmount,
+        paymentStatus,
+      })
+    }
     let createdBooking
     try {
       createdBooking = await prisma.$transaction(async (tx) => {
@@ -455,13 +498,9 @@ export default defineEventHandler(async (event) => {
           },
         })
         await syncBookingEquipments(tx, booking.id, equipmentItems)
-        const siblingMeta = deskGroupSibling
-          ? {
-              ...parsePaymentMetadata(paymentMetadataJson),
-              sessionPrice: totalAmount,
-              coveredByBookingId: deskGroupPrimaryId,
-            }
-          : null
+        const initialMeta = deskGroupSibling
+          ? mergeDeskSessionMeta(paymentMetadataJson, totalAmount)
+          : paymentMetadataJson
         await tx.payment.create({
           data: {
             bookingId: booking.id,
@@ -469,11 +508,21 @@ export default defineEventHandler(async (event) => {
             method: paymentMethod,
             status: paymentStatus,
             ...(provider ? { provider } : {}),
-            ...(siblingMeta
-              ? { metadataJson: JSON.stringify(siblingMeta) }
-              : paymentMetadataJson ? { metadataJson: paymentMetadataJson } : {}),
+            ...(initialMeta ? { metadataJson: initialMeta } : {}),
           },
         })
+        if (isDeskGroupFirstHour(body.deskGroupSize, deskGroupPrimaryId)) {
+          await initDeskGroupPrimary(booking.id, totalAmount, tx)
+        }
+        if (deskGroupSibling) {
+          await linkDeskGroupSibling({
+            primaryBookingId: deskGroupPrimaryId,
+            siblingBookingId: booking.id,
+            sessionPrice: totalAmount,
+            combineAmount: combineDeskAmount,
+            db: tx,
+          })
+        }
         await tx.reservationEvent.create({
           data: {
             bookingId: booking.id,
@@ -488,18 +537,6 @@ export default defineEventHandler(async (event) => {
     }
     await syncClubContactForBooking(createdBooking.id)
 
-    if (isDeskGroupFirstHour(body.deskGroupSize, deskGroupPrimaryId)) {
-      await initDeskGroupPrimary(createdBooking.id, totalAmount)
-    }
-    if (deskGroupSibling) {
-      await linkDeskGroupSibling({
-        primaryBookingId: deskGroupPrimaryId,
-        siblingBookingId: createdBooking.id,
-        sessionPrice: totalAmount,
-        combineAmount: combineDeskAmount,
-      })
-    }
-
     const skipNotify = Boolean(body.skipNotify)
     const notifyPhone = guestMobile || linkedUser?.phone || null
     const skipGuest = !notifyPhone
@@ -512,9 +549,10 @@ export default defineEventHandler(async (event) => {
       smsAmount = anchor.amount
     }
 
+    let payLinkSmsSent = false
     if (skipNotify) {
-      traceSms(smsTrace, { channel: 'guest', action: 'skip', reason: 'skipNotify' })
-      traceSms(smsTrace, { channel: 'owner', action: 'skip', reason: 'skipNotify' })
+      recordTestSmsSkip({ channel: 'guest', reason: 'skipNotify' })
+      recordTestSmsSkip({ channel: 'owner', reason: 'skipNotify' })
     } else {
       const guestName = personNotifyName(guest.guestName, guest.guestFamily)
       const notifyStart = (body.notifyStartTime || slot.startTime).trim()
@@ -546,20 +584,16 @@ export default defineEventHandler(async (event) => {
         ...clubNotifyLocation(club),
       }
       if (skipGuest) {
-        traceSms(smsTrace, { channel: 'guest', action: 'skip', reason: 'no_phone' })
-      } else if (paymentStatus === 'PAID') {
-        traceSms(smsTrace, { channel: 'guest', action: 'send', template: 'BOOKING_PAID' })
-      } else {
-        traceSms(smsTrace, { channel: 'guest', action: 'send', template: 'BOOKING_PAY_LINK' })
+        recordTestSmsSkip({ channel: 'guest', reason: 'no_phone' })
       }
-      await notifyBookingConfirmed(notifyBase)
+      const confirmResult = await notifyBookingConfirmed(notifyBase)
+      payLinkSmsSent = Boolean(confirmResult?.payLinkSmsSent)
       if (paymentStatus === 'PAID') {
         await notifyBookingPaid(notifyBase)
         const ownerClub = await prisma.club.findUnique({
           where: { id: club.id },
           select: { phone: true, nameFa: true, nameEn: true, owner: { select: { phone: true } } },
         })
-        traceSms(smsTrace, { channel: 'owner', action: 'send', template: 'OWNER_BOOKING_CONFIRMED' })
         await notifyOwnerBookingPaid({
           ownerPhone: ownerClub ? ownerNotifyPhone(ownerClub) : club.phone,
           clubName: clubNotifyName(ownerClub || club),
@@ -583,12 +617,13 @@ export default defineEventHandler(async (event) => {
       }
     }
     const payLinkReturn = await deskPayLinkFields(smsBookingId, paymentStatus)
-    const guestPayLinkSmsAutoSent = Boolean(
+    const guestPayLinkSmsAttempted = Boolean(
       !skipNotify
       && !skipGuest
       && paymentStatus !== 'PAID'
       && payLinkReturn.payPin,
     )
+    const guestPayLinkSmsAutoSent = Boolean(guestPayLinkSmsAttempted && payLinkSmsSent)
     return {
       ok: true,
       bookingId: createdBooking.id,
@@ -598,6 +633,7 @@ export default defineEventHandler(async (event) => {
       deskGroupPrimaryBookingId: deskGroupSibling || isDeskGroupFirstHour(body.deskGroupSize, deskGroupPrimaryId)
         ? smsBookingId
         : undefined,
+      guestPayLinkSmsAttempted,
       guestPayLinkSmsAutoSent,
       ...payLinkReturn,
       ...(smsTrace ? { testSms: smsTrace } : {}),
@@ -612,5 +648,8 @@ export default defineEventHandler(async (event) => {
     paymentMethod,
     ...payLink,
     ...(smsTrace ? { testSms: smsTrace } : {}),
+  }
+  } finally {
+    if (smsTrace) endTestSmsCapture()
   }
 })

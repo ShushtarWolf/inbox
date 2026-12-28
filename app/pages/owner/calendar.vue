@@ -3035,6 +3035,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
     }
     let payLink: { payUrl?: string; payPin?: string } = {}
     let payLinkSmsAutoSent = false
+    let payLinkSmsAutoAttempted = false
     for (const group of groups.values()) {
       const range = bookingTimeRange(group)
       let deskGroupPrimaryBookingId: string | undefined
@@ -3047,6 +3048,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
           bookingId?: string
           deskGroupPrimaryBookingId?: string
           guestPayLinkSmsAutoSent?: boolean
+          guestPayLinkSmsAttempted?: boolean
         }>('/api/owner/reserve', {
           method: 'POST',
           body: {
@@ -3076,6 +3078,9 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
         if (group.length > 1 && !deskGroupPrimaryBookingId && result.bookingId) {
           deskGroupPrimaryBookingId = result.deskGroupPrimaryBookingId || result.bookingId
         }
+        if (result.guestPayLinkSmsAttempted) {
+          payLinkSmsAutoAttempted = true
+        }
         if (result.guestPayLinkSmsAutoSent) {
           payLinkSmsAutoSent = true
         }
@@ -3093,7 +3098,9 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
       }
       payLinkCopied.value = false
       payLinkSmsPending.value = false
-      payLinkSmsStatus.value = payLinkSmsAutoSent ? 'sent' : 'idle'
+      payLinkSmsStatus.value = payLinkSmsAutoSent
+        ? 'sent'
+        : (payLinkSmsAutoAttempted ? 'failed' : 'idle')
       payLinkSmsError.value = ''
       multiSelectMode.value = false
       clearSelection()
@@ -6129,7 +6136,15 @@ onMounted(() => {
             <h3 class="font-bold text-brand-navy">{{ t('owner.payLinkSentTitle') }}</h3>
           </div>
           <div class="venus-modal-panel-body venus-form-stack !pt-1">
-            <p class="text-start text-sm text-brand-gray-600">{{ t('owner.payLinkSentHint') }}</p>
+            <p class="text-start text-sm text-brand-gray-600">
+              {{
+                payLinkSmsStatus === 'sent'
+                  ? t('owner.payLinkSentHintAuto')
+                  : payLinkSmsStatus === 'failed'
+                    ? t('owner.payLinkSentHintAutoFailed')
+                    : t('owner.payLinkSentHint')
+              }}
+            </p>
             <p v-if="lastPayLink" class="break-all text-start text-sm font-bold text-brand-navy" dir="ltr">
               {{ lastPayLink.url }}
             </p>

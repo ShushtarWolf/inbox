@@ -65,8 +65,9 @@ const guestOnlyOpts = {
 }
 
 describe('skipGuestBookingSms', () => {
-  it('does not blanket-skip CLUB source (desk uses skipGuest: !phone at call sites)', () => {
-    expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(false)
+  it('skips CLUB desk walk-in without guest mobile; allows paymentSync when phone exists', () => {
+    expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(true)
+    expect(skipGuestBookingSms({ source: 'CLUB', guestMobile: '09121234567' })).toBe(false)
     expect(skipGuestBookingSms({ source: 'PLATFORM' })).toBe(false)
     expect(skipGuestBookingSms({})).toBe(false)
   })
@@ -367,7 +368,7 @@ describe('bookingNotify SMS', () => {
       return { sent: true }
     })
 
-    await expect(notifyBookingConfirmed(baseOpts)).resolves.toBeUndefined()
+    await expect(notifyBookingConfirmed(baseOpts)).resolves.toEqual({ payLinkSmsSent: false })
     expect(createInAppNotification).toHaveBeenCalled()
   })
 

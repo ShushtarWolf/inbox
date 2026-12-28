@@ -66,7 +66,10 @@ vi.mock('../../utils/phoneAuth', () => ({
   ensureAthleteUserForOwnerDesk: (...args: unknown[]) => ensureDesk(...args),
 }))
 vi.mock('../../utils/bookingNotify', () => ({
-  notifyBookingConfirmed: (...a: unknown[]) => notifyBookingConfirmed(...a),
+  notifyBookingConfirmed: (...a: unknown[]) => {
+    notifyBookingConfirmed(...a)
+    return { payLinkSmsSent: true }
+  },
   notifyBookingPaid: (...a: unknown[]) => notifyBookingPaid(...a),
   notifyOwnerBookingPaid: (...a: unknown[]) => notifyOwnerBookingPaid(...a),
   clubNotifyName: (c: { nameFa?: string }) => c.nameFa || 'باشگاه',
