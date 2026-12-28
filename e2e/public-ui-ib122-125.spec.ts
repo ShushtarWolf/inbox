@@ -84,6 +84,40 @@ for (const viewport of [MOBILE, DESKTOP] as const) {
       expect(naturalWidth).toBeGreaterThan(0)
     })
 
+    test('IB-124b footer trust badge fallback when upstream unavailable', async ({ page, context, request }) => {
+      const bundledRes = await request.get('/enamad/fallback-badge.png')
+      expect(bundledRes.ok(), 'bundled fallback asset must ship under public/enamad').toBeTruthy()
+      const bundledBody = await bundledRes.body()
+      expect(bundledBody.byteLength).toBeGreaterThan(500)
+
+      // Same bytes the server serves at /enamad/logo when upstream is down and cache is cold.
+      await context.route('**/enamad/logo**', route =>
+        route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: bundledBody,
+          headers: { 'X-Enamad-Logo-Source': 'bundled' },
+        }),
+      )
+
+      await page.goto('/about', { waitUntil: 'load' })
+      const badgeLink = page.locator('a.enamad-badge')
+      const img = badgeLink.locator('img')
+      await img.scrollIntoViewIfNeeded()
+      await expect(badgeLink).toBeVisible()
+      await expect(img).toBeVisible()
+      await expect(img).toHaveAttribute('src', /\/enamad\/logo/)
+      await expect.poll(async () =>
+        img.evaluate((el: HTMLImageElement) => el.naturalWidth),
+      ).toBeGreaterThan(0)
+
+      const footer = page.locator('.canva-public-footer')
+      await footer.scrollIntoViewIfNeeded()
+      await footer.screenshot({
+        path: `/opt/cursor/artifacts/ib124-enamad-fallback-footer-${viewport.width}x${viewport.height}.png`,
+      })
+    })
+
     test('IB-125 mobile greeting shows role in parentheses', async ({ page }) => {
       test.skip(viewport.width > 430, 'Greeting chrome is phone-only (CanvaPublicChrome)')
       await loginAthleteViaApi(page)
