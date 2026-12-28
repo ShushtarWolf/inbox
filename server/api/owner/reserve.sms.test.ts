@@ -1,5 +1,8 @@
 /** IB-119: owner desk reserve must SMS the athlete/guest mobile (same as season wizard). */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { creditOwnerForPaidPayment } from '../../utils/settlement'
+
+const deskPaidNotifyTotalsMock = vi.hoisted(() => vi.fn())
 
 const ensureDesk = vi.fn()
 const txCreate = vi.fn()
@@ -120,6 +123,13 @@ vi.mock('#shared/bookingPayment.ts', () => ({
   isOnlinePaymentsEnabled: () => true,
   isPaidPaymentStatus: (s: string) => s === 'PAID',
 }))
+vi.mock('../../utils/deskNotifyGroup', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/deskNotifyGroup')>()
+  return {
+    ...actual,
+    deskPaidNotifyTotals: (...args: unknown[]) => deskPaidNotifyTotalsMock(...args),
+  }
+})
 
 type Handler = (event: { body: unknown }) => Promise<{ ok?: boolean }>
 let reservePost: Handler
@@ -150,6 +160,12 @@ beforeEach(() => {
   notifyBookingConfirmed.mockResolvedValue(undefined)
   notifyBookingPaid.mockResolvedValue({ smsSent: true })
   notifyOwnerBookingPaid.mockResolvedValue(undefined)
+  deskPaidNotifyTotalsMock.mockResolvedValue({
+    payBookingId: 'booking-ib119',
+    smsBookingId: 'booking-ib119',
+    amount: 400_000,
+    bookingIds: ['booking-ib119'],
+  })
 })
 
 describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
@@ -221,5 +237,21 @@ describe('POST /api/owner/reserve — athlete SMS (IB-119)', () => {
     expect(res.guestPayLinkSmsAutoSent).not.toBe(true)
     const confirm = notifyBookingConfirmed.mock.calls[0]![0] as { skipGuest: boolean }
     expect(confirm.skipGuest).toBe(true)
+  })
+
+  it('paid desk create: credits owner before notify-group lookup; credits even when lookup fails', async () => {
+    deskPaidNotifyTotalsMock.mockRejectedValueOnce(new Error('Invalid desk notify booking id'))
+    const res = await reservePost(event({
+      deskNotifyBookingIds: ['prior-hour-id'],
+      paymentStatus: 'PAID',
+    })) as { ok?: boolean }
+    expect(res.ok).toBe(true)
+    expect(creditOwnerForPaidPayment).toHaveBeenCalledTimes(1)
+    expect(deskPaidNotifyTotalsMock).toHaveBeenCalled()
+    expect(creditOwnerForPaidPayment.mock.invocationCallOrder[0]!)
+      .toBeLessThan(deskPaidNotifyTotalsMock.mock.invocationCallOrder[0]!)
+    expect(notifyBookingPaid).toHaveBeenCalledTimes(1)
+    const paid = notifyBookingPaid.mock.calls[0]![0] as { amountPaid: number }
+    expect(paid.amountPaid).toBe(400_000)
   })
 })

@@ -37,7 +37,7 @@ import { syncClubContactForBooking } from '../../utils/contactSync'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { resolveDeskPaymentWrite } from '#shared/deskPaidGuard.ts'
 import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountCarry.ts'
-import { deskPaidNotifyTotals } from '../../utils/deskNotifyGroup'
+import { deskPaidNotifyTotals, resolveDeskNotifyGroupIds } from '../../utils/deskNotifyGroup'
 import {
   currentTestSmsCapture,
   recordTestSmsSkip,
@@ -472,16 +472,38 @@ export default defineEventHandler(async (event) => {
   }
   await syncClubContactForBooking(createdBooking.id)
 
+  const isPaidCreate = paymentStatus === 'PAID'
+  if (isPaidCreate) {
+    const paidPayment = await prisma.payment.findUnique({ where: { bookingId: createdBooking.id } })
+    if (paidPayment) {
+      await creditOwnerForPaidPayment(paidPayment.id, '')
+    }
+  }
+
   const skipNotify = Boolean(body.skipNotify)
   const notifyPhone = deskGuestSmsPhone(guestMobile, linkedUser?.phone)
   const skipGuest = !notifyPhone
   const notifyStart = (body.notifyStartTime || slot.startTime).trim()
   const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
   const guestName = personNotifyName(guest.guestName, guest.guestFamily)
-  const isPaidCreate = paymentStatus === 'PAID'
-  const groupTotals = isPaidCreate
-    ? await deskPaidNotifyTotals(club.id, body.deskNotifyBookingIds, createdBooking.id, guestMobile)
-    : null
+  let groupTotals: Awaited<ReturnType<typeof deskPaidNotifyTotals>> | null = null
+  if (isPaidCreate) {
+    try {
+      groupTotals = await deskPaidNotifyTotals(
+        club.id,
+        body.deskNotifyBookingIds,
+        createdBooking.id,
+        guestMobile,
+      )
+    } catch {
+      groupTotals = {
+        payBookingId: createdBooking.id,
+        smsBookingId: createdBooking.id,
+        amount: totalAmount,
+        bookingIds: resolveDeskNotifyGroupIds(body.deskNotifyBookingIds, createdBooking.id),
+      }
+    }
+  }
   const payLink = await deskPayLinkFields(createdBooking.id, paymentStatus)
 
   let payLinkSmsSent = false
@@ -541,13 +563,6 @@ export default defineEventHandler(async (event) => {
         guestPhone: notifyPhone,
         amountPaid: groupTotals!.amount || totalAmount,
       })
-    }
-  }
-
-  if (paymentStatus === 'PAID') {
-    const paidPayment = await prisma.payment.findUnique({ where: { bookingId: createdBooking.id } })
-    if (paidPayment) {
-      await creditOwnerForPaidPayment(paidPayment.id, '')
     }
   }
 
