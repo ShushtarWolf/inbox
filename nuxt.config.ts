@@ -6,7 +6,7 @@ import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
-const PWA_RESET_VERSION = '60'
+const PWA_RESET_VERSION = '62'
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -202,7 +202,14 @@ export default defineNuxtConfig({
     devOptions: { enabled: process.env.NUXT_PUBLIC_ENABLE_PWA === 'true' },
   },
 
+  defaults: {
+    nuxtLink: {
+      prefetchOn: { visibility: false, interaction: true },
+    },
+  },
+
   nitro: {
+    compressPublicAssets: { gzip: true, brotli: false },
     storage: {
       cache: { driver: 'memory' },
       ...(process.env.REDIS_URL

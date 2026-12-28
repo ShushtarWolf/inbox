@@ -122,16 +122,30 @@ export function listOnlySportSlug(credentialsJson: string | null | undefined): s
 
 /** Prisma filter: list-only clubs for a sport slug (credentialsJson marker). */
 export function listOnlyClubSportPrismaWhere(sportSlug: string): Prisma.ClubWhereInput {
+  const namedPadel: Prisma.ClubWhereInput = {
+    OR: PADEL_NAME_PREFIXES.map(prefix => ({ nameFa: { startsWith: prefix } })),
+  }
+  const stored: Prisma.ClubWhereInput = { credentialsJson: { contains: `"sportSlug":"${sportSlug}"` } }
   return {
     AND: [
       { courts: { none: {} } },
       { credentialsJson: { contains: '"listOnly":true' } },
-      { credentialsJson: { contains: `"sportSlug":"${sportSlug}"` } },
+      sportSlug === 'padel'
+        ? { OR: [stored, namedPadel] }
+        : sportSlug === 'tennis'
+          ? { AND: [stored, { NOT: namedPadel }] }
+          : stored,
     ],
   }
 }
 
-export function publicListOnlyFields(credentialsJson: string | null | undefined) {
+const PADEL_NAME_PREFIXES = ['پدل ', 'Padel ', 'padel ']
+
+/** Correct imported directory rows whose own name identifies them as padel clubs. */
+export function publicListOnlyFields(
+  credentialsJson: string | null | undefined,
+  nameFa?: string | null,
+) {
   const listing = parseClubListOnlyCredentials(credentialsJson)
   if (!listing) {
     return {
@@ -141,10 +155,11 @@ export function publicListOnlyFields(credentialsJson: string | null | undefined)
       listSource: null as string | null,
     }
   }
+  const namedPadel = Boolean(nameFa && PADEL_NAME_PREFIXES.some(prefix => nameFa.trim().startsWith(prefix)))
   return {
     listOnly: true as const,
     listProvince: listing.province,
-    listSportSlug: listing.sportSlug,
+    listSportSlug: (namedPadel ? 'padel' : listing.sportSlug) as string | null,
     listSource: listing.source || null,
   }
 }

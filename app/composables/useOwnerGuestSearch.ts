@@ -1,4 +1,5 @@
 import { guestSearchHitToFormPair, type GuestSearchHit } from '#shared/guestSearch.ts'
+import { dedupeGuestSearchHits } from '#shared/guestSearchDedupe.ts'
 import { applyGuestDeskInputsFromModel } from '#shared/ownerDeskGuestForm.ts'
 import { exactMobileGuestSearchPick } from '#shared/ownerGuestSearchQuery.ts'
 
@@ -53,7 +54,7 @@ export function useOwnerGuestSearch(fields: GuestSearchFields) {
         query: { q, field },
       })
       if (requestId !== guestSearchRequest) return
-      guestSuggestions.value = res.guests || []
+      guestSuggestions.value = dedupeGuestSearchHits(res.guests || [])
       const autoPick = field === 'mobile'
         ? exactMobileGuestSearchPick(q, guestSuggestions.value)
         : null

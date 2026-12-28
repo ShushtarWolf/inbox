@@ -41,6 +41,9 @@ useHead({
           />
           <div class="min-w-0 flex-1">
             <h1 class="text-lg font-bold text-brand-navy">{{ localizedField(coach, 'nameFa', 'nameEn') }}</h1>
+            <p v-if="coach.sport" class="mt-0.5 text-sm text-brand-gray-600">
+              {{ localizedField(coach.sport, 'nameFa', 'nameEn') }}
+            </p>
             <p
               v-if="localizedField(coach, 'headlineFa', 'headlineEn')"
               class="mt-0.5 text-sm text-brand-gray-600"
@@ -61,7 +64,7 @@ useHead({
               <p v-else class="text-xs text-brand-gray-600">{{ t('coaches.noReviewsYet') }}</p>
             </div>
             <p v-if="coach.city?.trim()" class="mt-1 text-xs text-brand-gray-600">{{ coach.city.trim() }}</p>
-            <p class="mt-2 text-base font-bold text-brand-primary">{{ formatCurrency(coach.sessionPrice) }}</p>
+            <p class="mt-2 text-base font-bold text-brand-primary tabular-nums">{{ formatCurrency(coach.sessionPrice) }} <span class="text-xs font-normal">برای هر جلسه</span></p>
           </div>
         </div>
 
@@ -70,11 +73,18 @@ useHead({
         </p>
 
         <NuxtLink
+          v-if="coach.isBookable && coach.availability?.length"
           :to="localePath(`/book/coach/${coach.slug || id}`)"
           class="canva-gate-btn-primary"
         >
           {{ t('home.coachCta') }}
         </NuxtLink>
+        <div v-else class="space-y-2 border border-[#2c2c2a]/10 bg-[#f4efe9] p-3" role="status" data-testid="coach-unavailable">
+          <p class="text-sm leading-6 text-[#2c2c2a]">در حال حاضر امکان رزرو جلسه با این مربی وجود ندارد.</p>
+          <NuxtLink :to="localePath('/coaches')" class="inline-flex min-h-9 items-center text-sm font-bold text-[#C41E1E] underline">
+            مشاهده سایر مربیان
+          </NuxtLink>
+        </div>
       </section>
 
       <section v-if="coach.specialties?.length" class="canva-panel">

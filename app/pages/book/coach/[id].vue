@@ -57,6 +57,8 @@ type CoachBookingDetail = {
   nameFa?: string
   nameEn?: string
   sessionPrice?: number
+  isBookable?: boolean
+  availability?: Array<{ id: string }>
   club?: CoachBookingClub | null
 }
 
@@ -76,7 +78,9 @@ const { data: availability, pending, error } = await useFetch<CoachAvailability>
   query: computed(() => ({ date: date.value })),
 })
 
-const availableSlots = computed(() => availability.value?.slots || [])
+const coachUnavailable = computed(() => Boolean(coach.value && (coach.value.isBookable === false || !coach.value.availability?.length)))
+const availableSlots = computed(() => coachUnavailable.value ? [] : availability.value?.slots || [])
+const hasSelectedSlot = computed(() => !pending.value && !error.value && availableSlots.value.some(slot => slot.startTime === startTime.value))
 const mustSwitchToAthlete = computed(() =>
   mustSwitchToAthletePanel(activeRole.value, heldRoles.value),
 )
@@ -242,7 +246,7 @@ onMounted(() => {
 <template>
   <div class="venus-page-stack book-coach-page">
     <PageHeaderNav :title="t('home.findCoach')" :home-to="localePath('/')" :back-to="localePath(`/coaches/${id}`)" />
-    <AppDateInput v-model="date" :min-date="today()" />
+    <AppDateInput v-if="!coachUnavailable" v-model="date" :min-date="today()" />
     <div v-if="coach" class="canva-panel text-sm">
       <p class="font-bold text-brand-navy">{{ t('booking.cancellationPolicy') }}</p>
       <p class="mt-1 text-start text-brand-gray-600">{{ formatHours(coach.club?.rescheduleWindowHours || 24) }} {{ t('booking.rescheduleWindow') }}</p>
@@ -281,10 +285,13 @@ onMounted(() => {
             <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(slot.startTime, slot.endTime) }}</bdi>
           </button>
         </div>
-        <p v-else class="text-sm text-brand-gray-600">{{ t('booking.noSlots') }}</p>
+        <div v-else class="space-y-2 text-start text-sm text-brand-gray-600" role="status">
+          <p>{{ coachUnavailable ? 'در حال حاضر امکان رزرو جلسه با این مربی وجود ندارد.' : t('booking.noSlots') }}</p>
+          <NuxtLink :to="localePath('/coaches')" class="inline-flex min-h-9 items-center font-bold text-[#C41E1E] underline">مشاهده سایر مربیان</NuxtLink>
+        </div>
       </div>
 
-      <div v-if="!done && (availability?.sessionPrice || coach?.sessionPrice)" class="canva-panel text-sm">
+      <div v-if="!done && hasSelectedSlot && (availability?.sessionPrice || coach?.sessionPrice)" class="canva-panel text-sm">
         <div class="flex items-center justify-between gap-3">
           <span class="font-medium text-brand-gray-600">{{ t('booking.sessionPrice') }}</span>
           <span class="font-bold text-brand-navy">{{ formatCurrency(availability?.sessionPrice || coach?.sessionPrice || 0) }}</span>
@@ -292,7 +299,7 @@ onMounted(() => {
       </div>
 
       <BookingCostSummary
-        v-if="!done && (availability?.sessionPrice || coach?.sessionPrice)"
+        v-if="!done && hasSelectedSlot && (availability?.sessionPrice || coach?.sessionPrice)"
         :lines="[
           { label: t('booking.costService'), amount: formatCurrency(availability?.sessionPrice || coach?.sessionPrice || 0) },
           { label: t('booking.costPlatformFee'), amount: t('booking.costPlatformFeeZero'), muted: true },
@@ -304,7 +311,7 @@ onMounted(() => {
       />
 
       <label
-        v-if="!done && showWalletChoice"
+        v-if="!done && hasSelectedSlot && showWalletChoice"
         for="coach-book-use-wallet"
         class="canva-panel flex cursor-pointer items-start gap-3 text-sm"
       >
@@ -326,9 +333,12 @@ onMounted(() => {
           v-else-if="availableSlots.length"
           type="button"
           class="canva-gate-btn-primary w-full"
-          :disabled="!onlineEnabled"
+          :disabled="!onlineEnabled || !hasSelectedSlot"
           @click="confirm"
         >{{ onlineEnabled ? t('booking.confirm') : t('booking.onlinePaymentsRequired') }}</button>
+        <NuxtLink v-else-if="coachUnavailable" :to="localePath(`/coaches/${id}`)" class="canva-gate-btn-secondary w-full">
+          بازگشت به پروفایل مربی
+        </NuxtLink>
         <button v-else type="button" class="canva-gate-btn-secondary w-full" @click="joinWaitlist">
           {{ joiningWaitlist ? t('common.loading') : t('booking.joinWaitlist') }}
         </button>

@@ -9,7 +9,7 @@ const { t } = useI18n()
 const config = useRuntimeConfig()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
-const { formatNumber } = useFormatters()
+const { formatNumber, formatCurrency } = useFormatters()
 const showFilters = ref(false)
 
 const filters = reactive({
@@ -173,6 +173,7 @@ useHead(() => ({
           >
             <img
               :src="c.photo || '/placeholders/coach.svg'"
+              :style="!c.photo || c.photo === '/placeholders/coach.svg' ? { objectFit: 'contain', background: '#f4efe9' } : undefined"
               :alt="localizedField(c, 'nameFa', 'nameEn')"
               loading="lazy"
               decoding="async"
@@ -185,8 +186,11 @@ useHead(() => ({
                 </p>
                 <p class="canva-court-card-meta">{{ coachMeta(c) }}</p>
                 <p v-if="c.specialties?.length" class="canva-court-card-desc">{{ formatSpecialties(c.specialties) }}</p>
+                <p v-else-if="c.sport" class="canva-court-card-desc">{{ localizedField(c.sport, 'nameFa', 'nameEn') }}</p>
+                <p class="canva-court-card-meta tabular-nums">{{ formatCurrency(c.sessionPrice) }} برای هر جلسه</p>
+                <p v-if="!c.hasAvailability" class="canva-court-card-meta">فعلاً زمان آزادی ثبت نشده است</p>
               </div>
-              <span class="canva-court-card-cta">{{ t('home.coachCta') }}</span>
+              <span class="canva-court-card-cta">{{ c.hasAvailability ? t('home.coachCta') : 'مشاهده پروفایل' }}</span>
             </div>
           </NuxtLink>
         </div>
