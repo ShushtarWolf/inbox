@@ -9,11 +9,15 @@ router.beforeEach((to, from) => {
 })
 
 router.afterEach(() => {
-  isNavigating.value = false
+  void nextTick(() => {
+    isNavigating.value = false
+  })
 })
 
 router.onError(() => {
-  isNavigating.value = false
+  void nextTick(() => {
+    isNavigating.value = false
+  })
 })
 
 const showRouteLoading = useHeldPending(isNavigating)

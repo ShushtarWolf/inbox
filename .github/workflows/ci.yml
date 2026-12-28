@@ -66,6 +66,7 @@ jobs:
       - run: npm run check:ios-hit-testing
       - run: npm run check:app-icons
       - run: npm run check:chunk-reload
+      - run: npm run check:initial-splash-html
       - run: npm run check:money-safety
       - run: npm run test:money-matrix
       - run: npm run check:backup-assert
