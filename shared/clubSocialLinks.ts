@@ -199,31 +199,47 @@ export function buildClubSocialLinks(input: ClubSocialInput): ClubSocialLink[] {
   return links
 }
 
-/** User-visible caption next to the platform label (handle, hostname, or masked phone). */
+const IG_RESERVED = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts'])
+
+function instagramProfileCaption(href: string): string {
+  const segments = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
+  if (segments.length !== 1) return ''
+  const handle = segments[0]!
+  if (IG_RESERVED.has(handle.toLowerCase())) return ''
+  if (!/^[a-zA-Z0-9._]+$/.test(handle)) return ''
+  return `@${handle}`
+}
+
+function telegramProfileCaption(href: string): string {
+  const slug = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/')[0] ?? ''
+  if (!slug || slug.startsWith('+') || slug === 'joinchat' || slug === 'c' || slug === 's') return ''
+  if (!/^[a-zA-Z0-9_]+$/.test(slug)) return ''
+  return `@${slug}`
+}
+
+/** User-visible caption next to the platform label (profile handle or hostname only). */
 export function clubSocialLinkCaption(kind: ClubSocialKind, href: string): string {
   try {
-    if (kind === 'instagram') {
-      const handle = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/')[0]
-      return handle ? `@${handle}` : ''
-    }
-    if (kind === 'telegram') {
-      const slug = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/')[0]
-      return slug ? `@${slug}` : ''
-    }
-    if (kind === 'whatsapp') {
-      const parsed = new URL(href)
-      const digits = (parsed.pathname.replace(/\D/g, '') || href.replace(/\D/g, ''))
-      if (digits.length >= 10) return digits.startsWith('98') ? `+${digits}` : digits
-      return ''
-    }
+    if (kind === 'instagram') return instagramProfileCaption(href)
+    if (kind === 'telegram') return telegramProfileCaption(href)
+    if (kind === 'whatsapp') return ''
     if (kind === 'website') {
-      const host = new URL(href).hostname.replace(/^www\./, '')
-      return host
+      return new URL(href).hostname.replace(/^www\./, '')
     }
-    if (kind === 'eitaa' || kind === 'rubika' || kind === 'bale') {
-      const path = new URL(href).pathname.replace(/^\/+|\/+$/g, '')
-      const slug = path.split('/').pop()
-      return slug ? `@${slug}` : ''
+    if (kind === 'eitaa' || kind === 'bale') {
+      const segments = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
+      if (segments.length !== 1) return ''
+      const slug = segments[0]!
+      if (!/^[a-zA-Z0-9_]+$/.test(slug)) return ''
+      return `@${slug}`
+    }
+    if (kind === 'rubika') {
+      const segments = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
+      if (segments[0]?.toLowerCase() === 'joinc') return ''
+      if (segments.length !== 1) return ''
+      const slug = segments[0]!
+      if (!/^[a-zA-Z0-9_-]+$/.test(slug)) return ''
+      return `@${slug}`
     }
   }
   catch {

@@ -41,7 +41,7 @@ import { serializeJsonLd } from '#shared/jsonLd.ts'
 import { buildReturnTo } from '#shared/returnTo.ts'
 import { normalizeTod, slotMatchesTod } from '#shared/timeOfDay.ts'
 import { buildClubGallerySlides } from '#shared/clubGallery.ts'
-import { buildClubMapEmbedSrc, buildClubOsmExternalUrl } from '#shared/clubMapOpen.ts'
+import { buildClubMapEmbedSrc, buildClubMapExternalUrl } from '#shared/clubMapOpen.ts'
 import { courtSlotRules, parseCourtRules } from '#shared/courtRules.ts'
 import { addDaysToIsoDate, daysBetweenCalendarDates } from '#shared/localDate.ts'
 
@@ -912,11 +912,11 @@ const mapEmbedSrc = computed(() => {
   ) || ''
 })
 
-const osmLink = computed(() => {
+const mapExternalLink = computed(() => {
   const currentClub = club.value
   if (!currentClub) return ''
   const address = localizedField(currentClub, 'addressFa', 'addressEn')
-  return buildClubOsmExternalUrl(
+  return buildClubMapExternalUrl(
     { ...currentClub, slug: currentClub.slug ?? slug },
     address,
   ) || ''
@@ -1833,9 +1833,9 @@ async function shareClub() {
                 referrerpolicy="no-referrer-when-downgrade"
               />
               <a
-                v-if="osmLink"
+                v-if="mapExternalLink"
                 class="canva-club-more-map-open mt-2"
-                :href="osmLink"
+                :href="mapExternalLink"
                 target="_blank"
                 rel="noreferrer"
               >{{ t('clubs.openMap') }}</a>

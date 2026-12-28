@@ -9,7 +9,6 @@ const href = computed(
   () => `https://trustseal.enamad.ir/?id=${encodeURIComponent(enamadId.value)}&Code=${encodeURIComponent(enamadCode.value)}`,
 )
 
-/** Served from our domain — official image still fetched server-side from trustseal.enamad.ir. */
 const imgSrc = computed(() => (ready.value ? '/enamad/logo' : ''))
 
 const imgBroken = ref(false)
@@ -20,8 +19,9 @@ const displaySrc = computed(() => {
   return bustCache.value ? `${imgSrc.value}?retry=1` : imgSrc.value
 })
 
-function onImgError() {
-  if (!bustCache.value) {
+function onImgError(event: Event) {
+  const img = event.target as HTMLImageElement | null
+  if (img && !bustCache.value) {
     bustCache.value = true
     return
   }
@@ -45,15 +45,24 @@ watch(imgSrc, () => {
     :aria-label="$t('legal.enamad')"
   >
     <img
-      v-if="!imgBroken"
+      v-show="!imgBroken"
       :src="displaySrc"
       alt=""
+      width="64"
+      height="64"
       class="h-16 w-16 object-contain"
       decoding="async"
+      loading="eager"
       referrerpolicy="origin"
       v-bind="{ code: enamadCode }"
+      onerror="if(!this.dataset.ibxRetry){this.dataset.ibxRetry='1';this.src=(this.src||'').replace(/\?.*$/,'')+'?retry=1';}else{this.style.visibility='hidden';const f=this.nextElementSibling;if(f)f.hidden=false;}"
       @error="onImgError"
     >
-    <span v-else class="max-w-20 px-1">{{ $t('legal.enamad') }}</span>
+    <span
+      v-show="imgBroken"
+      hidden
+      data-enamad-fallback
+      class="max-w-20 px-1"
+    >{{ $t('legal.enamad') }}</span>
   </a>
 </template>

@@ -50,6 +50,9 @@ describe('clubSocialLinks', () => {
 
   it('formats captions for handles and hosts', () => {
     expect(clubSocialLinkCaption('instagram', 'https://www.instagram.com/my_club/')).toBe('@my_club')
+    expect(clubSocialLinkCaption('instagram', 'https://www.instagram.com/p/ABC123/')).toBe('')
+    expect(clubSocialLinkCaption('telegram', 'https://t.me/joinchat/AAAA')).toBe('')
+    expect(clubSocialLinkCaption('whatsapp', 'https://wa.me/989121234567')).toBe('')
     expect(clubSocialLinkCaption('website', 'https://inboxs.ir/about')).toBe('inboxs.ir')
   })
 })
