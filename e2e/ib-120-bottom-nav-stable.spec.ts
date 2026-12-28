@@ -1,7 +1,8 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { loginAthleteViaApi } from './helpers/phone-otp.ts'
+import { loginCoachWithPassword } from './helpers/coach-password-login.ts'
 
-/** Matches production inboxs.ir: coach + competitions tabs on public nav. */
+/** Matches production inboxs.ir: coach + competitions tabs on public nav (ci-e2e defaults). */
 const LIVE_PUBLIC_BOTTOM_NAV_ITEMS = 6
 
 type BottomNavMetrics = {
@@ -9,6 +10,7 @@ type BottomNavMetrics = {
   scrollMode: boolean
   itemCount: number
   clippedLabels: string[]
+  stackedVertically: boolean
 }
 
 function bottomNav(page: Page): Locator {
@@ -23,13 +25,15 @@ async function readBottomNavMetrics(page: Page): Promise<BottomNavMetrics> {
       const rect = item.getBoundingClientRect()
       const label = (item.textContent || '').trim()
       const clipped = rect.left < -1 || rect.right > window.innerWidth + 1
-      return { label, clipped }
+      return { label, clipped, top: Math.round(rect.top) }
     })
+    const tops = new Set(items.map((i) => i.top))
     return {
       height: Math.round(el.getBoundingClientRect().height),
       scrollMode: !!el.querySelector('.inline-flex'),
       itemCount: items.length,
       clippedLabels: items.filter((i) => i.clipped).map((i) => i.label),
+      stackedVertically: tops.size > 1,
     }
   })
 }
@@ -47,13 +51,24 @@ async function attachNavScreenshot(page: Page, testInfo: TestInfo, name: string)
   })
 }
 
+function assertNotStacked(metrics: BottomNavMetrics, context: string) {
+  expect(metrics.stackedVertically, `${context}: tabs must stay in one horizontal row`).toBe(false)
+}
+
 async function assertPublicProductNav(metrics: BottomNavMetrics, width: number) {
   expect(
     metrics.itemCount,
-    'IB-120 needs PILOT_NO_COACH=false and COMPETITIONS_ENABLED=true (see ci.yml e2e env)',
+    'IB-120 public nav needs PILOT_NO_COACH=false and COMPETITIONS_ENABLED=true (see scripts/ci-e2e.mjs)',
   ).toBe(LIVE_PUBLIC_BOTTOM_NAV_ITEMS)
   expect(metrics.scrollMode, `public nav must not scroll at ${width}px`).toBe(false)
   expect(metrics.clippedLabels, `tabs must not clip at ${width}px`).toEqual([])
+  assertNotStacked(metrics, `public nav at ${width}px`)
+}
+
+async function assertCoachOverflowNav(metrics: BottomNavMetrics) {
+  expect(metrics.itemCount, 'coach shell should expose more than six bottom tabs').toBeGreaterThan(6)
+  expect(metrics.scrollMode, 'coach nav must use horizontal scroll, not a broken grid').toBe(true)
+  assertNotStacked(metrics, 'coach nav')
 }
 
 async function topNavHeight(page: Page): Promise<number> {
@@ -67,7 +82,7 @@ const mobileWidths = [390, 360] as const
 test.describe('IB-120 bottom nav stability', () => {
   test.setTimeout(240_000)
 
-  test('tap home → clubs → greeting hub: stable chrome at live six-tab config', async ({ page }, testInfo) => {
+  test('public: tap home → clubs → greeting hub at live six-tab config', async ({ page }, testInfo) => {
     await loginAthleteViaApi(page)
 
     let publicBarHeight = 0
@@ -103,6 +118,7 @@ test.describe('IB-120 bottom nav stability', () => {
       const athlete = await readBottomNavMetrics(page)
       expect(athlete.scrollMode).toBe(false)
       expect(athlete.clippedLabels).toEqual([])
+      assertNotStacked(athlete, 'athlete hub')
       expect(Math.abs(athlete.height - publicBarHeight)).toBeLessThanOrEqual(2)
     }
 
@@ -116,5 +132,25 @@ test.describe('IB-120 bottom nav stability', () => {
     })
     const clubsTop = await topNavHeight(page)
     expect(clubsTop).toBe(homeTop)
+    await expect(bottomNav(page)).toBeHidden()
+  })
+
+  test('coach dashboard: overflow bottom nav stays horizontal (mobile + desktop shell)', async ({ page }, testInfo) => {
+    await loginCoachWithPassword(page)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/coach/schedule')
+    await expect(page).toHaveURL(/\/coach\/schedule/)
+
+    const coachMobile = await readBottomNavMetrics(page)
+    await assertCoachOverflowNav(coachMobile)
+    await attachNavScreenshot(page, testInfo, 'ib-120-coach-overflow-nav-390px')
+
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.reload()
+    await expect(page).toHaveURL(/\/coach\/schedule/)
+    await expect(bottomNav(page)).toBeHidden()
+    await expect(page.locator('main')).toBeVisible()
+    await expect(page.getByRole('link', { name: /برنامه|schedule/i }).first()).toBeVisible()
   })
 })

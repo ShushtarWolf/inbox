@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   maxWidthClass?: string
   dark?: boolean
   landmarkLabel?: string
-  /** Admin ops: pan when more than five tabs. Product nav never scrolls. */
+  /** Admin ops: pan when more than five tabs. Seven-plus always scrolls (coach shell). */
   overflowScroll?: boolean
 }>(), {
   maxWidthClass: 'max-w-lg',
@@ -25,8 +25,11 @@ const navAriaLabel = computed(() => props.landmarkLabel ?? t('nav.landmarkBottom
 
 const linkItems = computed(() => props.items.filter((item) => !item.action))
 
-/** Admin console only — product nav uses equal-width grid (through six public tabs). */
-const scrollLayout = computed(() => props.overflowScroll && props.items.length > 5)
+/** Product grid through six tabs; seven-plus (coach) or admin overflow use horizontal pan. */
+const scrollLayout = computed(() => {
+  if (props.items.length > 6) return true
+  return props.overflowScroll && props.items.length > 5
+})
 
 /** Five–six FA labels on ~360–390px: smaller type, two lines, full-width grid (no horizontal scroll). */
 const compactGrid = computed(() => !scrollLayout.value && props.items.length >= 5)
