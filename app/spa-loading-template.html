@@ -88,6 +88,19 @@
     align-items: center;
     justify-content: center;
     background: #f5f0e8;
+    animation: inbox-spa-splash-failsafe 5s linear forwards;
+  }
+  @keyframes inbox-spa-splash-failsafe {
+    0%, 88% {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    100% {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
   }
   .inbox-spa-splash__svg {
     width: clamp(64px, 18vw, 96px);
@@ -98,6 +111,11 @@
     .inbox-spa-splash__svg {
       width: 72px;
       height: 72px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inbox-spa-splash {
+      animation-duration: 3s;
     }
   }
 </style>
