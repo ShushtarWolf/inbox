@@ -68,7 +68,7 @@ test.describe('IB-118 — dead taps after auth welcome / modal lock', () => {
     const dateBtn = page.getByRole('button', { name: /انتخاب تاریخ/ })
     await expect(dateBtn).toBeVisible({ timeout: 30_000 })
     await dateBtn.click()
-    await expect(page.locator('#login-phone, [data-app-modal-overlay] .venus-modal-panel')).toBeTruthy()
+    await expect(page.locator('[data-app-modal-overlay]')).toHaveCount(1)
   })
 
   test('logged-in manager can tap owner calendar after visiting club detail', async ({ page, context, baseURL }) => {

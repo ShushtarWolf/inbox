@@ -26,6 +26,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-unlisted-club.spec.ts',
   'ib118-club-manager-panel.spec.ts',
   'ib118-welcome-tap-block.spec.ts',
+  'ib118-owner-panel-tap.spec.ts',
 ] as const
 
 export function ownerPanelSpecRegex() {

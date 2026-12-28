@@ -69,7 +69,7 @@ export function releaseModalBodyLock() {
 export function reconcileModalBodyLockWithDom() {
   if (typeof window === 'undefined') return
   if (lockCount === 0) return
-  if (document.querySelector('[data-app-modal-overlay]')) return
+  if (document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay]')) return
   while (lockCount > 0) {
     releaseModalBodyLock()
   }

@@ -817,9 +817,10 @@ watch(
   () => route.fullPath,
   (next, prev) => {
     if (!open.value || next === prev) return
-    if (step.value === 'welcome') {
-      const path = (next.split('?')[0] || next).replace(/^\/en(?=\/|$)/, '') || '/'
-      if (/^\/(owner|coach|athlete)(\/|$)/.test(path)) {
+    const path = (next.split('?')[0] || next).replace(/^\/en(?=\/|$)/, '') || '/'
+    const onRoleDesk = /^\/(owner|coach|athlete)(\/|$)/.test(path)
+    if (onRoleDesk) {
+      if (step.value === 'welcome' || step.value === 'gate' || step.value === 'login') {
         handleClose()
       }
       return
@@ -828,7 +829,6 @@ watch(
     if (step.value === 'login' || step.value === 'register' || step.value === 'otp' || step.value === 'gate' || step.value === 'role') {
       return
     }
-    const path = next.split('?')[0] || next
     if (path.endsWith('/login')) return
     if (!isAuthProtectedPath(path)) handleClose()
   },
