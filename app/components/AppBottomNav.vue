@@ -90,7 +90,7 @@ watch(
     <div
       :class="
         scrollLayout
-          ? 'inline-flex w-max min-w-full flex-nowrap px-3'
+          ? 'inline-flex w-max h-[var(--sz-tab-bar-height)] min-w-full flex-nowrap px-3'
           : ['grid h-[var(--sz-tab-bar-height)] w-full max-w-none', columnsClass]
       "
     >

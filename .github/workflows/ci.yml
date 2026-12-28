@@ -115,7 +115,6 @@ jobs:
       COMPETITIONS_ENABLED: true
       NUXT_PUBLIC_COMPETITIONS_ENABLED: true
       PILOT_NO_COACH: true
-      NUXT_PUBLIC_PILOT_NO_COACH: true
       SMS_PROVIDER: log
       BASE_URL: http://127.0.0.1:3000
       CI: true
