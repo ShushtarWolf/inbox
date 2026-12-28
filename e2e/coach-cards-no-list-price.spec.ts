@@ -44,7 +44,7 @@ async function assertHomeCoachRail(page: Page, label: string) {
   await expect(card).toBeVisible({ timeout: 30_000 })
 
   await expect(page.locator('.canva-coach-card .canva-court-card-price')).toHaveCount(0)
-  await expect(card.locator('.canva-coach-card-meta').filter({ hasText: 'تومان' })).toHaveCount(0)
+  await expect(card.locator('.canva-coach-card-meta.tabular-nums')).toContainText('تومان')
 
   await expect(card.locator('.canva-coach-card-title')).not.toBeEmpty()
   await expect(card.locator('.canva-coach-card-meta').first()).not.toBeEmpty()
@@ -72,7 +72,7 @@ function registerViewportSuite(
       })
     })
 
-    test('home مربی‌ها rail: no price on coach tiles', async ({ page }) => {
+    test('home مربی‌ها rail: session price on meta line', async ({ page }) => {
       await assertHomeCoachRail(page, label)
     })
   })

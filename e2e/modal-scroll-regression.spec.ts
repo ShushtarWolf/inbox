@@ -90,7 +90,7 @@ async function openOwnerMoreSheetForScroll(page: Page) {
   await page.waitForURL(/\/owner\/calendar/)
   await openOwnerMoreSheet(page)
   await expect(page.locator('[data-app-modal-overlay] .canva-sheet-dialog')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.canva-more-tile').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.canva-more-sheet-body .canva-more-tile').first()).toBeVisible({ timeout: 20_000 })
 }
 
 async function openOwnerDiscountSheet(page: Page) {
@@ -259,7 +259,7 @@ const MODAL_CASES: ModalCase[] = [
   {
     id: 'owner-more-sheet',
     kind: 'sheet',
-    actionSelector: '.canva-more-tile:last-of-type',
+    actionSelector: '.canva-more-sheet-body .canva-more-tile',
     open: openOwnerMoreSheetForScroll,
     padTarget: '.canva-more-sheet-body',
   },
