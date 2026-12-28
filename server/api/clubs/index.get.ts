@@ -47,7 +47,9 @@ export default defineEventHandler(async (event) => {
   })
 
   const hydrated = clubs.map((club) => {
-    const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
+    const listOnlyMeta = publicListOnlyFields(club.credentialsJson, club.nameFa)
+    const correctedPadel = listOnlyMeta.listOnly && listOnlyMeta.listSportSlug === 'padel'
+      && listOnlySportSlug(club.credentialsJson) === 'tennis'
     const amenities = parseJsonArray(club.amenitiesJson)
     const reviewCount = club._count.reviews
     const distanceKm =
@@ -75,8 +77,12 @@ export default defineEventHandler(async (event) => {
       priceFrom,
       priceTo,
       image: club.image,
-      descriptionFa: club.descriptionFa,
-      descriptionEn: club.descriptionEn,
+      descriptionFa: correctedPadel && club.descriptionFa?.startsWith('تنیس · ')
+        ? club.descriptionFa.replace(/^تنیس/, 'پدل')
+        : club.descriptionFa,
+      descriptionEn: correctedPadel && club.descriptionEn?.startsWith('tennis · ')
+        ? club.descriptionEn.replace(/^tennis/, 'padel')
+        : club.descriptionEn,
       amenities,
       amenityPreview: amenities.slice(0, 3),
       verified: Boolean(club.verifiedAt),

@@ -37,6 +37,12 @@ const showPending = useHeldPending(pending, { forceRelease: () => Boolean(error.
 
 const { data: sports } = await useFetch<Array<{ slug: string; nameFa: string; nameEn?: string }>>('/api/sports')
 
+async function clearFilters() {
+  sportFilter.value = ''
+  cityFilter.value = ''
+  await applyFilters()
+}
+
 async function applyFilters() {
   await router.replace({
     query: {
@@ -60,8 +66,11 @@ async function applyFilters() {
     <CanvaEmptyState
       v-if="!competitionsEnabled"
       :title="t('competitions.comingSoon')"
+      body="ثبت‌نام مسابقه‌ها به‌زودی فعال می‌شود. در این فاصله می‌توانید زمین بازی رزرو کنید."
       icon="emoji_events"
-    />
+    >
+      <NuxtLink :to="localePath({ path: '/clubs', query: { bookable: '1' } })" class="canva-gate-btn-primary">مشاهده باشگاه‌های دارای رزرو آنلاین</NuxtLink>
+    </CanvaEmptyState>
 
     <template v-else>
       <div class="canva-panel grid gap-3 min-[431px]:grid-cols-2">
@@ -98,9 +107,15 @@ async function applyFilters() {
       </p>
       <CanvaEmptyState
         v-else-if="!competitions?.length"
-        :title="t('common.empty')"
+        :title="sportFilter || cityFilter ? 'مسابقه‌ای با این فیلترها پیدا نشد' : 'فعلاً مسابقه‌ای برای ثبت‌نام وجود ندارد'"
+        :body="sportFilter || cityFilter ? 'فیلترها را حذف کنید یا ورزش و شهر دیگری را انتخاب کنید.' : 'مسابقه‌های جدید پس از شروع ثبت‌نام در این صفحه نمایش داده می‌شوند. در این فاصله می‌توانید زمین بازی رزرو کنید.'"
         icon="emoji_events"
-      />
+      >
+        <div class="flex flex-wrap justify-center gap-2">
+          <button v-if="sportFilter || cityFilter" type="button" class="canva-gate-btn-secondary" @click="clearFilters">حذف فیلترها</button>
+          <NuxtLink :to="localePath({ path: '/clubs', query: { bookable: '1' } })" class="canva-gate-btn-primary">مشاهده باشگاه‌های دارای رزرو آنلاین</NuxtLink>
+        </div>
+      </CanvaEmptyState>
 
       <ul v-else class="space-y-3">
         <li

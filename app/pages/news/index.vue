@@ -32,6 +32,8 @@ const rest = computed(() => items.value.slice(4))
 function sportLabel(value: string) {
   if (value === 'padel') return t('news.sportPadel')
   if (value === 'tennis') return t('news.sportTennis')
+  if (value === 'table-tennis') return 'تنیس روی میز'
+  if (value === 'pickleball') return 'پیکل‌بال'
   return t('news.sportBoth')
 }
 

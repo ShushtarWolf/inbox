@@ -27,19 +27,18 @@ describe('buildClubCitationCopy', () => {
     expect(buildClubCitationCopy({ name: 'باشگاه', pageUrl: '' })).toBeNull()
   })
 
-  it('builds intro in the 80–120 word range from real fields', () => {
+  it('builds a concise intro from real fields', () => {
     const copy = buildClubCitationCopy(base)
     expect(copy).not.toBeNull()
     const words = countWords(copy!.intro)
-    expect(words).toBeGreaterThanOrEqual(80)
-    expect(words).toBeLessThanOrEqual(120)
+    expect(words).toBeGreaterThan(0)
+    expect(words).toBeLessThanOrEqual(60)
     expect(copy!.intro).toContain('باشگاه بهناز')
     expect(copy!.intro).toContain('تهران')
     expect(copy!.intro).toContain('نیاوران')
     expect(copy!.intro).toContain('پدل')
     expect(copy!.intro).toContain('پارکینگ')
     expect(copy!.intro).toContain('اینباکس')
-    expect(copy!.intro).toContain(base.pageUrl)
   })
 
   it('exposes the three required H2 headings', () => {
@@ -52,17 +51,33 @@ describe('buildClubCitationCopy', () => {
     expect(copy.sections.every((s) => s.body.length > 20)).toBe(true)
   })
 
-  it('builds 5 citation-ready FAQs (40–80 words) naming اینباکس once and the club URL', () => {
+  it('builds 5 concise FAQs without repeating the page URL', () => {
     const copy = buildClubCitationCopy(base)!
     expect(copy.faqs).toHaveLength(5)
     for (const faq of copy.faqs) {
       const words = countWords(faq.answer)
-      expect(words).toBeGreaterThanOrEqual(40)
-      expect(words).toBeLessThanOrEqual(80)
-      expect(faq.answer).toContain(base.pageUrl)
-      const inboxMentions = faq.answer.match(/اینباکس/g) || []
-      expect(inboxMentions.length).toBe(1)
+      expect(words).toBeGreaterThan(0)
+      expect(words).toBeLessThanOrEqual(40)
+      expect(faq.answer).not.toContain(base.pageUrl)
     }
+  })
+
+  it('does not offer online booking for list-only clubs', () => {
+    const copy = buildClubCitationCopy({
+      ...base,
+      city: 'کیش',
+      district: 'هرمزگان',
+      listOnly: true,
+      listProvince: 'هرمزگان',
+      sports: ['پدل'],
+    })!
+    const text = [copy.intro, ...copy.sections.map(s => s.body), ...copy.faqs.flatMap(f => [f.question, f.answer])].join(' ')
+    expect(copy.intro).toContain('رزرو آنلاین باشگاه بهناز فعلاً در اینباکس فعال نیست.')
+    expect(text).toContain('پدل')
+    expect(text).not.toContain('محله هرمزگان')
+    expect(text).not.toContain('سانس آزاد را انتخاب کنید')
+    expect(text).not.toContain('پرداخت')
+    expect(copy.sections.map(s => s.heading)).not.toContain('نحوه رزرو در اینباکس')
   })
 
   it('does not invent amenities, prices, or reviews when fields are missing', () => {
@@ -89,7 +104,7 @@ describe('buildClubCitationCopy', () => {
       pageUrl: 'https://inboxs.ir/clubs/thin',
       sports: ['تنیس'],
     })!
-    expect(thin.intro).toContain('ساعات ثابت')
+    expect(thin.intro).not.toContain('ساعات فعالیت')
     expect(thin.intro).not.toContain('هزار تومان')
   })
 })

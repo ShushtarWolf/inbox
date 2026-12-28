@@ -41,6 +41,8 @@ import { serializeJsonLd } from '#shared/jsonLd.ts'
 import { buildReturnTo } from '#shared/returnTo.ts'
 import { normalizeTod, slotMatchesTod } from '#shared/timeOfDay.ts'
 import { buildClubGallerySlides } from '#shared/clubGallery.ts'
+import { courtSlotRules, parseCourtRules } from '#shared/courtRules.ts'
+import { addDaysToIsoDate, daysBetweenCalendarDates } from '#shared/localDate.ts'
 
 type ClubSlot = {
   id: string
@@ -81,6 +83,7 @@ type ClubDetail = {
   courts?: ClubCourt[]
   waitlistEnabled?: boolean
   allowCashAtClub?: boolean
+  cancellationWindowHours?: number | null
   bookingHorizonDays?: number
   equipment?: Array<{ id: string; nameFa: string; nameEn: string; price: number; quantity?: number; category?: string }>
   pricing?: Array<{ labelFa?: string; labelEn?: string; from?: number; to?: number; price?: number }>
@@ -130,8 +133,9 @@ const localePath = useLocalePath()
 const config = useRuntimeConfig()
 const { t, te } = useI18n()
 const { localizedField } = useLocalizedField()
-const { formatNumber, formatYear, formatWeekday, formatTimeLabel, formatPhone } = useFormatters()
+const { formatNumber, formatYear, formatWeekday, formatTimeLabel, formatPhone, formatFaDigits } = useFormatters()
 const { today } = useLocalDate()
+const { onlineEnabled } = useCheckout()
 const rawSlug = route.params.slug as string
 const slug = resolveClubSlugAlias(rawSlug)
 
@@ -143,6 +147,12 @@ if (rawSlug && slug !== rawSlug) {
 }
 
 const { data: club, pending, error, refresh: refreshClub } = await useFetch<ClubDetail>(`/api/clubs/${slug}`)
+
+if (import.meta.server && !club.value && error.value) {
+  const event = useRequestEvent()
+  const status = error.value.statusCode || error.value.status || 500
+  if (event) setResponseStatus(event, status)
+}
 
 type ReviewEligibility = { code: string; eligibleBookingId: string | null }
 const reviewEligibility = ref<ReviewEligibility | null>(null)
@@ -169,6 +179,7 @@ const { user, fetch: fetchAuth } = useAuth()
 const { startChat: startClubChat, starting: clubChatStarting } = useStartChat('ATHLETE')
 const clubChatError = ref('')
 const canMessageClub = computed(() => {
+  if (club.value?.listOnly) return false
   const current = user.value
   if (!current) return true
   return hasRole(current, 'ATHLETE') && !hasRole(current, 'CLUB_ADMIN')
@@ -235,6 +246,9 @@ const bookingHorizonDays = computed(() =>
 )
 
 function isCalendarDayClosed(iso: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return true
+  const parsed = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== iso) return true
   return iso < today() || isDateBeyondBookingHorizon(iso, bookingHorizonDays.value, today())
 }
 
@@ -258,11 +272,13 @@ const deepLinkSlotIds = [
 const deepLinkTimes = parseQueryCsv(route.query.time).map((t) => t.slice(0, 5))
 /** Reactive so same-slug query updates (rebook / in-app replace) keep tod highlight. */
 const preferredTod = computed(() => normalizeTod(route.query.tod))
-const deepLinkSlotsPending = ref(deepLinkSlotIds.length > 0 || deepLinkTimes.length > 0)
+const invalidDeepLinkDate = Boolean(deepLinkDate && isCalendarDayClosed(deepLinkDate))
+const dateFallbackNotice = ref(invalidDeepLinkDate)
+const deepLinkSlotsPending = ref(!invalidDeepLinkDate && (deepLinkSlotIds.length > 0 || deepLinkTimes.length > 0))
 let suppressSlotClear = deepLinkSlotsPending.value
 
 const gallerySlide = ref(0)
-const selectedDate = ref(deepLinkDate || today())
+const selectedDate = ref(deepLinkDate && !invalidDeepLinkDate ? deepLinkDate : today())
 const focusedCourtId = ref<string | null>(deepLinkCourtIds[0] || null)
 /** Only seed court multi-select from the URL when a slot/time handoff is pending. */
 const selectedCourtIds = ref<string[]>(
@@ -374,12 +390,10 @@ const isListOnlyListing = computed(() => Boolean(club.value?.listOnly))
 
 const locationLine = computed(() => {
   if (!club.value) return ''
-  if (club.value.listOnly && club.value.listProvince) {
-    const parts = [club.value.listProvince, club.value.city].filter(Boolean)
-    return parts.join('، ')
-  }
-  const parts = [club.value.city, club.value.district].filter(Boolean)
-  return parts.join('، ') || club.value.city || ''
+  const parts = club.value.listOnly && club.value.listProvince
+    ? [club.value.listProvince, club.value.city]
+    : [club.value.city, club.value.district]
+  return [...new Set(parts.map(part => part?.trim()).filter(Boolean))].join('، ') || club.value.city || ''
 })
 
 const courts = computed(() => sortCourtsByOrdinal(club.value?.courts || []))
@@ -593,10 +607,13 @@ const audienceBlocksBooker = computed(() => {
 })
 
 const confirmAudienceNotices = computed(() => {
-  const policies = restrictedAudiencesInBasket(
-    courtIdsFromSlots(selectedSlots.value),
-    audienceForBasketCourtId,
-  )
+  const hasExceptions = selectedSlots.value.some(slot => slotRules(slot).hasException)
+  const policies = hasExceptions
+    ? [...new Set(selectedSlots.value.map(slot => slotRules(slot).audience))]
+    : restrictedAudiencesInBasket(
+        courtIdsFromSlots(selectedSlots.value),
+        audienceForBasketCourtId,
+      )
   const lines: string[] = []
   if (policies.includes('WOMEN')) lines.push(t('clubs.audienceWarningWomen'))
   if (policies.includes('MEN')) lines.push(t('clubs.audienceWarningMen'))
@@ -973,9 +990,23 @@ function nextMonth() {
   viewMonth.value += 1
 }
 
+const showFullCalendar = ref(false)
+const compactDays = computed(() => {
+  const current = today()
+  const offset = Math.max(0, daysBetweenCalendarDates(current, selectedDate.value || current))
+  const start = Math.floor(offset / 7) * 7
+  return Array.from({ length: 7 }, (_, index) => addDaysToIsoDate(current, start + index))
+    .filter(iso => !isCalendarDayClosed(iso))
+    .map(iso => {
+      const j = isoToJalaali(iso)
+      return { day: j.jd, iso, month: PERSIAN_MONTHS[j.jm - 1] ?? '' }
+    })
+})
+
 function selectDay(iso: string) {
   if (isCalendarDayClosed(iso)) return
   selectedDate.value = iso
+  dateFallbackNotice.value = false
 }
 
 watch(
@@ -983,10 +1014,51 @@ watch(
   () => {
     if (selectedDate.value && isCalendarDayClosed(selectedDate.value)) {
       selectedDate.value = today()
+      dateFallbackNotice.value = true
     }
   },
   { immediate: true },
 )
+
+function slotRules(slot: ClubSlot) {
+  const court = courts.value.find(item => item.id === slotCourtId(slot))
+  return courtSlotRules(court || {}, courtAudienceOf(court), slot.date || selectedDate.value, slot.startTime)
+}
+
+function audienceLabel(audience: CourtAudience) {
+  if (audience === 'WOMEN') return 'بانوان'
+  if (audience === 'MEN') return 'آقایان'
+  return 'بانوان و آقایان'
+}
+
+const courtRuleLines = computed(() => parseCourtRules(selectedCourtDescription.value))
+
+const dailyAudienceNotice = computed(() => {
+  const court = selectedCourt.value
+  if (!court) return ''
+  const base = courtAudienceOf(court)
+  const rules = courtSlotRules(court, base, selectedDate.value, '00:00')
+  if (!rules.hasException) return audienceWarnText.value
+  const exceptions = courtSlots.value.filter(slot => slotRules(slot).exception)
+  if (!exceptions.length) return audienceWarnText.value
+  const first = exceptions[0]!
+  const last = exceptions[exceptions.length - 1]!
+  const exceptionAudience = slotRules(first).audience
+  return `در روز انتخاب‌شده، سانس‌های ${formatTimeLabel(first.startTime)} تا ${formatTimeLabel(last.endTime || last.startTime)} مختص ${audienceLabel(exceptionAudience)} است و سایر سانس‌ها برای ${audienceLabel(base)} در نظر گرفته شده است.`
+})
+
+const paymentMethodsText = computed(() => {
+  const methods = onlineEnabled.value ? ['پرداخت آنلاین'] : []
+  methods.push('کیف پول (در صورت داشتن اعتبار)')
+  if (!onlineEnabled.value || club.value?.allowCashAtClub) methods.push('پرداخت در باشگاه')
+  return methods.join('، ')
+})
+
+const cancellationText = computed(() => {
+  const hours = Math.max(0, Number(club.value?.cancellationWindowHours ?? 0))
+  if (hours <= 0) return 'لغو رزرو تا پیش از شروع سانس امکان‌پذیر است.'
+  return `لغو رزرو حداکثر تا ${formatNumber(hours)} ساعت پیش از شروع سانس امکان‌پذیر است.`
+})
 
 function calendarDayAria(cell: { day: number | null; iso: string | null }) {
   if (!cell.iso || cell.day == null) return undefined
@@ -999,7 +1071,7 @@ function calendarDayAria(cell: { day: number | null; iso: string | null }) {
   return t('clubs.calendarDaySelectable', { date: dateLabel })
 }
 
-function slotAriaLabel(slot: ClubSlot) {
+function baseSlotAriaLabel(slot: ClubSlot) {
   const time = formatTimeLabel(slot.startTime || '')
   if (isSlotSelected(slot.id)) return t('clubs.slotAriaSelected', { time })
   if (waitlistSlotId.value === slot.id) return t('clubs.slotAriaWaitlist', { time })
@@ -1015,6 +1087,15 @@ function slotAriaLabel(slot: ClubSlot) {
   return t('clubs.slotAriaFree', { time })
 }
 
+function slotAriaLabel(slot: ClubSlot) {
+  const rules = slotRules(slot)
+  return [
+    baseSlotAriaLabel(slot),
+    rules.actualStart ? `شروع ${formatTimeLabel(rules.actualStart)}` : '',
+    rules.hasException ? audienceLabel(rules.audience) : '',
+  ].filter(Boolean).join('، ')
+}
+
 const clubPageName = computed(() =>
   club.value ? localizedField(club.value, 'nameFa', 'nameEn') : '',
 )
@@ -1024,7 +1105,11 @@ const siteBase = computed(() => String(config.public.siteUrl || '').replace(/\/$
 const defaultOgImage = computed(() => `${siteBase.value}/hero/tennis-court.jpg`)
 
 const clubSeoTitle = computed(() => {
+  if (!club.value && error.value?.statusCode === 404) return `${t('clubs.notFoundTitle')} | اینباکس`
   if (!club.value || !clubPageName.value) return t('clubs.seoTitle')
+  if (isListOnlyListing.value) {
+    return t('clubs.seoTitleListOnly', { name: [clubPageName.value, club.value.city].filter(Boolean).join(' ') })
+  }
   return t('clubs.seoTitleClub', {
     sport: sportSeoLabel.value,
     name: clubPageName.value,
@@ -1034,6 +1119,9 @@ const clubSeoTitle = computed(() => {
 
 const clubSeoDescription = computed(() => {
   if (!club.value) return t('home.seoDescription')
+  if (isListOnlyListing.value) {
+    return t('clubs.seoDescriptionListOnly', { name: clubPageName.value })
+  }
   return t('clubs.seoDescription', {
     name: clubPageName.value,
     location: locationLine.value || club.value.city || 'تهران',
@@ -1087,6 +1175,11 @@ const clubCitationCopy = computed(() => {
     priceTo: club.value.priceTo,
     descriptionFa: club.value.descriptionFa,
     pageUrl: clubCanonicalUrl.value,
+    listOnly: isListOnlyListing.value,
+    listProvince: club.value.listProvince,
+    ...(isListOnlyListing.value && club.value.listSportSlug
+      ? { sports: [club.value.listSportSlug === 'padel' ? t('clubs.sportPadel') : t('clubs.sportTennis')] }
+      : {}),
   })
 })
 
@@ -1100,7 +1193,7 @@ useSeoMeta({
   ogType: 'website',
   twitterCard: 'summary_large_image',
   twitterImage: () => clubOgImage.value,
-  robots: () => (club.value?.isUnlisted ? 'noindex' : undefined),
+  robots: () => (club.value?.isUnlisted || (!club.value && error.value) ? 'noindex' : undefined),
 })
 
 useHead(() => {
@@ -1269,7 +1362,7 @@ async function shareClub() {
   </div>
   <div v-else-if="club" class="tail-page-enter space-y-3">
     <CanvaPublicChrome back-to="/clubs" hide-role-switch />
-    <div class="canva-club-detail">
+    <div class="canva-club-detail" :class="{ 'canva-club-detail--inactive': isListOnlyListing }">
       <!-- 1. Gallery: full-bleed, arrows, red active dots -->
       <section
         class="canva-club-gallery"
@@ -1280,17 +1373,17 @@ async function shareClub() {
           :src="activeGallery"
           :alt="t('clubs.galleryImageAlt', {
             name: localizedField(club, 'nameFa', 'nameEn'),
-            index: gallerySlide + 1,
-            total: gallerySlides.length,
+            index: formatNumber(gallerySlide + 1),
+            total: formatNumber(gallerySlides.length),
           })"
           img-class="canva-club-gallery-media"
           img-style="object-position: 50% 38%;"
           fetchpriority="high"
         />
-        <button type="button" class="canva-club-gallery-arrow canva-club-gallery-arrow-start" :aria-label="t('calendar.prevMonth')" @click="prevGallery">
+        <button type="button" class="canva-club-gallery-arrow canva-club-gallery-arrow-start" :aria-label="'تصویر قبلی'" @click="prevGallery">
           <AppIcon name="chevron_right" size="md" />
         </button>
-        <button type="button" class="canva-club-gallery-arrow canva-club-gallery-arrow-end" :aria-label="t('calendar.nextMonth')" @click="nextGallery">
+        <button type="button" class="canva-club-gallery-arrow canva-club-gallery-arrow-end" :aria-label="'تصویر بعدی'" @click="nextGallery">
           <AppIcon name="chevron_left" size="md" />
         </button>
         <div class="canva-club-gallery-dots">
@@ -1300,7 +1393,7 @@ async function shareClub() {
             type="button"
             class="canva-hero-dot"
             :class="index === gallerySlide ? 'canva-hero-dot-active' : 'canva-hero-dot-idle'"
-            :aria-label="t('common.carouselSlide', { current: index + 1, total: gallerySlides.length })"
+            :aria-label="t('common.carouselSlide', { current: formatNumber(index + 1), total: formatNumber(gallerySlides.length) })"
             :aria-current="index === gallerySlide ? 'true' : undefined"
             @click="gallerySlide = index"
           />
@@ -1337,8 +1430,22 @@ async function shareClub() {
           </div>
         </header>
 
+        <div
+          v-if="!isListOnlyListing && (localizedField(club, 'addressFa', 'addressEn') || club.phone)"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 text-start text-sm leading-6 text-[#2c2c2a]"
+          data-testid="club-top-contact"
+        >
+          <a v-if="localizedField(club, 'addressFa', 'addressEn')" href="#club-location" class="inline-flex min-w-0 items-start gap-1 hover:underline">
+            <span><b>آدرس: </b>{{ formatFaDigits(localizedField(club, 'addressFa', 'addressEn')) }}</span>
+          </a>
+          <a v-if="club.phone" :href="`tel:${club.phone}`" class="inline-flex min-h-9 items-center gap-1 font-bold text-[#C41E1E]">
+            <span>تماس:</span>
+            <bdi dir="ltr" class="tabular-nums">{{ formatPhone(club.phone) }}</bdi>
+          </a>
+        </div>
+
         <p
-          v-if="localizedField(club, 'descriptionFa', 'descriptionEn')"
+          v-if="localizedField(club, 'descriptionFa', 'descriptionEn') && !(isListOnlyListing && /^(تنیس|پدل|tennis|padel)\s*·\s*[^·]+$/i.test(localizedField(club, 'descriptionFa', 'descriptionEn').trim()))"
           class="canva-club-detail-desc"
         >
           {{ localizedField(club, 'descriptionFa', 'descriptionEn') }}
@@ -1368,6 +1475,16 @@ async function shareClub() {
               <bdi>{{ localizedField(club, 'addressFa', 'addressEn') }}</bdi>
             </p>
           </div>
+          <div v-if="club.phone" class="text-start">
+            <p class="text-xs font-bold text-brand-gray-600">{{ t('clubs.contactLabel') }}</p>
+            <a class="canva-club-detail-link text-sm" :href="`tel:${club.phone}`"><bdi dir="ltr">{{ formatPhone(club.phone) }}</bdi></a>
+          </div>
+          <NuxtLink
+            :to="localePath({ path: '/clubs', query: { bookable: '1' } })"
+            class="canva-gate-btn-primary inline-flex"
+          >
+            {{ t('clubs.showAllBookable') }}
+          </NuxtLink>
         </section>
 
         <!-- HTML prototype: coaches on club (API coaches[]; empty = omit) -->
@@ -1427,32 +1544,33 @@ async function shareClub() {
             </NuxtLink>
           </div>
 
-          <div class="canva-club-slot-legend" role="list">
-            <span class="canva-club-legend-item" role="listitem">
-              <span class="canva-club-legend-swatch canva-club-legend-booked" aria-hidden="true" />
-              {{ t('clubs.slotLegendBooked') }}
-            </span>
-            <span class="canva-club-legend-item" role="listitem">
-              <span class="canva-club-legend-swatch canva-club-legend-selected" aria-hidden="true" />
-              {{ t('clubs.slotLegendSelected') }}
-            </span>
-            <span class="canva-club-legend-item" role="listitem">
-              <span class="canva-club-legend-swatch canva-club-legend-free" aria-hidden="true" />
-              {{ t('clubs.slotLegendFree') }}
-            </span>
-            <span v-if="externalSuspectedEnabled" class="canva-club-legend-item" role="listitem">
-              <span class="canva-club-legend-swatch canva-club-legend-suspected" aria-hidden="true" />
-              {{ club?.phone ? t('clubs.slotLegendSuspected') : t('clubs.slotLegendUnavailable') }}
-            </span>
-            <span v-if="externalSuspectedEnabled" class="canva-club-legend-item" role="listitem">
-              <span class="canva-club-legend-swatch canva-club-legend-uncertain" aria-hidden="true" />
-              {{ t('clubs.slotLegendUncertain') }}
-            </span>
+          <div v-if="dateFallbackNotice" role="status" class="mb-3 border border-[#b68a3b] bg-[#f3e9d3] p-3 text-start text-sm leading-6 text-[#2c2c2a]" data-testid="club-date-fallback">
+            تاریخ درخواستی گذشته یا خارج از بازه رزرو است. سانس‌های امروز نمایش داده می‌شود.
           </div>
 
           <!-- Canva (3): calendar RIGHT · court nums + slots LEFT -->
           <div class="canva-club-book">
             <div class="canva-club-book-cal">
+              <div v-if="!showFullCalendar" class="club-compact-days" role="group" aria-label="انتخاب روز" data-testid="club-compact-days">
+                <button
+                  v-for="cell in compactDays"
+                  :key="cell.iso"
+                  type="button"
+                  class="club-compact-day"
+                  :class="{
+                    'club-compact-day-active': cell.iso === selectedDate,
+                    'club-compact-day-basket': dayHasBasket(cell.iso) && cell.iso !== selectedDate,
+                  }"
+                  :aria-label="calendarDayAria(cell)"
+                  :aria-current="cell.iso === selectedDate ? 'date' : undefined"
+                  @click="selectDay(cell.iso)"
+                >
+                  <span>{{ cell.iso === today() ? 'امروز' : formatWeekday(cell.iso) }}</span>
+                  <b class="tabular-nums">{{ formatNumber(cell.day) }}</b>
+                  <span>{{ cell.month }}</span>
+                </button>
+              </div>
+              <div id="club-full-calendar" v-show="showFullCalendar">
               <div class="canva-club-cal-nav">
                 <button type="button" class="canva-club-cal-nav-btn" :aria-label="t('calendar.prevMonth')" @click="prevMonth">
                   <AppIcon name="chevron_right" size="sm" />
@@ -1486,6 +1604,17 @@ async function shareClub() {
                   <span v-else class="canva-club-cal-day canva-club-cal-day-empty" />
                 </template>
               </div>
+              </div>
+              <button
+                type="button"
+                class="mt-2 inline-flex min-h-9 items-center gap-1 text-xs font-bold text-[#2c2c2a] underline underline-offset-4"
+                :aria-expanded="showFullCalendar"
+                aria-controls="club-full-calendar"
+                data-testid="club-full-calendar-toggle"
+                @click="showFullCalendar = !showFullCalendar"
+              >
+                {{ showFullCalendar ? 'نمایش هفتگی' : 'نمایش تقویم ماهانه' }}
+              </button>
             </div>
 
             <div class="canva-club-book-slots">
@@ -1518,20 +1647,12 @@ async function shareClub() {
                 </button>
               </div>
               <p
-                v-if="audienceWarnText"
+                v-if="dailyAudienceNotice"
                 class="canva-club-audience-warn mb-2 text-start"
                 role="status"
               >
-                {{ audienceWarnText }}
+                {{ dailyAudienceNotice }}
               </p>
-              <div
-                v-if="selectedCourtDescription"
-                class="mb-3 text-start"
-                data-testid="court-description"
-              >
-                <p class="mb-1 text-xs font-bold text-brand-gray-600">{{ t('clubs.courtDescriptionTitle') }}</p>
-                <p class="whitespace-pre-wrap text-sm leading-relaxed text-brand-navy">{{ selectedCourtDescription }}</p>
-              </div>
               <p
                 v-if="selectedCourtIds.length > 1 || courtIdsFromSlots(selectedSlots).length > 1"
                 class="mb-2 text-start text-[11px] leading-snug text-brand-gray-600"
@@ -1567,6 +1688,12 @@ async function shareClub() {
                   @click="toggleSlot(slot)"
                 >
                   {{ formatTimeLabel(slot.startTime) }}
+                  <span v-if="slotRules(slot).actualStart" class="club-slot-rule tabular-nums">
+                    شروع <bdi dir="ltr">{{ formatTimeLabel(slotRules(slot).actualStart) }}</bdi>
+                  </span>
+                  <span v-if="slotRules(slot).hasException" class="club-slot-rule">
+                    {{ audienceLabel(slotRules(slot).audience) }}
+                  </span>
                   <span
                     v-if="!isSlotBooked(slot) && isSlotUncertain(slot)"
                     class="canva-club-slot-suspected-label"
@@ -1586,13 +1713,41 @@ async function shareClub() {
                     {{ t('clubs.slotPriceShort', { price: slotPriceLabel(slot) }) }}
                   </span>
                 </button>
-                <p
-                  v-if="!showSlotsPending && !slotsPending && !slotsError && slots != null && !courtSlots.length"
-                  class="canva-club-detail-desc col-span-full"
+                <div
+                  v-if="!showSlotsPending && !slotsPending && !slotsError && !courtSlots.length"
+                  class="canva-club-detail-desc col-span-full w-full space-y-2"
+                  role="status"
+                  data-testid="club-no-slots"
                 >
-                  {{ t('clubs.noSlotsForDay') }}
-                </p>
+                  <p>{{ t('clubs.noSlotsForDay') }}</p>
+                  <button type="button" class="min-h-9 text-sm font-bold text-[#C41E1E] underline" @click="showFullCalendar = true">
+                    انتخاب روز دیگر
+                  </button>
+                </div>
               </div>
+          <div class="canva-club-slot-legend mt-3" role="list">
+            <span class="canva-club-legend-item" role="listitem">
+              <span class="canva-club-legend-swatch canva-club-legend-booked" aria-hidden="true" />
+              {{ t('clubs.slotLegendBooked') }}
+            </span>
+            <span class="canva-club-legend-item" role="listitem">
+              <span class="canva-club-legend-swatch canva-club-legend-selected" aria-hidden="true" />
+              {{ t('clubs.slotLegendSelected') }}
+            </span>
+            <span class="canva-club-legend-item" role="listitem">
+              <span class="canva-club-legend-swatch canva-club-legend-free" aria-hidden="true" />
+              {{ t('clubs.slotLegendFree') }}
+            </span>
+            <span v-if="externalSuspectedEnabled && courtSlots.some(slot => !isSlotBooked(slot) && isSlotSuspected(slot))" class="canva-club-legend-item" role="listitem">
+              <span class="canva-club-legend-swatch canva-club-legend-suspected" aria-hidden="true" />
+              {{ club?.phone ? t('clubs.slotLegendSuspected') : t('clubs.slotLegendUnavailable') }}
+            </span>
+            <span v-if="externalSuspectedEnabled && courtSlots.some(slot => !isSlotBooked(slot) && isSlotUncertain(slot))" class="canva-club-legend-item" role="listitem">
+              <span class="canva-club-legend-swatch canva-club-legend-uncertain" aria-hidden="true" />
+              {{ t('clubs.slotLegendUncertain') }}
+            </span>
+          </div>
+
               <p
                 v-if="waitlistEnabled && courtSlots.some((s) => isSlotBooked(s))"
                 class="mt-2 text-[11px] leading-snug text-brand-gray-600"
@@ -1602,8 +1757,33 @@ async function shareClub() {
               <ul v-if="pricingFootnotes.length" class="mt-2 space-y-0.5 text-[11px] leading-snug text-brand-gray-600">
                 <li v-for="(note, idx) in pricingFootnotes" :key="idx">{{ note }}</li>
               </ul>
+              <div
+                v-if="selectedCourtDescription"
+                class="mt-3 text-start"
+                data-testid="court-description"
+              >
+                <p class="mb-1 text-xs font-bold text-brand-gray-600">{{ t('clubs.courtDescriptionTitle') }}</p>
+                <div class="space-y-1 text-sm leading-relaxed text-brand-navy">
+                  <p
+                    v-for="(line, index) in courtRuleLines"
+                    :key="index"
+                    :class="{ 'font-bold': line.kind === 'heading', 'flex items-start gap-1.5': line.kind === 'item' }"
+                  >
+                    <span v-if="line.kind === 'item'" class="shrink-0 tabular-nums">{{ formatFaDigits(line.marker) }}<template v-if="line.marker !== '•'">.</template></span>
+                    <span><template v-for="(part, partIndex) in line.parts" :key="partIndex"><strong v-if="part.bold">{{ formatFaDigits(part.text) }}</strong><template v-else>{{ formatFaDigits(part.text) }}</template></template></span>
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
+
+            <div class="mt-3 border border-[#2c2c2a]/10 bg-white p-3 text-start text-xs leading-6 text-[#2c2c2a]" data-testid="club-booking-terms">
+              <p><b>روش پرداخت:</b> {{ paymentMethodsText }}</p>
+              <p>
+                <b>لغو رزرو:</b> {{ cancellationText }}
+                <NuxtLink :to="localePath('/cancellation')" class="ms-1 font-bold text-[#C41E1E] underline">جزئیات</NuxtLink>
+              </p>
+            </div>
 
           <div class="canva-club-book-footer">
             <p
@@ -1638,18 +1818,10 @@ async function shareClub() {
         </section>
 
         <!-- 5. More info: address/contact RIGHT, map LEFT -->
-        <section class="canva-club-detail-section canva-club-detail-more">
+        <section id="club-location" class="canva-club-detail-section canva-club-detail-more">
           <h2 class="canva-club-detail-section-title">{{ t('clubs.moreInfo') }}</h2>
           <div class="canva-club-more">
             <div class="canva-club-more-copy">
-              <div>
-                <p class="canva-club-more-label">{{ t('clubs.addressLabel') }}</p>
-                <p class="canva-club-more-value">{{ localizedField(club, 'addressFa', 'addressEn') }}</p>
-              </div>
-              <div v-if="club.phone">
-                <p class="canva-club-more-label">{{ t('clubs.contactLabel') }}</p>
-                <a class="canva-club-more-value canva-club-detail-link" dir="ltr" :href="`tel:${club.phone}`">{{ formatPhone(club.phone) }}</a>
-              </div>
               <AppClubSocialLinks :club="club" />
               <button
                 v-if="club?.id && canMessageClub"
@@ -1699,7 +1871,7 @@ async function shareClub() {
         <section
           v-if="clubCitationCopy"
           class="canva-club-detail-section canva-club-citation"
-          aria-label="اطلاعات باشگاه برای رزرو"
+          :aria-label="isListOnlyListing ? 'اطلاعات باشگاه' : 'اطلاعات باشگاه برای رزرو'"
         >
           <p class="canva-club-detail-desc">{{ clubCitationCopy.intro }}</p>
           <div
@@ -1768,5 +1940,79 @@ async function shareClub() {
 }
 :deep(.canva-club-gallery-dots .canva-hero-dot-idle) {
   background: #ffffff88;
+}
+
+.club-compact-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(48px, 1fr);
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.club-compact-day {
+  display: flex;
+  min-height: 68px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 1px solid rgba(44, 44, 42, 0.15);
+  border-radius: 0;
+  background: #fff;
+  color: #2c2c2a;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.club-compact-day b {
+  font-size: 16px;
+}
+@media (max-width: 430px) {
+  .club-compact-days {
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .club-compact-day {
+    font-size: 9px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+.club-compact-day-active {
+  background: #c41e1e;
+  border-color: #c41e1e;
+  color: #fff;
+}
+.club-compact-day-basket {
+  background: #dcebe1;
+  border-color: #2e7d4f;
+}
+.club-slot-rule {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: inherit;
+}
+
+@media (min-width: 431px) {
+  .canva-club-detail.canva-club-detail--inactive {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "gallery intro"
+      "more reviews"
+      "citation citation" !important;
+    grid-template-rows: auto auto auto !important;
+  }
+  .canva-club-detail--inactive .canva-club-more {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .canva-club-detail--inactive .canva-club-more-map {
+    width: 100%;
+  }
 }
 </style>

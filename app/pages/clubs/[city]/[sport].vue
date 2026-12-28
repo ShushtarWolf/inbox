@@ -28,8 +28,25 @@ const { data: clubs, pending, error } = await useFetch('/api/clubs', {
   key: `geo-hub-${hub.citySlug}-${hub.sportSlug}`,
 })
 
-const seoTitle = computed(() => t(`${i18nPrefix}.seoTitle`))
-const seoDescription = computed(() => t(`${i18nPrefix}.seoDescription`))
+const hubHasNoBookableClubs = computed(() =>
+  !pending.value && !error.value && Array.isArray(clubs.value) && !clubs.value.some(isBookableClubListing),
+)
+const hubHasMixedClubs = computed(() =>
+  Boolean(clubs.value?.some(isBookableClubListing) && clubs.value?.some(club => !isBookableClubListing(club))),
+)
+const seoTitle = computed(() => hubHasNoBookableClubs.value
+  ? t('clubs.hubs.unavailableTitle', { title: t(`${i18nPrefix}.h1`) })
+  : t(`${i18nPrefix}.seoTitle`))
+const seoDescription = computed(() => hubHasNoBookableClubs.value
+  ? t('clubs.hubs.unavailableIntro')
+  : hubHasMixedClubs.value
+    ? t('clubs.hubs.mixedIntro')
+    : t(`${i18nPrefix}.seoDescription`))
+const hubIntro = computed(() => hubHasNoBookableClubs.value
+  ? t('clubs.hubs.unavailableIntro')
+  : hubHasMixedClubs.value
+    ? t('clubs.hubs.mixedIntro')
+    : t(`${i18nPrefix}.intro`))
 const siteBase = computed(() => String(config.public.siteUrl || '').replace(/\/$/, '') || 'https://inboxs.ir')
 const canonicalUrl = computed(() => `${siteBase.value}${hub.path}`)
 const ogImageUrl = computed(() => `${siteBase.value}${hub.heroImage}`)
@@ -54,10 +71,15 @@ function clubHref(slug: string) {
   return localePath(`/clubs/${slug}`)
 }
 
+const { formatCurrency, formatNumber } = useFormatters()
+
 function sportCourtLabel(club: { sports?: string[] }) {
-  if (club.sports?.includes('tennis')) return t('clubs.sportCourtTennis')
-  if (club.sports?.includes('padel')) return t('clubs.sportCourtPadel')
-  return t('clubs.sportCourtGeneric')
+  const labels = [...new Set(club.sports || [])].flatMap(sport => {
+    if (sport === 'tennis') return [t('clubs.sportCourtTennis')]
+    if (sport === 'padel') return [t('clubs.sportCourtPadel')]
+    return []
+  })
+  return labels.length ? labels.join('، ') : t('clubs.sportCourtGeneric')
 }
 
 function clubMeta(club: { city?: string; sports?: string[] }) {
@@ -66,7 +88,7 @@ function clubMeta(club: { city?: string; sports?: string[] }) {
 
 function clubRating(club: { rating?: number | null; reviewCount?: number }) {
   if (!club.reviewCount) return ''
-  return (club.rating ?? 0).toFixed(1)
+  return formatNumber(Number((club.rating ?? 0).toFixed(1)))
 }
 
 function clubImage(club: { image?: string | null; sports?: string[] }) {
@@ -96,7 +118,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
       <div class="canva-hero-content canva-hero-home-content">
         <div class="space-y-2">
           <h1 class="canva-hero-title text-white">{{ t(`${i18nPrefix}.h1`) }}</h1>
-          <p class="max-w-sm text-start text-sm text-white/90">{{ t(`${i18nPrefix}.intro`) }}</p>
+          <p class="max-w-sm text-start text-sm text-white/90">{{ hubIntro }}</p>
         </div>
       </div>
     </section>
@@ -145,6 +167,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
                   <template v-if="clubRating(club)">★ {{ clubRating(club) }} | </template>{{ clubMeta(club) }}
                 </p>
                 <p v-if="club.listOnly" class="canva-court-card-price">{{ t('clubs.listOnlyBadge') }}</p>
+                <p v-else-if="club.priceFrom != null" class="canva-court-card-price tabular-nums">هر سانس از {{ formatCurrency(club.priceFrom) }}</p>
               </div>
               <span class="canva-venue-card-cta">{{ club.listOnly ? t('clubs.listOnlyCta') : t('home.bookNow') }}</span>
             </div>

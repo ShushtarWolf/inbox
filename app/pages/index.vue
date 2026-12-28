@@ -36,7 +36,7 @@ const featuredNews = computed(() => homeHeadlines.value[0] || null)
 const sideNews = computed(() => homeHeadlines.value.slice(1, 5))
 
 const railsPending = computed(() => sportsPending.value || clubsPending.value)
-const { formatDayNumber, formatMonth, formatWeekday, formatNumber, formatDate } = useFormatters()
+const { formatDayNumber, formatMonth, formatWeekday, formatNumber, formatDate, formatCurrency } = useFormatters()
 
 const cityOptions = computed(() => {
   const set = new Set<string>()
@@ -52,7 +52,49 @@ const dateFieldLabel = computed(() => {
 })
 
 /** Quick-reserve rails: bookable clubs only (no imported list-only directory rows). */
-const suggestedClubs = computed(() => pickBookableHomeRailClubs(clubs.value, { limit: 2 }))
+const homeAvailability = ref<{ date: string; sport: string; counts: Record<string, number> } | null>(null)
+let availabilityRequest = 0
+async function loadHomeAvailability() {
+  const request = ++availabilityRequest
+  const selectedDate = date.value || today()
+  const selectedSport = sport.value
+  try {
+    const result = await $fetch<{ date: string; counts: Record<string, number> }>('/api/clubs/availability', {
+      query: { date: selectedDate, sport: selectedSport || undefined, tod: normalizeTod(tod.value) || undefined },
+    })
+    if (request === availabilityRequest) homeAvailability.value = { ...result, sport: selectedSport }
+  } catch {
+    if (request === availabilityRequest) homeAvailability.value = null
+  }
+}
+onMounted(() => {
+  void loadHomeAvailability()
+  watch([date, sport, tod], () => {
+    homeAvailability.value = null
+    void loadHomeAvailability()
+  })
+})
+
+function homeAvailabilityLabel(id: string) {
+  const data = homeAvailability.value
+  if (!data || data.date !== (date.value || today()) || data.sport !== sport.value) return ''
+  const count = data.counts[id]
+  if (count == null) return ''
+  return count > 0 ? `${formatNumber(count)} سانس آزاد` : 'سانس آزادی نیست'
+}
+
+const suggestedClubs = computed(() => {
+  const matching = (clubs.value || []).filter(club => !city.value || club.city === city.value)
+  const picked = pickBookableHomeRailClubs(matching, {
+    sportSlug: sport.value || undefined,
+    limit: Math.max(2, matching.length),
+  })
+  const data = homeAvailability.value
+  if (data) {
+    picked.sort((a, b) => Number((data.counts[b.id] || 0) > 0) - Number((data.counts[a.id] || 0) > 0))
+  }
+  return picked.slice(0, 2)
+})
 const listedSports = computed(() => {
   const set = new Set<string>()
   for (const club of clubs.value || []) {
@@ -127,9 +169,10 @@ function onHomeDatePicked() {
 }
 
 function clubMeta(club: { city?: string; rating?: number | null; reviewCount?: number; sports?: string[] }) {
-  const sportSlug = club.sports?.[0]
-  const sportName = sports.value?.find((item) => item.slug === sportSlug)
-  const label = sportName ? localizedField(sportName, 'nameFa', 'nameEn') : t('home.sportsLabel')
+  const labels = (club.sports || []).map(slug => sports.value?.find(item => item.slug === slug))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    .map(item => localizedField(item, 'nameFa', 'nameEn'))
+  const label = labels.length ? labels.join('، ') : t('home.sportsLabel')
   const rating = club.reviewCount && club.rating != null
     ? ` | ${formatNumber(Number(club.rating.toFixed(1)))} ★`
     : ''
@@ -146,6 +189,8 @@ function clubImage(club: { image?: string | null; sports?: string[] }) {
 function newsSportLabel(value?: string) {
   if (value === 'padel') return t('news.sportPadel')
   if (value === 'tennis') return t('news.sportTennis')
+  if (value === 'table-tennis') return 'تنیس روی میز'
+  if (value === 'pickleball') return 'پیکل‌بال'
   return t('news.sportBoth')
 }
 
@@ -298,7 +343,7 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
               type="button"
               class="canva-hero-dot"
               :class="index === heroSlide ? 'canva-hero-dot-active' : 'canva-hero-dot-idle'"
-              :aria-label="t('common.carouselSlide', { current: index + 1, total: heroSlides.length })"
+              :aria-label="t('common.carouselSlide', { current: formatNumber(index + 1), total: formatNumber(heroSlides.length) })"
               :aria-current="index === heroSlide ? 'true' : undefined"
               @click.stop.prevent="heroSlide = index"
             />
@@ -348,18 +393,29 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
     </AppModal>
 
     <AppAsyncState :pending="railsPending" skeleton-variant="stat-grid">
-      <section v-if="suggestedClubs.length">
+      <section v-if="suggestedClubs.length || city || sport">
         <div class="home-m3-sh">
           <div>
             <h2>{{ t('home.suggestionsTitle') }}</h2>
-            <p class="home-m3-sub">{{ t('home.suggestionsBody') }}</p>
+            <p class="home-m3-sub tabular-nums">{{ t('home.suggestionsBody') }} · {{ dateFieldLabel }}</p>
           </div>
           <NuxtLink :to="bookingLink('/clubs')" class="home-m3-more">
             {{ t('home.seeAll') }}
             <AppIcon name="chevron_left" size="sm" />
           </NuxtLink>
         </div>
-        <div class="home-m3-clubs">
+        <CanvaEmptyState
+          v-if="!suggestedClubs.length"
+          title="باشگاهی با رزرو آنلاین برای این انتخاب پیدا نشد"
+          body="شهر یا ورزش دیگری را انتخاب کنید یا فهرست باشگاه‌ها را ببینید."
+          icon="sports"
+        >
+          <div class="flex flex-wrap justify-center gap-2">
+            <button type="button" class="canva-gate-btn-secondary" @click="city = ''; sport = ''">حذف فیلترها</button>
+            <NuxtLink :to="bookingLink('/clubs')" class="canva-gate-btn-primary">مشاهده باشگاه‌ها</NuxtLink>
+          </div>
+        </CanvaEmptyState>
+        <div v-else class="home-m3-clubs">
           <NuxtLink
             v-for="club in suggestedClubs"
             :key="club.id"
@@ -370,6 +426,12 @@ function clubImageAlt(club: { nameFa?: string; nameEn?: string }) {
             <div class="home-m3-club-body">
               <p class="home-m3-club-title">{{ localizedField(club, 'nameFa', 'nameEn') }}</p>
               <p class="home-m3-club-meta">{{ clubMeta(club) }}</p>
+              <p v-if="club.priceFrom != null" class="home-m3-club-meta font-bold tabular-nums">
+                هر سانس از {{ formatCurrency(club.priceFrom) }}
+              </p>
+              <p v-if="homeAvailabilityLabel(club.id)" class="home-m3-club-meta tabular-nums">
+                {{ homeAvailabilityLabel(club.id) }}
+              </p>
               <span class="home-m3-club-cta">{{ t('home.bookNow') }}</span>
             </div>
           </NuxtLink>

@@ -202,7 +202,14 @@ export default defineNuxtConfig({
     devOptions: { enabled: process.env.NUXT_PUBLIC_ENABLE_PWA === 'true' },
   },
 
+  defaults: {
+    nuxtLink: {
+      prefetchOn: { visibility: false, interaction: true },
+    },
+  },
+
   nitro: {
+    compressPublicAssets: { gzip: true, brotli: false },
     storage: {
       cache: { driver: 'memory' },
       ...(process.env.REDIS_URL
