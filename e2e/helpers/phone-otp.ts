@@ -71,7 +71,7 @@ export async function loginAthleteWithPhoneOtpUi(
   for (let attempt = 0; attempt < 3 && !otpResOk; attempt++) {
     const [otpRes] = await Promise.all([
       page.waitForResponse(otpMatcher, { timeout: 20_000 }),
-      page.locator('button[type="submit"]').click(),
+      page.locator('button[type="submit"]').filter({ visible: true }).click(),
     ])
     if (otpRes.ok()) {
       otpResOk = true
@@ -89,7 +89,7 @@ export async function loginAthleteWithPhoneOtpUi(
   expect(otpResOk).toBeTruthy()
   await expect(page.locator('#login-otp')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('#login-otp')).not.toHaveValue('')
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button[type="submit"]').filter({ visible: true }).click()
   await page.getByRole('button', { name: 'متوجه شدم' }).click({ timeout: 15_000 })
   await page.waitForURL(destination, { timeout: 20_000 })
 }

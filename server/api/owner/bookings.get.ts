@@ -20,10 +20,11 @@ export default defineEventHandler(async (event) => {
 
   const bookings = await prisma.booking.findMany({
     where: {
-      slot: {
-        court: { clubId: club.id },
-        displayStatus: { not: 'BLOCKED' },
-      },
+      slot: { court: { clubId: club.id } },
+      OR: [
+        { status: 'CANCELLED' },
+        { slot: { displayStatus: { not: 'BLOCKED' } } },
+      ],
     },
     include: {
       slot: { include: { court: true } },

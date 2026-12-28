@@ -1,5 +1,6 @@
 import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
 import { healedDisplayStatusForFreeSlot } from '#shared/slotBookingConsistency.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'calendar')
@@ -39,7 +40,8 @@ export default defineEventHandler(async (event) => {
   const slots = await prisma.slot.findMany({
     where: { court: { clubId: club.id }, date },
     include: {
-      booking: {
+      bookings: {
+        where: { status: { not: 'CANCELLED' } },
         include: {
           payment: true,
           user: { select: { name: true, nameFamily: true } },
@@ -50,6 +52,7 @@ export default defineEventHandler(async (event) => {
             take: 8,
           },
         },
+        take: 1,
       },
       court: true,
     },
@@ -61,13 +64,13 @@ export default defineEventHandler(async (event) => {
   for (const slot of slots) {
     const healed = healedDisplayStatusForFreeSlot({
       displayStatus: slot.displayStatus,
-      booking: slot.booking
+      booking: slotActiveBooking(slot)
         ? {
-            status: slot.booking.status,
-            source: slot.booking.source,
-            hasPayment: Boolean(slot.booking.payment),
-            packageDraftId: slot.booking.packageDraftId,
-            coachId: slot.booking.coachId,
+            status: slotActiveBooking(slot).status,
+            source: slotActiveBooking(slot).source,
+            hasPayment: Boolean(slotActiveBooking(slot).payment),
+            packageDraftId: slotActiveBooking(slot).packageDraftId,
+            coachId: slotActiveBooking(slot).coachId,
           }
         : null,
     })
@@ -78,7 +81,7 @@ export default defineEventHandler(async (event) => {
     })
     if (res.count === 1) {
       console.warn('[owner-calendar:heal-free-with-booking]', {
-        slotId: slot.id, bookingId: slot.booking?.id, date: slot.date, startTime: slot.startTime, to: healed,
+        slotId: slot.id, bookingId: slotActiveBooking(slot)?.id, date: slot.date, startTime: slot.startTime, to: healed,
       })
       slot.displayStatus = healed
     }
@@ -87,10 +90,9 @@ export default defineEventHandler(async (event) => {
   return {
     date,
     courts,
-    // Cancelled rows still hold unique Booking.slotId — hide them so FREE hours reopen for desk reserve.
     slots: slots.map((slot) => {
-      const booking = slot.booking?.status === 'CANCELLED' ? null : slot.booking
-      if (!booking) return { ...slot, booking: null }
+      const booking = slotActiveBooking(slot)
+      if (!booking) return { ...slot, bookings: undefined, booking: null }
       const { events, ...rest } = booking
       return {
         ...slot,

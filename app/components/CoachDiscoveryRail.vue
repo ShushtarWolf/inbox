@@ -13,12 +13,15 @@ type CoachRailItem = {
   rating?: number | null
   reviewCount?: number
   specialties?: string[]
+  hasAvailability?: boolean
+  sport?: { nameFa: string; nameEn?: string } | null
 }
 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
 const { pilotNoCoach } = usePilotFlags()
+const { formatCurrency } = useFormatters()
 
 const { data: coaches } = await useFetch<CoachRailItem[]>('/api/coaches', {
   query: { sort: 'rank' },
@@ -44,7 +47,7 @@ function coachMeta(coach: CoachRailItem) {
 
 function specialtyLine(coach: CoachRailItem) {
   const first = coach.specialties?.[0]
-  if (!first) return ''
+  if (!first) return coach.sport ? localizedField(coach.sport, 'nameFa', 'nameEn') : ''
   return translateCoachSpecialty(t, first)
 }
 </script>
@@ -74,6 +77,7 @@ function specialtyLine(coach: CoachRailItem) {
       >
         <img
           :src="coach.photo || '/placeholders/coach.svg'"
+          :style="!coach.photo || coach.photo === '/placeholders/coach.svg' ? { objectFit: 'contain', background: '#f4efe9' } : undefined"
           :alt="localizedField(coach, 'nameFa', 'nameEn')"
           loading="lazy"
           decoding="async"
@@ -83,8 +87,10 @@ function specialtyLine(coach: CoachRailItem) {
             <p class="canva-coach-card-title">{{ localizedField(coach, 'nameFa', 'nameEn') }}</p>
             <p class="canva-coach-card-meta">{{ coachMeta(coach) }}</p>
             <p v-if="specialtyLine(coach)" class="canva-coach-card-meta">{{ specialtyLine(coach) }}</p>
+            <p class="canva-coach-card-meta tabular-nums">{{ formatCurrency(coach.sessionPrice) }} برای هر جلسه</p>
+            <p v-if="!coach.hasAvailability" class="canva-coach-card-meta">فعلاً زمان آزادی ثبت نشده است</p>
           </div>
-          <span class="canva-coach-card-cta">{{ t('home.bookNow') }}</span>
+          <span class="canva-coach-card-cta">{{ coach.hasAvailability ? t('home.bookNow') : 'مشاهده پروفایل' }}</span>
         </div>
       </NuxtLink>
     </div>
@@ -96,3 +102,63 @@ function specialtyLine(coach: CoachRailItem) {
     />
   </section>
 </template>
+
+<style scoped>
+.canva-coach-card {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: auto;
+  padding-top: 110px;
+  background: #fff;
+  border: 1px solid rgba(44, 44, 42, 0.12);
+  color: #2c2c2a !important;
+}
+
+.canva-coach-card img {
+  inset: 0 0 auto;
+  height: 110px;
+  opacity: 1;
+  filter: none;
+}
+
+.canva-coach-card::after {
+  display: none;
+}
+
+.canva-coach-card-body {
+  flex: 1;
+  height: auto;
+  justify-content: flex-start;
+  background: #fff;
+}
+
+.canva-coach-card-cta {
+  margin-top: auto;
+}
+
+
+.canva-coach-card-title,
+.canva-coach-card-meta {
+  display: block;
+  color: #2c2c2a;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.canva-coach-card-meta {
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (min-width: 701px) {
+  .canva-coach-card {
+    padding-top: 200px;
+  }
+  .canva-coach-card img {
+    height: 200px;
+  }
+  .canva-coach-card-meta {
+    font-size: 12px;
+  }
+}
+</style>

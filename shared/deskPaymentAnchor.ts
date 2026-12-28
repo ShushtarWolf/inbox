@@ -1,13 +1,16 @@
+import { slotActiveBooking } from './slotActiveBooking.ts'
+
 /** Slot payload shape used when resolving desk payment writes on the owner calendar. */
 export type DeskPaymentAnchorSlot = {
   id: string
   displayStatus?: string | null
   booking?: { status?: string | null } | null
+  bookings?: Array<{ status?: string | null }> | null
 }
 
 function isFreeDeskSlot(slot: DeskPaymentAnchorSlot | null | undefined) {
   if (!slot) return false
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (booking && booking.status !== 'CANCELLED') return false
   return !slot.displayStatus || slot.displayStatus === 'FREE'
 }

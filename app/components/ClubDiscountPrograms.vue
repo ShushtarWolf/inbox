@@ -52,6 +52,17 @@ const ownershipConfirmed = ref(false)
 const submitting = ref(false)
 const formError = ref('')
 const proofSlot = ref(0)
+const proofInput0 = ref<HTMLInputElement | null>(null)
+const proofInput1 = ref<HTMLInputElement | null>(null)
+const {
+  uploading: proofUploading,
+  error: proofError,
+  showFailure: proofFailure,
+  accept: proofAccept,
+  askPick: askProofPick,
+  dismissFailure: dismissProofFailure,
+  upload: uploadProof,
+} = useImageUpload()
 
 async function load() {
   if (!props.clubId) return
@@ -110,6 +121,23 @@ function onProof(url: string) {
   if (proofSlot.value === 0) next[0] = url
   else next[1] = url
   proofUrls.value = next.filter(Boolean).slice(0, 2)
+}
+
+function openProofPicker(slot: 0 | 1) {
+  proofSlot.value = slot
+  askProofPick(() => {
+    const input = slot === 0 ? proofInput0.value : proofInput1.value
+    input?.click()
+  })
+}
+
+async function onProofFile(event: Event) {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  target.value = ''
+  if (!file) return
+  const result = await uploadProof(file)
+  if (result?.url) onProof(result.url)
 }
 
 async function submitApply() {
@@ -225,51 +253,85 @@ async function submitApply() {
     <AppModal
       :open="Boolean(applyProgram)"
       sheet
-      patterned
+      popup-redesign
+      redesign-tall
       :title="t('clubs.discountApplyTitle')"
       max-width-class="canva-phone-shell max-w-sm"
       @close="closeApply"
     >
-      <div v-if="applyProgram" class="venus-form-stack space-y-3 p-4 text-start">
-        <p class="text-sm text-brand-navy">
+      <div v-if="applyProgram" class="popup-redesign-discount text-start">
+        <p class="popup-redesign-discount-title">
           {{ localizedField(applyProgram, 'titleFa', 'titleEn') || applyProgram.titleFa }}
-          | {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(applyProgram.percent) }) }}
+          <span>| {{ t('owner.discountsPage.percentLabel', { percent: formatNumber(applyProgram.percent) }) }}</span>
         </p>
         <p
           v-if="localizedField(applyProgram, 'instructionsFa', 'instructionsEn')"
-          class="text-xs text-brand-gray-600"
+          class="popup-redesign-hint"
         >
           {{ localizedField(applyProgram, 'instructionsFa', 'instructionsEn') }}
         </p>
 
-        <AppImageUpload
-          :model-value="proofUrls[0] || ''"
-          :label="t('clubs.discountProof1')"
-          @update:model-value="(url) => { proofSlot = 0; onProof(url) }"
-        />
-        <AppImageUpload
-          :model-value="proofUrls[1] || ''"
-          :label="t('clubs.discountProof2')"
-          @update:model-value="(url) => { proofSlot = 1; onProof(url) }"
+        <button type="button" class="popup-redesign-upload" :disabled="proofUploading || submitting" @click="openProofPicker(0)">
+          <span class="popup-redesign-upload-ic" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" /></svg>
+          </span>
+          <span class="popup-redesign-upload-tx">
+            <b>{{ t('clubs.discountProof1') }}</b>
+            <small>{{ proofUrls[0] ? t('clubs.discountProofReady') : t('clubs.discountProofHint') }}</small>
+          </span>
+          <span class="popup-redesign-upload-go">{{ proofUploading && proofSlot === 0 ? t('upload.uploading') : t('clubs.discountPickFile') }}</span>
+        </button>
+        <button type="button" class="popup-redesign-upload" :disabled="proofUploading || submitting" @click="openProofPicker(1)">
+          <span class="popup-redesign-upload-ic" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" /></svg>
+          </span>
+          <span class="popup-redesign-upload-tx">
+            <b>{{ t('clubs.discountProof2') }}</b>
+            <small>{{ proofUrls[1] ? t('clubs.discountProofReady') : t('clubs.discountProofHint') }}</small>
+          </span>
+          <span class="popup-redesign-upload-go">{{ proofUploading && proofSlot === 1 ? t('upload.uploading') : t('clubs.discountPickFile') }}</span>
+        </button>
+        <input
+          ref="proofInput0"
+          type="file"
+          :accept="proofAccept"
+          class="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onProofFile"
+        >
+        <input
+          ref="proofInput1"
+          type="file"
+          :accept="proofAccept"
+          class="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onProofFile"
+        >
+        <AppUploadSheets
+          :failure-open="proofFailure"
+          :failure-message="proofError"
+          @close-failure="dismissProofFailure"
         />
 
-        <AppFormField :label="t('clubs.discountNote')">
-          <input v-model="note" class="neo-input" :placeholder="t('clubs.discountNotePlaceholder')">
-        </AppFormField>
+        <label class="popup-redesign-field">
+          <span>{{ t('clubs.discountNote') }}</span>
+          <input v-model="note" :placeholder="t('clubs.discountNotePlaceholder')">
+        </label>
 
-        <p class="text-xs leading-relaxed text-brand-gray-600">
+        <p class="popup-redesign-hint">
           {{ t('clubs.discountOwnershipHint') }}
         </p>
 
         <label
           for="club-discount-ownership"
-          class="flex items-start gap-2 text-sm leading-relaxed text-brand-navy"
+          class="popup-redesign-check"
         >
           <input
             id="club-discount-ownership"
             v-model="ownershipConfirmed"
             type="checkbox"
-            class="mt-0.5 size-4 shrink-0 accent-brand-primary"
             :disabled="submitting"
             :aria-invalid="Boolean(formError) && !ownershipConfirmed"
           >
@@ -277,9 +339,11 @@ async function submitApply() {
         </label>
 
         <p v-if="formError" class="venus-alert-error">{{ formError }}</p>
+      </div>
+      <template #footer>
         <button
           type="button"
-          class="canva-black-cta"
+          class="popup-redesign-btn-dark"
           :disabled="submitting || !proofUrls.length || !ownershipConfirmed"
           @click="submitApply"
         >
@@ -288,7 +352,7 @@ async function submitApply() {
         <button type="button" class="canva-gate-btn-secondary" :disabled="submitting" @click="closeApply">
           {{ t('common.close') }}
         </button>
-      </div>
+      </template>
     </AppModal>
   </section>
 </template>

@@ -109,8 +109,10 @@ test.describe('mobile sheet scroll (IB-82)', () => {
       }
     })
 
-    expect(metrics.dialogOverflow).toMatch(/auto|scroll/)
-    expect(metrics.innerOverflow).toBe('visible')
+    // Redesign checkout keeps the dialog clipped and scrolls the inner body,
+    // including while the keyboard is open, so the pinned pay footer stays put.
+    expect(metrics.dialogOverflow).toBe('hidden')
+    expect(metrics.innerOverflow).toMatch(/auto|scroll/)
 
     const discount = page.locator('#confirm-discount')
     await discount.scrollIntoViewIfNeeded()
@@ -118,5 +120,8 @@ test.describe('mobile sheet scroll (IB-82)', () => {
     await page.waitForTimeout(150)
 
     await expect(discount).toBeVisible()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    const pay = page.locator('.canva-confirm-book-footer .canva-confirm-book-cta, .popup-redesign-foot .canva-confirm-book-cta').first()
+    await expect(pay).toBeVisible()
   })
 })

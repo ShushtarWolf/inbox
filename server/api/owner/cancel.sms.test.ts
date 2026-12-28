@@ -30,9 +30,7 @@ vi.mock('../../utils/ownerSeriesCancel', () => ({
   loadOwnerSeriesBookings: vi.fn().mockResolvedValue([]),
   finalizeSeasonBookingIfNoActiveSessions: vi.fn().mockResolvedValue(false),
 }))
-vi.mock('../../utils/reservations', () => ({
-  activeSlotBooking: (b: unknown) => b,
-}))
+vi.mock('../../utils/reservations', async (importOriginal) => importOriginal())
 vi.mock('../../utils/refunds', () => ({ refundPaymentForCancellation: vi.fn() }))
 vi.mock('../../utils/seriesCancelRefund', () => ({
   bookingLooksLikeSeriesPayment: () => false,
@@ -83,7 +81,7 @@ describe('owner cancel (POST /api/owner/cancel)', () => {
   it('refunds first, then one owner SMS and one guest SMS', async () => {
     slotFindFirst.mockResolvedValue({
       id: 's1', courtId: 'c1', date: '2099-11-13', startTime: '09:00', endTime: '10:00',
-      court, booking: platformBooking,
+      court, bookings: [platformBooking],
     })
     await ownerCancel({ body: { slotId: 's1' } })
     expect(order).toEqual(['money', 'ownerSms', 'guestSms'])
@@ -96,11 +94,11 @@ describe('owner cancel (POST /api/owner/cancel)', () => {
     slotFindFirst.mockResolvedValue({
       id: 's1', courtId: 'c1', date: '2099-11-13', startTime: '09:00', endTime: '10:00',
       court,
-      booking: {
+      bookings: [{
         ...platformBooking,
         source: 'CLUB',
         payment: { id: 'pay-1', status: 'PAID', method: 'IPG', metadataJson: null },
-      },
+      }],
     })
     await ownerCancel({ body: { slotId: 's1' } })
     expect(notifyBookingCancelled).toHaveBeenCalledTimes(1)
@@ -110,7 +108,7 @@ describe('owner cancel (POST /api/owner/cancel)', () => {
   it('money failure → no SMS claims a cancel that did not happen', async () => {
     slotFindFirst.mockResolvedValue({
       id: 's1', courtId: 'c1', date: '2099-11-13', startTime: '09:00', endTime: '10:00',
-      court, booking: platformBooking,
+      court, bookings: [platformBooking],
     })
     cancelCourtBooking.mockRejectedValue(new Error('refund failed'))
     await expect(ownerCancel({ body: { slotId: 's1' } })).rejects.toThrow()

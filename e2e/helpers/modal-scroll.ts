@@ -50,9 +50,22 @@ export async function unlockAdminSecret(page: Page, targetPath = '/admin') {
 
 export async function injectModalTallPad(page: Page, padTarget?: string) {
   await page.evaluate((targetSel) => {
-    const root = (targetSel
-      ? document.querySelector(targetSel)
-      : null) as HTMLElement | null
+    const redesignDialog = document.querySelector('.canva-sheet-dialog.popup-redesign') as HTMLElement | null
+    const redesignRoot = (() => {
+      if (!redesignDialog) return null
+      const panelBody = redesignDialog.querySelector('.venus-modal-panel-body') as HTMLElement | null
+      if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+      const authBody = redesignDialog.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+      if (authBody) return authBody
+      return redesignDialog.querySelector('.popup-redesign-body') as HTMLElement | null
+    })()
+    const requested = (targetSel ? document.querySelector(targetSel) : null) as HTMLElement | null
+    const requestedScrolls = Boolean(
+      requested && ['auto', 'scroll'].includes(getComputedStyle(requested).overflowY),
+    )
+    const root = (requestedScrolls ? requested : null)
+      ?? redesignRoot
+      ?? requested
       ?? (document.querySelector('.canva-account-drawer') as HTMLElement | null)
       ?? (document.querySelector('.canva-sheet-dialog .canva-confirm-book .canva-auth-body') as HTMLElement | null)
       ?? (document.querySelector('.canva-sheet-dialog .app-modal-body-sheet') as HTMLElement | null)
@@ -90,7 +103,18 @@ export async function readModalScrollMetrics(page: Page, kind: ModalScrollKind) 
       scrollRoot = drawer
     } else if (overlay) {
       const sheet = overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet
@@ -133,7 +157,18 @@ export async function scrollModalToStart(page: Page, kind: ModalScrollKind) {
       scrollRoot = drawer
     } else if (overlay) {
       const sheet = overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet
@@ -159,7 +194,18 @@ export async function scrollModalToEnd(page: Page, kind: ModalScrollKind) {
     } else if (overlay) {
       const sheetFromMarker = marker?.closest('.canva-sheet-dialog') as HTMLElement | null
       const sheet = sheetFromMarker ?? (overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null)
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet
@@ -188,7 +234,18 @@ export async function scrollModalActionIntoView(page: Page, actionSelector: stri
       scrollRoot = drawer
     } else if (overlay) {
       const sheet = overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet
@@ -236,6 +293,11 @@ export async function assertActionInViewport(
       const rect = el.getBoundingClientRect()
       return rect.height > 0 && rect.width > 0
     }
+    // Redesign pins the primary action in the footer, outside the scroll body.
+    if (el.closest('.popup-redesign-foot, .popup-redesign .venus-modal-footer')) {
+      const rect = el.getBoundingClientRect()
+      return rect.height > 0 && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight
+    }
     const overlay = el.closest('[data-app-modal-overlay]') as HTMLElement | null
     const drawer = el.closest('.canva-account-drawer') as HTMLElement | null
     let scrollRoot: HTMLElement | null = null
@@ -244,7 +306,18 @@ export async function assertActionInViewport(
     } else if (overlay) {
       const sheet = el.closest('.canva-sheet-dialog') as HTMLElement | null
         ?? overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet
@@ -285,7 +358,18 @@ export async function assertLastMarkerReachable(page: Page, lastSelector: string
     } else if (overlay) {
       const sheet = marker.closest('.canva-sheet-dialog') as HTMLElement | null
         ?? overlay.querySelector('.canva-sheet-dialog') as HTMLElement | null
-      if (sheet?.querySelector('.canva-confirm-book')) {
+      const redesignRoot = sheet?.classList.contains('popup-redesign')
+        ? (() => {
+            const panelBody = sheet.querySelector('.venus-modal-panel-body') as HTMLElement | null
+            if (panelBody && ['auto', 'scroll'].includes(getComputedStyle(panelBody).overflowY)) return panelBody
+            const authBody = sheet.querySelector('.canva-confirm-book .canva-auth-body') as HTMLElement | null
+            if (authBody) return authBody
+            return sheet.querySelector('.popup-redesign-body') as HTMLElement | null
+          })()
+        : null
+      if (redesignRoot) {
+        scrollRoot = redesignRoot
+      } else if (sheet?.querySelector('.canva-confirm-book')) {
         scrollRoot = sheet.querySelector('.canva-auth-body') as HTMLElement | null
       } else if (sheet) {
         scrollRoot = sheet

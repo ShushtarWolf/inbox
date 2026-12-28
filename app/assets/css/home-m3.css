@@ -7,6 +7,13 @@
   color: #2c2c2a;
 }
 
+/* Phone chrome is no longer a sibling of .canva-hero-home, so the old
+   .tail-page-stack > .canva-home-chrome + .canva-hero-home tightener misses.
+   Offset the flex gap so the phone spacing matches /clubs (0.35rem). */
+.tail-page-stack.home-m3 > section.home-m3-book {
+  margin-top: calc(0.35rem - 26px);
+}
+
 .home-m3 .home-m3-sh {
   display: flex;
   align-items: flex-end;
@@ -190,43 +197,40 @@
 
 .home-m3-club {
   position: relative;
-  display: block;
-  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  padding-top: 120px;
   overflow: hidden;
-  background: #222;
-  color: #fff !important;
+  background: #fff;
+  border: 1px solid rgba(44, 44, 42, 0.12);
+  border-radius: 0;
+  color: #2c2c2a !important;
 }
 
 .home-m3-club img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  height: 120px;
   object-fit: cover;
 }
 
-.home-m3-club::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(15, 12, 10, 0.88) 0%, rgba(15, 12, 10, 0.35) 40%, rgba(15, 12, 10, 0) 65%);
-}
-
 .home-m3-club-body {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  inset-inline: 0;
-  bottom: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 14px;
+  gap: 6px;
+  padding: 10px;
+  background: #fff;
+  color: #2c2c2a;
 }
 
 .home-m3-club-title {
   margin: 0;
+  color: #2c2c2a;
   font-size: 14px;
   font-weight: 800;
   line-height: 1.6;
@@ -234,13 +238,14 @@
 
 .home-m3-club-meta {
   margin: 0;
-  color: rgba(255, 255, 255, 0.85);
+  color: #2c2c2a;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .home-m3-club-cta {
   display: inline-flex;
-  margin-top: 6px;
+  margin-top: auto;
   padding: 5px 12px;
   background: #c41e1e;
   color: #fff;
@@ -323,11 +328,12 @@
   position: absolute;
   z-index: 2;
   display: block;
-  padding: 8px;
+  padding: 0;
   border: 0;
   background: transparent;
   transform: translate(-50%, -100%);
   filter: drop-shadow(0 1px 2px rgba(44, 44, 42, 0.4));
+  cursor: pointer;
 }
 
 .home-club-map-pin svg {
@@ -700,32 +706,79 @@
     height: auto;
   }
 
-  .home-m3 .canva-search-cta,
-  .home-m3 .canva-search-fields,
-  .home-m3 .canva-search-field,
-  .home-m3 .canva-search-date-btn,
-  .home-m3 .canva-search-placeholder {
-    min-height: 48px;
-  }
-
   .home-m3 .canva-search-fields {
     flex-direction: column;
+    min-height: 0;
   }
 
   .home-m3 .canva-search-field {
+    min-height: 44px;
+    height: 44px;
+    justify-content: flex-start;
     border-inline-end: 0;
     border-top: 1px solid #ece8e2;
-    padding: 12px 14px;
+    padding: 0 14px;
+  }
+
+  .home-m3 .canva-search-date-btn,
+  .home-m3 .canva-search-placeholder {
+    min-height: 42px;
+    height: 42px;
+    text-align: start;
   }
 
   .home-m3 .canva-search-cta {
-    padding: 13px 12px;
+    min-height: 46px;
+    height: 46px;
+    padding: 0 12px;
+  }
+
+  /* Light 50% translucent stacked search bar (mobile only). */
+  .home-m3 .canva-search-row {
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.45);
+    overflow: hidden;
+  }
+
+  .home-m3 .canva-search-fields {
+    background: transparent;
+  }
+
+  .home-m3 .canva-search-field {
+    background: rgba(255, 255, 255, 0.50);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .home-m3 .canva-search-field + .canva-search-field {
+    border-top-color: rgba(0, 0, 0, 0.12);
+  }
+
+  .home-m3 .canva-search-field .canva-search-placeholder,
+  .home-m3 .canva-search-field .canva-search-date-btn,
+  .home-m3 .canva-search-field .canva-search-date-btn span,
+  .home-m3 .canva-search-date-btn .app-icon-sot,
+  .home-m3 .canva-search-date-btn svg {
+    color: #111;
+  }
+
+  .home-m3 .canva-search-cta {
+    background: rgba(198, 28, 28, 0.82);
+    color: #fff;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
 }
 
 @media (min-width: 431px) {
   .home-m3 {
     gap: 44px;
+  }
+
+  /* Desktop top bar sits outside main (pt-4 = 16px). Drop the leftover
+     space-y-6 so the hero sits 24px under the header, matching /clubs. */
+  .tail-page-stack.home-m3 > section.home-m3-book {
+    margin-top: 8px;
   }
 
   .home-m3 .home-m3-sh h2,
@@ -794,7 +847,15 @@
   }
 
   .home-m3-club {
-    aspect-ratio: 16 / 9;
+    padding-top: 240px;
+  }
+
+  .home-m3-club img {
+    height: 240px;
+  }
+
+  .home-m3-club-body {
+    padding: 14px;
   }
 
   .home-m3-club-title {

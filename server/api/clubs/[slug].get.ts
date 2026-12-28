@@ -60,7 +60,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Club not found' })
   }
 
-  const listOnlyMeta = publicListOnlyFields(club.credentialsJson)
+  const listOnlyMeta = publicListOnlyFields(club.credentialsJson, club.nameFa)
+  const correctedPadel = listOnlyMeta.listOnly && listOnlyMeta.listSportSlug === 'padel'
+    && listOnlySportSlug(club.credentialsJson) === 'tennis'
 
   // Pilot map pin fallback until DB rows are re-synced with lat/lng.
   const lat = club.lat ?? (club.slug === PILOT_CLUB_SLUG ? PILOT_CLUB_LAT : null)
@@ -88,6 +90,12 @@ export default defineEventHandler(async (event) => {
   return {
     ...publicClub,
     ...listOnlyMeta,
+    ...(correctedPadel
+      ? {
+          descriptionFa: club.descriptionFa?.replace(/^تنیس · /, 'پدل · ') ?? null,
+          descriptionEn: club.descriptionEn?.replace(/^tennis · /, 'padel · ') ?? null,
+        }
+      : {}),
     phone: receiptPhone?.trim() || club.phone,
     priceFrom: listOnlyMeta.listOnly ? null : (liveRange.priceFrom ?? club.priceFrom),
     priceTo: listOnlyMeta.listOnly ? null : (liveRange.priceTo ?? club.priceTo),

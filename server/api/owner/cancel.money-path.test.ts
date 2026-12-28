@@ -31,9 +31,7 @@ vi.mock('../../utils/ownerSeriesCancel', () => ({
   loadOwnerSeriesBookings: vi.fn().mockResolvedValue([]),
   finalizeSeasonBookingIfNoActiveSessions: vi.fn().mockResolvedValue(false),
 }))
-vi.mock('../../utils/reservations', () => ({
-  activeSlotBooking: (b: unknown) => b,
-}))
+vi.mock('../../utils/reservations', async (importOriginal) => importOriginal())
 vi.mock('../../utils/seriesCancelRefund', () => ({
   bookingLooksLikeSeriesPayment: (...args: unknown[]) => bookingLooksLikeSeriesPayment(...args),
   cancelSeriesSessionWithSlot: (...args: unknown[]) => cancelSeriesSessionWithSlot(...args),
@@ -66,14 +64,16 @@ describe('owner cancel money path', () => {
       startTime: '18:00',
       endTime: '19:00',
       court: { nameFa: 'زمین ۱', clubId: 'club-1' },
-      booking: {
+      bookings: [{
         id: 'b-sibling',
         slotId: 'slot-1',
+        status: 'CONFIRMED',
         userId: 'u1',
         guestName: 'Behnaz',
         guestFamily: null,
         guestMobile: '09022900854',
         paymentMethod: 'IPG',
+        events: [],
         user: { phone: '09022900854', email: null, name: 'Behnaz', nameFamily: null },
         payment: {
           id: 'pay-sibling',
@@ -82,7 +82,7 @@ describe('owner cancel money path', () => {
           amount: 0,
           metadataJson: seriesMeta,
         },
-      },
+      }],
     })
   })
 

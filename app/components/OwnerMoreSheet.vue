@@ -27,7 +27,11 @@ const tiles = computed(() => {
     const item = tileDefsByPath[path]!
     return {
       to: localePath(path),
-      label: t(item.labelKey),
+      label: path === '/owner/reviews'
+        ? t('owner.moreReviews')
+        : path === '/owner/coaches'
+          ? t('owner.moreCoaches')
+          : t(item.labelKey),
       icon: item.icon,
     }
   })
@@ -56,7 +60,7 @@ function onNavigate() {
 </script>
 
 <template>
-  <AppModal :open="props.open" :title="t('owner.more')" sheet patterned max-width-class="canva-phone-shell" @close="emit('close')">
+  <AppModal :open="props.open" :title="t('owner.more')" sheet popup-redesign redesign-beige max-width-class="canva-phone-shell" @close="emit('close')">
     <div class="canva-more-sheet-body">
       <div v-if="loadingTiles" class="flex min-h-[10rem] items-center justify-center p-6">
         <AppVenusSpinner size="sm" :label="t('common.loading')" />

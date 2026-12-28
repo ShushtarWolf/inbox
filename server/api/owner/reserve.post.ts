@@ -22,7 +22,7 @@ import {
 import { rethrowSlotConflict, SlotNotAvailableError } from '../../utils/prismaErrors'
 import { assignBookingPayPin } from '../../utils/payPin'
 import { payUrlForPin } from '../../utils/receipt'
-import { activeSlotBooking } from '../../utils/reservations'
+import { slotActiveBooking } from '../../utils/reservations'
 import { assertCoachTimeAvailable } from '../../utils/coachTimeConflict'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { clawbackOwnerForPayment, creditOwnerForPaidPayment } from '../../utils/settlement'
@@ -34,7 +34,6 @@ import { normalizeGuestNamePair } from '#shared/guestName.ts'
 import { userToGuestNamePair } from '#shared/userName.ts'
 import { assertDiscountUsable, findDiscountCodeByInput } from '../../utils/discountCodes'
 import { syncClubContactForBooking } from '../../utils/contactSync'
-import { deleteStaleCancelledBooking } from '../../utils/staleBooking'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { resolveDeskPaymentWrite } from '#shared/deskPaidGuard.ts'
 import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountCarry.ts'
@@ -94,12 +93,11 @@ export default defineEventHandler(async (event) => {
 
   const slot = await prisma.slot.findFirst({
     where: { id: body.slotId, court: { clubId: club.id } },
-    include: { booking: { include: { payment: true, user: true } }, court: true },
+    include: { bookings: { include: { payment: true, user: true } }, court: true },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Slot not found' })
 
-  const staleCancelled = slot.booking?.status === 'CANCELLED' ? slot.booking : null
-  const existing = activeSlotBooking(slot.booking)
+  const existing = slotActiveBooking(slot)
 
   let resolvedCoachId: string | null | undefined
   let coachSessionPrice = 0
@@ -407,10 +405,6 @@ export default defineEventHandler(async (event) => {
         })
         if (claimed.count !== 1) {
           throw new SlotNotAvailableError()
-        }
-        // Unique Booking.slotId: remove cancelled row (payment detached, not cascaded) before the new desk booking.
-        if (staleCancelled) {
-          await deleteStaleCancelledBooking(tx, staleCancelled.id)
         }
         const booking = await tx.booking.create({
           data: {

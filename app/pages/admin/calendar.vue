@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { PILOT_CLUB_SLUG } from '#shared/pilotClub.ts'
 import { isSlotStartInPast } from '#shared/localDate.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
@@ -175,7 +176,7 @@ function courtLabel(slot: AdminSlotCard) {
 }
 
 function activeBooking(slot: AdminSlotCard) {
-  const booking = slot.booking
+  const booking = slotActiveBooking(slot)
   if (!booking || booking.status === 'CANCELLED') return null
   return booking
 }

@@ -48,7 +48,7 @@ const drawerInitials = computed(() => {
 
 const links = computed(() => [
   { to: localePath('/owner/settings'), label: t('owner.settings'), icon: 'settings' },
-  { to: localePath('/owner/finance'), label: t('owner.account.transactions'), icon: 'receipt_long' },
+  { to: localePath('/owner/finance'), label: t('owner.account.transactionsShort'), icon: 'receipt_long' },
   { to: localePath('/owner/support'), label: t('owner.support'), icon: 'headset_mic' },
 ])
 
@@ -331,7 +331,7 @@ onUnmounted(() => {
         <div class="pointer-events-none absolute inset-0" aria-hidden="true" />
         <aside
           ref="panelRef"
-          class="canva-account-drawer"
+          class="canva-account-drawer popup-redesign-drawer"
           role="dialog"
           aria-modal="true"
           :aria-label="t('owner.account.title')"
@@ -339,6 +339,21 @@ onUnmounted(() => {
           @pointerdown.stop
           @click.stop
         >
+          <div class="popup-redesign-grab sm:hidden" aria-hidden="true"><span /></div>
+          <div class="popup-redesign-head">
+            <div class="popup-redesign-head-text">
+              <h2>{{ t('owner.account.title') }}</h2>
+            </div>
+            <button
+              ref="closeBtnRef"
+              type="button"
+              class="popup-redesign-close"
+              :aria-label="t('common.close')"
+              @click="emit('close')"
+            >
+              <AppIcon name="close" size="sm" />
+            </button>
+          </div>
           <div class="canva-account-drawer-head">
             <div class="canva-owner-avatar canva-owner-avatar-lg" aria-hidden="true">
               <img v-if="drawerAvatarUrl" :src="drawerAvatarUrl" alt="" class="h-full w-full object-cover">
@@ -348,15 +363,6 @@ onUnmounted(() => {
               <p class="truncate text-sm font-bold text-brand-navy">{{ drawerTitle }}</p>
               <p class="mt-0.5 text-xs font-bold text-brand-gray-500">{{ roleLabel }}</p>
             </div>
-            <button
-              ref="closeBtnRef"
-              type="button"
-              class="canva-account-drawer-close"
-              :aria-label="t('common.close')"
-              @click="emit('close')"
-            >
-              <AppIcon name="close" size="sm" />
-            </button>
           </div>
 
           <label
@@ -415,7 +421,7 @@ onUnmounted(() => {
               <span class="canva-account-menu-icon">
                 <AppIcon name="logout" size="sm" />
               </span>
-              <span class="canva-account-menu-label">{{ t('athlete.logoutAccount') }}</span>
+              <span class="canva-account-menu-label">{{ t('owner.account.logoutShort') }}</span>
             </button>
           </nav>
         </aside>

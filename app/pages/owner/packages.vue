@@ -12,7 +12,7 @@ definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
-const { formatCurrency, formatIsoDate, formatNumber, formatPhone } = useFormatters()
+const { formatCurrency, formatDate, formatIsoDate, formatNumber, formatPhone } = useFormatters()
 const { packagesEnabled } = usePilotFlags()
 const { startChat, starting: chatStarting } = useStartChat('CLUB_ADMIN')
 
@@ -130,6 +130,8 @@ const {
 useOwnerClubRefresh(refresh)
 
 const showForm = ref(false)
+const formStep = ref(1)
+const dateRangeOpen = ref(false)
 const showConfirm = ref(false)
 const showPayLinks = ref(false)
 const showCancelConfirm = ref(false)
@@ -196,7 +198,7 @@ const listPrice = computed(() =>
 )
 
 const enrolledRevenue = computed(() =>
-  form.players.reduce((sum, player) => sum + playerSeatPrice(player), 0),
+  filledPlayers().reduce((sum, player) => sum + playerSeatPrice(player), 0),
 )
 
 function displayListSeatPrice(pkg: PackageRow) {
@@ -303,11 +305,13 @@ function resetForm() {
   form.days = []
   form.dayTimes = {}
   form.comment = ''
-  form.players = []
+  form.players = [emptyPlayer()]
   formError.value = ''
   confirmError.value = ''
   preview.value = null
   createdSeats.value = []
+  formStep.value = 1
+  dateRangeOpen.value = false
 }
 
 async function openCreate() {
@@ -318,6 +322,7 @@ async function openCreate() {
     form.courtId = courts.value[0].id
   }
   applyCourtListPrice()
+  addCoach()
 }
 
 function applyCourtListPrice() {
@@ -334,6 +339,28 @@ function closeForm() {
   if (saving.value || previewing.value) return
   showForm.value = false
   showConfirm.value = false
+  formStep.value = 1
+  dateRangeOpen.value = false
+}
+
+function goPackageStep(next: number) {
+  formError.value = ''
+  if (next > 1 && formStep.value === 1) {
+    if (!form.courtId || !form.startDate || !form.finishDate || !form.days.length || form.courtFee <= 0) {
+      formError.value = t('owner.packagesPage.errorIncomplete')
+      return
+    }
+    if (form.finishDate < form.startDate) {
+      formError.value = t('owner.packagesPage.dateRangeInvalid')
+      return
+    }
+    const playerError = validatePlayers()
+    if (playerError) {
+      formError.value = playerError
+      return
+    }
+  }
+  formStep.value = next
 }
 
 function closeConfirm() {
@@ -357,9 +384,14 @@ function toggleDay(day: string) {
   }
 }
 
+function filledPlayers() {
+  return form.players.filter((player) => player.guestName.trim() || player.guestMobile.trim())
+}
+
 function validatePlayers(): string | null {
-  if (form.players.length > form.capacity) return t('owner.packagesPage.playersOverCapacity')
-  for (const player of form.players) {
+  const players = filledPlayers()
+  if (players.length > form.capacity) return t('owner.packagesPage.playersOverCapacity')
+  for (const player of players) {
     if (!player.guestName.trim()) return t('owner.packagesPage.playerNameRequired')
     if (!player.guestMobile.trim()) return t('owner.packagesPage.playerMobileRequired')
   }
@@ -430,7 +462,7 @@ async function confirmPublish() {
         days: form.days,
         dayTimes: form.dayTimes,
         comment: form.comment || undefined,
-        players: form.players.map((p: PlayerFormRow) => {
+        players: filledPlayers().map((p: PlayerFormRow) => {
           const rawPrice = p.price as number | string | null | undefined
           const priceBlank = rawPrice === null
             || rawPrice === undefined
@@ -662,13 +694,25 @@ const selectedCoach = computed(() => {
 
     <AppModal
       :open="showForm"
-      patterned
+      popup-redesign
+      redesign-wide
+      redesign-tall
       sheet
       :title="t('owner.packagesPage.createTitle')"
+      :subtitle="t('owner.packagesPage.stepOf', { step: formatNumber(formStep), total: formatNumber(3) })"
+      :show-back="formStep > 1"
       max-width-class="canva-phone-shell"
+      @back="formStep -= 1"
       @close="closeForm"
     >
       <div class="space-y-3 px-1 pb-2 text-start">
+        <div class="popup-redesign-steps" aria-hidden="true">
+          <i :class="{ on: formStep >= 1 }" />
+          <i :class="{ on: formStep >= 2 }" />
+          <i :class="{ on: formStep >= 3 }" />
+        </div>
+
+        <template v-if="formStep === 1">
         <AppFormField :label="t('owner.packagesPage.title')">
           <input v-model="form.title" type="text" class="canva-input w-full" >
         </AppFormField>
@@ -678,50 +722,50 @@ const selectedCoach = computed(() => {
             <option v-for="court in courts" :key="court.id" :value="court.id">{{ courtLabel(court) }}</option>
           </select>
         </AppFormField>
-        <OwnerPackageSectionHeading
-          :title="t('owner.packagesPage.pricingSection')"
-          :hint="t('owner.packagesPage.pricingSectionHint')"
-        />
         <div class="grid grid-cols-2 gap-2">
           <AppFormField :label="t('owner.packagesPage.capacity')" numeric>
-            <input v-model.number="form.capacity" type="number" min="1" class="canva-input w-full" >
+            <AppNumericInput
+              :model-value="form.capacity"
+              persian
+              :min="1"
+              @update:model-value="form.capacity = $event ?? 1"
+            />
           </AppFormField>
           <AppFormField :label="t('owner.packagesPage.courtFeePerSession')" numeric>
-            <input v-model.number="form.courtFee" type="number" min="0" class="canva-input w-full" >
+            <AppNumericInput
+              :model-value="form.courtFee"
+              persian
+              grouped
+              :min="0"
+              @update:model-value="form.courtFee = $event ?? 0"
+            />
           </AppFormField>
         </div>
-        <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.courtPricePrefill') }}</p>
-        <AppFormField :label="t('owner.packagesPage.clubProfitPerSession')" numeric>
-          <input v-model.number="form.clubProfit" type="number" min="0" class="canva-input w-full" >
-          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.clubProfitHint') }}</p>
-        </AppFormField>
-        <AppFormField :label="t('owner.packagesPage.discountCourtOnly')" numeric>
-          <input v-model.number="form.discount" type="number" min="0" :max="form.courtFee || undefined" class="canva-input w-full" >
-          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.discountCourtOnlyHint') }}</p>
-        </AppFormField>
-        <OwnerPackageEconomicsSummary
-          v-if="previewSessionCount > 0 || form.courtFee > 0"
-          :pricing="pricingFields"
-          :session-count="previewSessionCount"
-          :capacity="form.capacity"
-          :enrolled-revenue="enrolledRevenue"
-        />
         <AppFormField :label="t('owner.packagesPage.dateRange')" required>
+          <div class="popup-redesign-daterange">
+            <button type="button" data-package-date-start @click="dateRangeOpen = true">
+              {{ form.startDate ? formatDate(form.startDate) : t('owner.packagesPage.startDate') }}
+            </button>
+            <button type="button" data-package-date-end @click="dateRangeOpen = true">
+              {{ form.finishDate ? formatDate(form.finishDate) : t('owner.packagesPage.finishDate') }}
+            </button>
+          </div>
           <AppDateRangeInput
+            v-if="dateRangeOpen"
             v-model:start="form.startDate"
             v-model:end="form.finishDate"
+            hide-label
           />
         </AppFormField>
         <div>
           <p class="mb-1 text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.weekdays') }}</p>
-          <div class="flex flex-wrap gap-1">
+          <div class="popup-redesign-wd">
             <button
               v-for="day in IRAN_WEEKDAY_ORDER"
               :key="day"
               type="button"
-              class="px-2 py-1 text-xs font-bold"
-              style="border-radius: var(--sz-canva-radius);"
-              :class="form.days.includes(day) ? 'bg-brand-primary text-white' : 'bg-brand-gray-100 text-brand-navy'"
+              class="popup-redesign-wd-day"
+              :class="form.days.includes(day) ? 'is-on' : ''"
               @click="toggleDay(day)"
             >
               {{ t(`owner.weekdaysShort.${day}`) }}
@@ -729,46 +773,23 @@ const selectedCoach = computed(() => {
           </div>
         </div>
         <OwnerDayTimeSchedules
+          v-if="form.days.length"
           v-model:day-times="form.dayTimes"
           :days="form.days"
           :options="packageTimeOptions"
           compact
         />
 
-        <div class="space-y-2 border-t border-brand-gray-100 pt-3">
-          <div class="flex items-center justify-between gap-2">
-            <OwnerPackageSectionHeading :title="t('owner.packagesPage.coachesSection')" />
-            <button
-              v-if="!form.coach"
-              type="button"
-              class="text-xs font-bold text-[#c41e1e]"
-              @click="addCoach"
-            >
-              {{ t('owner.packagesPage.addCoach') }}
-            </button>
-          </div>
-          <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachesHint') }}</p>
-          <NuxtLink :to="localePath('/owner/coaches')" class="text-xs font-bold text-[#c41e1e]">
-            {{ t('owner.packagesPage.addUnlistedCoach') }}
-          </NuxtLink>
-          <div
-            v-if="form.coach"
-            class="space-y-2 border border-brand-gray-200 p-2"
-            style="border-radius: var(--sz-canva-radius);"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-bold text-brand-navy">{{ t('owner.packagesPage.coachN', { n: 1 }) }}</p>
-              <button type="button" class="text-xs font-bold text-brand-error" @click="removeCoach">
-                {{ t('owner.packagesPage.removeCoach') }}
-              </button>
-            </div>
+        <div class="space-y-2">
+          <OwnerPackageSectionHeading :title="t('owner.packagesPage.coachesSection')" />
+          <div v-if="form.coach" class="space-y-2">
             <AppFormField :label="t('owner.packagesPage.coach')">
               <select
                 v-model="form.coach.coachId"
                 class="canva-input w-full"
                 :disabled="coachesPending"
               >
-                <option disabled value="">{{ t('owner.packagesPage.coachPlaceholder') }}</option>
+                <option value="">{{ t('owner.packagesPage.coachPick') }}</option>
                 <option
                   v-for="coach in coaches"
                   :key="coach.id"
@@ -787,14 +808,19 @@ const selectedCoach = computed(() => {
                 {{ t('owner.packagesPage.coachEmpty') }}
               </p>
             </AppFormField>
-            <AppFormField :label="t('owner.packagesPage.coachFeePerSession')" numeric>
-              <input v-model.number="form.coach.coachFee" type="number" min="0" class="canva-input w-full" >
-              <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.coachFeeHint') }}</p>
+            <AppFormField :label="t('owner.packagesPage.coachFeeShort')" numeric>
+              <AppNumericInput
+                :model-value="form.coach.coachFee"
+                persian
+                grouped
+                :min="0"
+                @update:model-value="form.coach && (form.coach.coachFee = $event ?? 0)"
+              />
             </AppFormField>
           </div>
         </div>
 
-        <div class="space-y-2 border-t border-brand-gray-100 pt-3">
+        <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <OwnerPackageSectionHeading :title="t('owner.packagesPage.players')" />
             <button
@@ -819,20 +845,22 @@ const selectedCoach = computed(() => {
                 {{ t('owner.packagesPage.removePlayer') }}
               </button>
             </div>
-            <AppFormField :label="t('owner.guestName')">
-              <input v-model="player.guestName" type="text" class="canva-input w-full" >
-            </AppFormField>
-            <AppFormField :label="t('owner.guestMobile')">
-              <input v-model="player.guestMobile" type="tel" inputmode="tel" dir="ltr" class="canva-input w-full" >
-            </AppFormField>
+            <div class="popup-redesign-player-fields">
+              <AppFormField :label="t('owner.guestName')">
+                <input v-model="player.guestName" type="text" class="canva-input w-full" >
+              </AppFormField>
+              <AppFormField :label="t('owner.guestMobile')">
+                <input v-model="player.guestMobile" type="tel" inputmode="tel" dir="ltr" class="canva-input w-full" placeholder="۰۹xxxxxxxxx" >
+              </AppFormField>
+            </div>
             <AppFormField :label="t('owner.packagesPage.seatPrice')" numeric>
-              <input
-                v-model.number="player.price"
-                type="number"
-                min="0"
-                class="canva-input w-full"
-                :placeholder="String(listPrice)"
-              >
+              <AppNumericInput
+                :model-value="player.price"
+                persian
+                grouped
+                :min="0"
+                @update:model-value="player.price = $event"
+              />
             </AppFormField>
             <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.seatKind') }}</p>
             <div class="grid grid-cols-2 gap-2">
@@ -892,19 +920,77 @@ const selectedCoach = computed(() => {
             </div>
           </div>
         </div>
+        </template>
+
+        <template v-else-if="formStep === 2">
+        <OwnerPackageSectionHeading
+          :title="t('owner.packagesPage.pricingSection')"
+          :hint="t('owner.packagesPage.pricingSectionHint')"
+        />
+        <AppFormField :label="t('owner.packagesPage.clubProfitPerSession')" numeric>
+          <AppNumericInput
+            :model-value="form.clubProfit"
+            persian
+            :min="0"
+            @update:model-value="form.clubProfit = $event ?? 0"
+          />
+          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.clubProfitHint') }}</p>
+        </AppFormField>
+        <AppFormField :label="t('owner.packagesPage.discountCourtOnly')" numeric>
+          <AppNumericInput
+            :model-value="form.discount"
+            persian
+            :min="0"
+            :max="form.courtFee || undefined"
+            @update:model-value="form.discount = $event ?? 0"
+          />
+          <p class="mt-1 text-xs text-brand-gray-600">{{ t('owner.packagesPage.discountCourtOnlyHint') }}</p>
+        </AppFormField>
+        <OwnerPackageEconomicsSummary
+          v-if="previewSessionCount > 0 || form.courtFee > 0"
+          :pricing="pricingFields"
+          :session-count="previewSessionCount"
+          :capacity="form.capacity"
+          :enrolled-revenue="enrolledRevenue"
+        />
+        </template>
+
+        <template v-else>
+        <div class="space-y-3 text-start">
+          <p class="text-sm font-bold text-brand-navy">{{ form.title || t('owner.packagesPage.createTitle') }}</p>
+          <p class="text-xs text-brand-gray-600">{{ t('owner.packagesPage.players') }}: {{ formatNumber(filledPlayers().length) }}</p>
+          <OwnerPackageEconomicsSummary
+            v-if="previewSessionCount > 0 || form.courtFee > 0"
+            :pricing="pricingFields"
+            :session-count="previewSessionCount"
+            :capacity="form.capacity"
+            :enrolled-revenue="enrolledRevenue"
+          />
+        </div>
+        </template>
 
         <p v-if="formError" class="text-sm text-brand-error">{{ formError }}</p>
+      </div>
+      <template #footer>
         <button
+          v-if="formStep < 3"
           type="button"
           class="canva-cta inline-flex w-full items-center justify-center px-4 py-3 text-sm font-bold"
-          style="border-radius: var(--sz-canva-radius);"
+          @click="goPackageStep(formStep + 1)"
+        >
+          {{ t('owner.packagesPage.continue') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="canva-cta inline-flex w-full items-center justify-center px-4 py-3 text-sm font-bold"
           :disabled="previewing"
           :aria-busy="previewing"
           @click="runPreview"
         >
           {{ previewing ? t('owner.packagesPage.previewing') : t('owner.packagesPage.previewConfirm') }}
         </button>
-      </div>
+      </template>
     </AppModal>
 
     <AppModal
@@ -937,8 +1023,8 @@ const selectedCoach = computed(() => {
           <li>{{ t('owner.packagesPage.sessionCount', { count: preview?.sessionCount || 0 }) }}</li>
         </ul>
 
-        <ul v-if="form.players.length" class="space-y-1 border border-brand-gray-200 p-2 text-xs text-brand-gray-700">
-          <li v-for="(player, index) in form.players" :key="index">
+        <ul v-if="filledPlayers().length" class="space-y-1 border border-brand-gray-200 p-2 text-xs text-brand-gray-700">
+          <li v-for="(player, index) in filledPlayers()" :key="index">
             {{ player.guestName }}
             · {{ seatKindLabel(player.seatKind) }}
             · {{ formatCurrency(playerSeatPrice(player)) }}

@@ -18,6 +18,22 @@ PDF: `design-reference/Inboxs-HTML-fidelity-3col-2026-10-27-v3.pdf` (BRANCH | So
 | owner-* (calendar, finance, settings, crm, equipment, discount, support, staff) | PASS (visual) | Live needs a login. The calendar has no local bookings, so the SoT side booking panel isn't shown (data). |
 | coach, admin, pay-link, confirm | ENV / SKIPPED | Not shot: these routes need a coach or admin role, or a payment write. |
 
+## Product — public booking usability (2026-12-28)
+
+| screen | region | change | status |
+|--------|--------|--------|--------|
+| clubs / home | search and recommendations | Name, city and date filters, removable filter chips, prices and free-session counts. | kept-product |
+| club | booking and information | Compact weekly date selector with monthly calendar toggle, contact details near the title, formatted court rules, payment and cancellation information. | kept-product |
+| club | list-only layout | Two-column desktop layout when there is no booking panel. | kept-product |
+| home | club and coach cards | Dark text on a solid background below the photos for consistent readability. | kept-product |
+| coaches / competitions | cards and empty states | Coach prices, sports and availability; explanatory empty states with next actions. | kept-product |
+
+## Product — online booking filter (2026-12-28)
+
+| screen | region | change | status |
+|--------|--------|--------|--------|
+| clubs / city-sport hubs | club list | Filter for clubs with online booking and a notice when the current results have none. | kept-product |
+
 ## Product — role chat (2026-12-21)
 
 | screen | region | change | status |

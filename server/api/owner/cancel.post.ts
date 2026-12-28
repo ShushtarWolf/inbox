@@ -17,7 +17,7 @@ import {
   finalizeSeasonBookingIfNoActiveSessions,
   loadOwnerSeriesBookings,
 } from '../../utils/ownerSeriesCancel'
-import { activeSlotBooking } from '../../utils/reservations'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import {
   bookingLooksLikeSeriesPayment,
   cancelSeriesSessionWithSlot,
@@ -38,19 +38,21 @@ export default defineEventHandler(async (event) => {
   const slot = await prisma.slot.findFirst({
     where: { id: body.slotId, court: { clubId: club.id } },
     include: {
-      booking: {
+      bookings: {
+        where: { status: { not: 'CANCELLED' } },
         include: {
           payment: true,
           user: true,
           events: { where: { type: 'CREATED' }, select: { metadataJson: true }, take: 8 },
         },
+        take: 1,
       },
       court: true,
     },
   })
   if (!slot) throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
-  const booking = activeSlotBooking(slot.booking)
+  const booking = slotActiveBooking(slot)
   if (body.scope === 'series' && booking) {
     const series = await loadOwnerSeriesBookings(club.id, booking.id)
     if (series.length) {

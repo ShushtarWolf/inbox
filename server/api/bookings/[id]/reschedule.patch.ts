@@ -1,6 +1,4 @@
-import { canManageReservation, assertSlotBookable } from '../../../utils/reservations'
-import { deleteStaleCancelledBooking } from '../../../utils/staleBooking'
-
+import { assertSlotBookable, canManageReservation, isSlotOpenForOccupancy } from '../../../utils/reservations'
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const id = getRouterParam(event, 'id')
@@ -21,10 +19,9 @@ export default defineEventHandler(async (event) => {
 
   const targetSlot = await prisma.slot.findUnique({
     where: { id: body.slotId },
-    include: { booking: true, court: { include: { club: true } } },
+    include: { bookings: true, court: { include: { club: true } } },
   })
-  const staleCancelledBooking = targetSlot?.displayStatus === 'FREE' && targetSlot.booking?.status === 'CANCELLED' ? targetSlot.booking : null
-  if (!targetSlot || targetSlot.displayStatus !== 'FREE' || (targetSlot.booking && !staleCancelledBooking)) {
+  if (!targetSlot || !isSlotOpenForOccupancy(targetSlot.displayStatus, targetSlot)) {
     throw createError({ statusCode: 409, statusMessage: 'Target slot is not available' })
   }
   if (targetSlot.court.club.id !== booking.slot.court.club.id) {
@@ -38,9 +35,6 @@ export default defineEventHandler(async (event) => {
   }
 
   await prisma.$transaction(async (tx) => {
-    if (staleCancelledBooking) {
-      await deleteStaleCancelledBooking(tx, staleCancelledBooking.id)
-    }
     // Claim target atomically (same pattern as court.create) so parallel reschedule/book cannot both win.
     const claimed = await tx.slot.updateMany({
       where: { id: targetSlot.id, displayStatus: 'FREE' },

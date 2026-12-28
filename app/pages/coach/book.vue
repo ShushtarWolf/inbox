@@ -748,11 +748,12 @@ async function startTopUp() {
         <div v-else class="venus-form-stack">
           <section class="canva-panel cb-dates space-y-3">
             <AppFormField :label="$t('coach.book.club')">
-              <select v-model="clubId" class="neo-select">
-                <option v-for="club in clubs" :key="club.id" :value="club.id">
-                  {{ formatFaDigits(club.nameFa) }} — {{ formatFaDigits(club.city) }}
-                </option>
-              </select>
+              <AppCoachClubCombobox
+                v-model="clubId"
+                input-id="coach-book-club"
+                :clubs="clubs"
+                :no-results-label="$t('coach.book.clubSearchNoResults')"
+              />
             </AppFormField>
 
             <AppDateInput v-model="date" :label="$t('common.date')" />

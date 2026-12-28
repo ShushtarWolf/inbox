@@ -11,6 +11,7 @@ import { isSlotStartInPast } from '#shared/localDate.ts'
 import { applyBlockSlotIds, applyUnblockSlotIds } from './blockWeekly'
 import { hourFromTime } from './seasonSlots'
 import { ensureSlotsForDate, formatHour } from './slots'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { prisma } from './prisma'
 
 export type SeasonBlockPreviewResult = {
@@ -77,7 +78,7 @@ export async function previewSeasonBlock(opts: {
     await ensureSlotsForDate(opts.clubId, date)
     const existing = await prisma.slot.findFirst({
       where: { courtId: court.id, date, startTime, displayStatus: { not: 'CANCELLED' } },
-      include: { booking: true },
+      include: { bookings: true },
     })
     if (!existing) {
       conflicts.push({ date, startTime, courtId: court.id, reason: 'MISSING' })
@@ -86,8 +87,8 @@ export async function previewSeasonBlock(opts: {
 
     const verdict = classifyBlockCandidate({
       displayStatus: existing.displayStatus,
-      bookingSource: existing.booking?.source,
-      bookingStatus: existing.booking?.status,
+      bookingSource: slotActiveBooking(existing)?.source,
+      bookingStatus: slotActiveBooking(existing)?.status,
     })
     if (verdict !== 'BLOCKABLE') {
       conflicts.push({ date, startTime, courtId: court.id, slotId: existing.id, reason: 'OCCUPIED' })
@@ -200,7 +201,7 @@ export async function previewSeasonUnblock(opts: {
     await ensureSlotsForDate(opts.clubId, date)
     const existing = await prisma.slot.findFirst({
       where: { courtId: court.id, date, startTime, displayStatus: { not: 'CANCELLED' } },
-      include: { booking: true },
+      include: { bookings: true },
     })
     if (!existing) {
       conflicts.push({ date, startTime, courtId: court.id, reason: 'MISSING' })
@@ -209,8 +210,8 @@ export async function previewSeasonUnblock(opts: {
 
     const verdict = classifyUnblockCandidate({
       displayStatus: existing.displayStatus,
-      bookingSource: existing.booking?.source,
-      bookingStatus: existing.booking?.status,
+      bookingSource: slotActiveBooking(existing)?.source,
+      bookingStatus: slotActiveBooking(existing)?.status,
     })
     if (verdict === 'UNBLOCKABLE') {
       willUnblock.push({ date, startTime, courtId: court.id, slotId: existing.id })

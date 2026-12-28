@@ -355,6 +355,11 @@ const costLines = computed(() => {
         label: t('booking.confirmLineSlotCourtDate', { date: heading, court: slot.courtLabel, time }),
         amount,
       })
+    } else if (slot.courtLabel && props.slots.length === 1) {
+      lines.push({
+        label: t('booking.costCourtLine'),
+        amount,
+      })
     } else if (slot.courtLabel) {
       lines.push({
         label: t('booking.confirmLineSlotCourt', { court: slot.courtLabel, time }),
@@ -460,11 +465,6 @@ const walletCtaLabel = computed(() => {
 const slotCourtIds = computed(() =>
   uniqueOrdered(props.slots.map((s) => s.courtId).filter((id): id is string => Boolean(id))),
 )
-const metaLine = computed(() => {
-  const parts = [props.locationLine, props.sportLabel].filter(Boolean)
-  return parts.join(' | ')
-})
-
 watch(done, (isDone) => {
   if (isDone) emit('success')
 })
@@ -765,26 +765,14 @@ async function submit(preferWallet = false) {
   <AppModal
     :open="open"
     sheet
-    patterned
+    popup-redesign
+    redesign-tall
+    :title="done ? successTitle : t('booking.confirmFinalTitle')"
+    :subtitle="clubName"
     max-width-class="max-w-[440px]"
     @close="close"
   >
     <div class="canva-confirm-book flex min-h-0 flex-1 flex-col overflow-hidden">
-      <!-- LOCKED #5: logo RIGHT / close LEFT (RTL flex order) -->
-      <div class="canva-auth-header shrink-0">
-        <NuxtLink
-          :to="localePath('/')"
-          class="inline-flex"
-          :aria-label="t('brand.name')"
-          @click="close"
-        >
-          <InboxBrandLockup height-class="h-7" />
-        </NuxtLink>
-        <button type="button" class="inline-flex items-center gap-1 text-xs font-bold text-brand-gray-600" @click="close">
-          <AppIcon name="close" size="sm" />
-          {{ t('common.close') }}
-        </button>
-      </div>
 
       <div class="canva-auth-body min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-[22px] pb-4 pt-1">
         <template v-if="done">
@@ -805,20 +793,6 @@ async function submit(preferWallet = false) {
         </template>
 
         <template v-else>
-          <!-- HTML .mxdh: title + club small (not green/red Canva leftover) -->
-          <div class="border-b border-brand-gray-200 pb-3 text-start">
-            <p class="canva-confirm-book-title">{{ t('booking.confirmFinalTitle') }}</p>
-            <span class="canva-confirm-book-club">{{ clubName }}</span>
-            <p v-if="metaLine || (ratingDisplay && ratingDisplay !== '—')" class="mt-1 flex flex-wrap items-center justify-start gap-1 text-xs text-brand-gray-600">
-              <span v-if="metaLine">{{ metaLine }}</span>
-              <template v-if="ratingDisplay && ratingDisplay !== '—'">
-                <span v-if="metaLine">|</span>
-                <span class="tabular-nums text-brand-navy">{{ ratingDisplay }}</span>
-                <span class="canva-court-card-star text-amber-400" aria-hidden="true">★</span>
-              </template>
-            </p>
-          </div>
-
           <p
             v-for="(notice, index) in (audienceNotices || [])"
             :key="index"
@@ -828,27 +802,24 @@ async function submit(preferWallet = false) {
             {{ notice }}
           </p>
 
-          <div class="space-y-3 text-start">
-            <div v-for="group in slotDateGroups" :key="group.date">
-              <p class="canva-confirm-book-date">{{ group.heading }}</p>
-              <ul class="mt-2 space-y-2">
-                <li
-                  v-for="row in group.rows"
-                  :key="row.id"
-                  class="canva-confirm-book-slot-row"
-                >
-                  <span
-                    v-if="row.label"
-                    class="canva-confirm-book-slot-court"
-                  >
-                    <span class="canva-confirm-book-dot" aria-hidden="true" />
-                    {{ row.label }}
-                  </span>
-                  <span class="canva-confirm-book-time">
-                    <bdi dir="ltr">{{ formatTimeLabel(row.startTime) }}</bdi>
-                  </span>
-                </li>
-              </ul>
+          <div class="text-start">
+            <div
+              v-for="group in slotDateGroups"
+              :key="group.date"
+            >
+              <div
+                v-for="row in group.rows"
+                :key="row.id"
+                class="popup-redesign-slotrow canva-confirm-book-slot-row"
+              >
+                <span>
+                  <b>{{ group.heading }}</b>
+                  <template v-if="row.label"> · {{ row.label }}</template>
+                </span>
+                <b class="canva-confirm-book-time tabular-nums">
+                  <bdi dir="ltr">{{ formatTimeLabel(row.startTime) }}</bdi>
+                </b>
+              </div>
             </div>
           </div>
 
@@ -856,15 +827,15 @@ async function submit(preferWallet = false) {
             {{ t('booking.equipmentMultiDayHint') }}
           </div>
 
-          <div v-if="canOfferWeekly" class="space-y-2 rounded-[2px] border border-brand-gray-200 p-3 text-start">
-            <label class="flex cursor-pointer items-start gap-2">
+          <div v-if="canOfferWeekly" class="space-y-2 text-start">
+            <label class="popup-redesign-switch">
+              <span>{{ t('booking.seasonWeeklyToggle') }}</span>
               <input
                 v-model="weeklyRepeat"
                 type="checkbox"
-                class="mt-0.5 h-4 w-4 shrink-0 accent-brand-primary"
+                class="popup-redesign-switch-input"
                 :disabled="payBusy"
               >
-              <span class="text-sm font-bold text-brand-navy">{{ t('booking.seasonWeeklyToggle') }}</span>
             </label>
             <template v-if="weeklyRepeat">
               <AppFormField :label="t('booking.seasonFinishLabel')" required>
@@ -1129,43 +1100,45 @@ async function submit(preferWallet = false) {
         </template>
       </div>
 
-      <div class="canva-confirm-book-footer shrink-0 space-y-2 px-[22px]">
-        <template v-if="done">
-          <NuxtLink
-            :to="localePath('/athlete/bookings')"
-            class="canva-cta canva-confirm-book-cta w-full"
-            @click="close"
-          >
-            {{ t('booking.viewBookings') }}
-          </NuxtLink>
-          <NuxtLink :to="localePath('/')" class="canva-gate-btn-secondary canva-confirm-book-cta w-full text-center" @click="close">
-            {{ t('booking.successBackHome') }}
-          </NuxtLink>
-        </template>
-        <template v-else>
-          <button
-            type="button"
-            class="canva-cta canva-confirm-book-cta w-full"
-            :class="{ 'canva-cta-busy': payBusy }"
-            :disabled="!slots.length || seasonSubmitBlocked"
-            :aria-busy="payBusy"
-            @click="submit(false)"
-          >
-            {{ payCtaLabel }}
-          </button>
-          <button
-            v-if="showWalletCta"
-            type="button"
-            class="canva-confirm-book-wallet"
-            :class="{ 'canva-cta-busy': payBusy }"
-            :disabled="!slots.length || seasonSubmitBlocked"
-            :aria-busy="payBusy"
-            @click="submit(true)"
-          >
-            {{ walletCtaLabel }}
-          </button>
-        </template>
-      </div>
     </div>
+    <template #footer>
+      <div class="canva-confirm-book-footer flex w-full flex-col gap-2">
+      <template v-if="done">
+        <NuxtLink
+          :to="localePath('/athlete/bookings')"
+          class="canva-cta canva-confirm-book-cta w-full"
+          @click="close"
+        >
+          {{ t('booking.viewBookings') }}
+        </NuxtLink>
+        <NuxtLink :to="localePath('/')" class="canva-gate-btn-secondary canva-confirm-book-cta w-full text-center" @click="close">
+          {{ t('booking.successBackHome') }}
+        </NuxtLink>
+      </template>
+      <template v-else>
+        <button
+          type="button"
+          class="canva-cta canva-confirm-book-cta w-full"
+          :class="{ 'canva-cta-busy': payBusy }"
+          :disabled="!slots.length || seasonSubmitBlocked"
+          :aria-busy="payBusy"
+          @click="submit(false)"
+        >
+          {{ payCtaLabel }}
+        </button>
+        <button
+          v-if="showWalletCta"
+          type="button"
+          class="canva-gate-btn-secondary"
+          :class="{ 'canva-cta-busy': payBusy }"
+          :disabled="!slots.length || seasonSubmitBlocked"
+          :aria-busy="payBusy"
+          @click="submit(true)"
+        >
+          {{ walletCtaLabel }}
+        </button>
+      </template>
+      </div>
+    </template>
   </AppModal>
 </template>

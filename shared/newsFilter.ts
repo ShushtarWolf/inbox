@@ -1,5 +1,7 @@
 import {
   detectNewsSport,
+  otherNewsSport,
+  OTHER_RACKET_SPORT_RE,
   isBlockedNewsUrl,
   looksPersian,
   mentionsRacketSport,
@@ -27,7 +29,9 @@ export function prepareNewsItem(source: NewsSource, item: NewsFeedItem, now = ne
   if (isBlockedNewsUrl(item.url) || isBlockedNewsUrl(source.feedUrl)) return null
   const haystack = `${item.title} ${item.summary}`
   if (BOOKING_CTA_RE.test(haystack)) return null
-  if (/تنیس روی میز|پینگ[\s\u200c-]?پنگ|table tennis/i.test(haystack) && !/پدل|padel/i.test(haystack)) return null
+  const titleOther = otherNewsSport(item.title)
+  if ((titleOther && !/پدل|padel|تنیس|tennis/i.test(item.title.replace(OTHER_RACKET_SPORT_RE, ' ')))
+    || (otherNewsSport(haystack) && !/پدل|padel/i.test(haystack))) return null
   if (source.requireKeyword && !mentionsRacketSport(haystack)) return null
   if (!source.requireKeyword && source.sportHint !== 'both' && !mentionsRacketSport(haystack) && !mentionsRacketSport(source.name)) {
     // Dedicated feeds can omit the sport word in a headline; keep them unless the item is clearly unrelated.

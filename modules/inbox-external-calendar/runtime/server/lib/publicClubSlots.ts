@@ -2,6 +2,7 @@ import { isDateBeyondBookingHorizon } from '#shared/bookingHorizon.ts'
 import { isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
 import { isListOnlyClubHiddenFromPublic } from '#shared/listOnlyClub.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 
 export async function loadPublicClubSlots(
   clubId: string,
@@ -26,7 +27,7 @@ export async function loadPublicClubSlots(
       startTime: true,
       endTime: true,
       displayStatus: true,
-      booking: { select: { status: true } },
+      bookings: { select: { status: true } },
     },
     orderBy: [{ courtId: 'asc' }, { startTime: 'asc' }],
   })
@@ -37,7 +38,7 @@ export async function loadPublicClubSlots(
       courtId: slot.courtId,
       startTime: slot.startTime,
       endTime: slot.endTime,
-      displayStatus: slot.booking?.status === 'CANCELLED' ? 'FREE' : slot.displayStatus,
+      displayStatus: slotActiveBooking(slot) ? slot.displayStatus : 'FREE',
     }))
     .filter((slot) => !isSlotStartInPast(date, slot.startTime))
 }

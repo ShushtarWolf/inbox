@@ -3,7 +3,7 @@
 import { athleteListPrice, parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
 import { filterBookingsByTime } from '#shared/bookingTimeFilter.ts'
 import { sortBookingHistoryItems } from '#shared/bookingHistorySort.ts'
-import { PERSIAN_MONTHS, isoToJalaali, jalaaliDaysInMonth, jalaaliToIso } from '#shared/jalali.ts'
+import { PERSIAN_MONTHS, isoToJalaali, jalaaliDaysInMonth, jalaaliToIso, toPersianDigits } from '#shared/jalali.ts'
 import { canCancelReservation } from '#shared/cancelPolicy.ts'
 import { athleteCancelConfirmKey, athleteCancelErrorNoticeKey, athleteCancelNoticeKey, isCashPaidBooking } from '#shared/cancelNotice.ts'
 import { canManageReservation } from '#shared/localDate.ts'
@@ -39,6 +39,7 @@ interface CourtBooking {
     id: string
     date: string
     startTime: string
+    endTime?: string
     price?: number
     court: {
       id: string
@@ -117,6 +118,7 @@ type HistoryItem = {
   phone: string
   timeLabel: string
   startTime: string
+  endTime?: string
   sessionTieBreaker: string
   price: number
   trackingCode: string
@@ -141,7 +143,7 @@ type HistoryItem = {
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { localizedField } = useLocalizedField()
-const { formatCurrency, formatTimeRange, formatTimeLabel, formatNumber, formatYear, formatIsoDate, formatFaDigits, formatWeekday, formatPhone } = useFormatters()
+const { formatCurrency, formatTimeRange, formatTimeLabel, formatNumber, formatYear, formatIsoDate, formatFaDigits, formatWeekday, formatDayNumber, formatMonth, formatPhone } = useFormatters()
 const { today } = useLocalDate()
 const { fetchErrorMessage } = useFetchError()
 const { pilotNoCoach, packagesEnabled } = usePilotFlags()
@@ -187,6 +189,17 @@ const rescheduleTarget = ref<CourtBooking | null>(null)
 const rescheduleDate = ref(today())
 const rescheduleSlotId = ref('')
 const reschedulePending = ref(false)
+const rescheduleDayChips = computed(() => {
+  const start = today()
+  const [year, month, day] = start.split('-').map(Number)
+  const base = Date.UTC(year!, month! - 1, day!)
+  const days: string[] = []
+  for (let i = 0; i < 7; i++) {
+    days.push(new Date(base + i * 86400000).toISOString().slice(0, 10))
+  }
+  if (rescheduleDate.value && !days.includes(rescheduleDate.value)) days.push(rescheduleDate.value)
+  return days
+})
 type DisplayStatus = AthleteHistoryDisplayStatus
 type StatusFilter = 'all' | 'unpaid' | 'paid' | 'cancelled'
 type TimeFilter = 'upcoming' | 'past' | 'all'
@@ -327,6 +340,7 @@ watch(
 const { data: replacementSlots, refresh: refreshSlots } = await useAuthedFetch<Array<{
   id: string
   startTime: string
+  endTime?: string
   court: { nameFa?: string; nameEn?: string }
 }>>('/api/slots/available', {
   query: computed(() => ({
@@ -608,6 +622,7 @@ const historyItems = computed((): HistoryItem[] => {
       phone: b.slot.court.club.phone || '',
       timeLabel: formatTimeLabel(b.slot.startTime),
       startTime: b.slot.startTime,
+      endTime: b.slot.endTime,
       sessionTieBreaker: courtName,
       price: athleteListPrice({
         meta: parseSeriesPaymentMeta(b.payment?.metadataJson),
@@ -1032,6 +1047,12 @@ function canRebook(item: HistoryItem) {
   return item.status === 'CANCELLED' || historyStatus(item) === 'done'
 }
 
+function formatDetailDate(iso: string) {
+  const j = isoToJalaali(iso)
+  const pad = (n: number) => toPersianDigits(String(n).padStart(2, '0'))
+  return `${formatYear(j.jy)}/${pad(j.jm)}/${pad(j.jd)} · ${formatWeekday(iso, 'long')}`
+}
+
 function dateLine(item: HistoryItem) {
   if (!item.timeLabel) return formatIsoDate(item.date)
   return `${formatIsoDate(item.date)} · ${t('athlete.historyAtTime')} ${item.timeLabel}`
@@ -1281,24 +1302,23 @@ function dateLine(item: HistoryItem) {
 
     <AppModal
       :open="Boolean(detailItem)"
-      patterned
+      popup-redesign
       sheet
-      close-icon
       max-width-class="canva-phone-shell max-w-sm"
       :title="detailItem?.title || ''"
+      :subtitle="t('athlete.upcomingCta')"
       @close="closeDetail"
     >
       <div v-if="detailItem" class="canva-auth-body space-y-3 px-5 pb-[max(1.5rem,var(--sz-safe-bottom))] pt-2">
-        <div v-if="detailItem.address || detailItem.phone" class="canva-history-sh-club">
-          <b>{{ t('athlete.historyClubInfo') }}</b>
-          <p v-if="detailItem.address">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z" /><circle cx="12" cy="10" r="2.6" /></svg>
-            <span>{{ formatFaDigits(detailItem.address) }}</span>
-          </p>
-          <p v-if="detailItem.phone">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" /></svg>
-            <a :href="`tel:${detailItem.phone}`"><bdi dir="ltr" class="tabular-nums">{{ formatPhone(detailItem.phone) }}</bdi></a>
-          </p>
+        <div v-if="detailItem.address || detailItem.phone" class="canva-history-sh-club popup-redesign-summary">
+          <div class="popup-redesign-summary-tx">
+            <b>{{ t('athlete.historyClubInfo') }}</b>
+            <small>
+              <span v-if="detailItem.address">{{ formatFaDigits(detailItem.address) }}</span>
+              <template v-if="detailItem.address && detailItem.phone"> · </template>
+              <a v-if="detailItem.phone" :href="`tel:${detailItem.phone}`"><bdi dir="ltr" class="tabular-nums">{{ formatPhone(detailItem.phone) }}</bdi></a>
+            </small>
+          </div>
         </div>
 
         <div class="canva-history-sh-rows">
@@ -1312,11 +1332,11 @@ function dateLine(item: HistoryItem) {
           </div>
           <div class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowDate') }}</span>
-            <b>{{ formatIsoDate(detailItem.date) }} · {{ formatWeekday(detailItem.date, 'long') }}</b>
+            <b>{{ formatDetailDate(detailItem.date) }}</b>
           </div>
           <div class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowTime') }}</span>
-            <b class="tabular-nums">{{ detailItem.timeLabel }}</b>
+            <b class="tabular-nums"><bdi dir="ltr">{{ detailItem.endTime ? formatTimeRange(detailItem.startTime, detailItem.endTime) : detailItem.timeLabel }}</bdi></b>
           </div>
           <div v-if="detailItem.equipmentLines.length || detailItem.seasonLabel" class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowExtras') }}</span>
@@ -1376,24 +1396,27 @@ function dateLine(item: HistoryItem) {
         <p v-if="actionError" class="canva-flash-error text-start text-xs">{{ actionError }}</p>
         <p v-if="chatStartError" class="canva-flash-error text-start text-xs">{{ chatStartError }}</p>
 
+        <p
+          v-if="confirmingCancel"
+          class="canva-history-sh-note canva-history-sh-note-warn"
+        >
+          {{ cancelConfirmText(detailItem) }}
+        </p>
+      </div>
+      <template v-if="detailItem" #footer>
         <template v-if="confirmingCancel">
-          <p class="canva-history-sh-note canva-history-sh-note-warn">
-            {{ cancelConfirmText(detailItem) }}
-          </p>
-          <div class="canva-history-sh-actions">
-            <button
-              type="button"
-              class="canva-gate-btn-primary"
-              :class="{ 'canva-cta-busy': cancelPending }"
-              :aria-busy="cancelPending"
-              @click="confirmCancel"
-            >{{ cancelPending ? t('common.loading') : t('booking.confirmYes') }}</button>
-            <button type="button" class="canva-gate-btn-secondary" :disabled="cancelPending" @click="confirmingCancel = false">
-              {{ t('booking.confirmNo') }}
-            </button>
-          </div>
+          <button
+            type="button"
+            class="canva-gate-btn-primary"
+            :class="{ 'canva-cta-busy': cancelPending }"
+            :aria-busy="cancelPending"
+            @click="confirmCancel"
+          >{{ cancelPending ? t('common.loading') : t('booking.confirmYes') }}</button>
+          <button type="button" class="canva-gate-btn-secondary" :disabled="cancelPending" @click="confirmingCancel = false">
+            {{ t('booking.confirmNo') }}
+          </button>
         </template>
-        <div v-else class="canva-history-sh-actions">
+        <template v-else>
           <button
             v-if="detailItem.status !== 'CANCELLED' && onlineEnabled && canPayOnline(detailItem.paymentStatus)"
             type="button"
@@ -1402,6 +1425,21 @@ function dateLine(item: HistoryItem) {
             :aria-busy="payingId === detailItem.id"
             @click="payBooking(detailItem)"
           >{{ payingId === detailItem.id ? t('booking.redirectingToGateway') : `${t('booking.payNow')} · ${formatCurrency(detailItem.price)}` }}</button>
+          <div class="popup-redesign-foot-row">
+            <button
+              v-if="canReschedule(detailItem)"
+              type="button"
+              class="canva-gate-btn-secondary"
+              @click="rescheduleFromDetail(detailItem)"
+            >{{ t('booking.reschedule') }}</button>
+            <button
+              v-if="detailItem.kind !== 'package' || (packagesEnabled && detailItem.status === 'CONFIRMED')"
+              type="button"
+              class="canva-gate-btn-secondary"
+              :disabled="chatStarting"
+              @click="openHistoryChat(detailItem)"
+            >{{ detailItem.kind === 'package' ? t('chat.classChat') : detailItem.kind === 'coach' ? t('chat.messageCoach') : t('chat.messageClub') }}</button>
+          </div>
           <button
             v-if="detailItem.status !== 'CANCELLED' && canCoverWithWallet(wallet?.balance, detailItem.price, detailItem.paymentStatus)"
             type="button"
@@ -1416,18 +1454,6 @@ function dateLine(item: HistoryItem) {
             :disabled="payingId === detailItem.id"
             @click="payBooking(detailItem, 'partial')"
           >{{ t('booking.payWithWalletAndGateway') }}</button>
-          <button
-            v-if="canReschedule(detailItem)"
-            type="button"
-            class="canva-gate-btn-secondary"
-            @click="rescheduleFromDetail(detailItem)"
-          >{{ t('booking.reschedule') }}</button>
-          <button
-            v-if="canCancel(detailItem)"
-            type="button"
-            class="canva-history-btn-outline"
-            @click="actionError = ''; confirmingCancel = true"
-          >{{ t('athlete.historyCancel') }}</button>
           <NuxtLink
             v-if="canRebook(detailItem)"
             :to="rebookTo(detailItem)"
@@ -1440,14 +1466,13 @@ function dateLine(item: HistoryItem) {
             @click="openReviewSheet(detailItem)"
           >{{ t('reviews.fromHistoryCta') }}</button>
           <button
-            v-if="detailItem.kind !== 'package' || (packagesEnabled && detailItem.status === 'CONFIRMED')"
+            v-if="canCancel(detailItem)"
             type="button"
-            class="canva-gate-btn-secondary"
-            :disabled="chatStarting"
-            @click="openHistoryChat(detailItem)"
-          >{{ detailItem.kind === 'package' ? t('chat.classChat') : detailItem.kind === 'coach' ? t('chat.messageCoach') : t('chat.messageClub') }}</button>
-        </div>
-      </div>
+            class="popup-redesign-btn-outline"
+            @click="actionError = ''; confirmingCancel = true"
+          >{{ t('athlete.historyCancel') }}</button>
+        </template>
+      </template>
     </AppModal>
 
     <ClubReviewSubmitSheet
@@ -1461,47 +1486,58 @@ function dateLine(item: HistoryItem) {
 
     <AppModal
       :open="Boolean(rescheduleTarget)"
-      patterned
+      popup-redesign
+      redesign-tall
       sheet
       max-width-class="canva-phone-shell max-w-sm"
-      :title="t('booking.reschedule')"
+      :title="t('booking.rescheduleTitle')"
       @close="closeReschedule"
     >
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div class="canva-auth-body min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-4 pt-2">
-          <AppDateInput v-model="rescheduleDate" :min-date="today()" />
-          <div class="space-y-2">
-            <button
-              v-for="slot in visibleReplacementSlots"
-              :key="slot.id"
-              type="button"
-              class="w-full border border-brand-gray-200 bg-white/95 px-3 py-3 text-start text-sm text-brand-navy"
-              :class="rescheduleSlotId === slot.id ? 'border-brand-primary bg-brand-primary-soft/50' : ''"
-              style="border-radius: var(--sz-canva-radius);"
-              @click="actionError = ''; rescheduleSlotId = slot.id"
-            >
-              {{ formatFaDigits(localizedField(slot.court, 'nameFa', 'nameEn')) }} · <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(slot.startTime) }}</bdi>
-            </button>
-            <p v-if="rescheduleEmptyMessage" class="text-sm text-brand-gray-600">
-              {{ rescheduleEmptyMessage }}
-            </p>
-          </div>
-        </div>
-        <div class="relative z-[1] shrink-0 space-y-2 px-5 pb-[max(1.5rem,var(--sz-safe-bottom))] pt-1">
-          <p v-if="actionError && rescheduleTarget" class="canva-flash-error text-start text-xs">{{ actionError }}</p>
+      <div class="space-y-3 text-start">
+        <span class="popup-redesign-lbl">{{ t('common.date') }}</span>
+        <div class="popup-redesign-chips" role="listbox" :aria-label="t('common.date')">
           <button
+            v-for="day in rescheduleDayChips"
+            :key="day"
             type="button"
-            class="canva-gate-btn-primary w-full"
-            :disabled="!rescheduleSlotId || reschedulePending"
-            @click="rescheduleCourt"
+            class="popup-redesign-chip"
+            :class="rescheduleDate === day ? 'is-on' : ''"
+            @click="rescheduleDate = day"
           >
-            {{ reschedulePending ? t('common.loading') : t('booking.confirmReschedule') }}
+            {{ formatWeekday(day, 'long') }} {{ formatDayNumber(day) }} {{ formatMonth(day, 'short') }}
           </button>
-          <button type="button" class="canva-gate-btn-secondary w-full" :disabled="reschedulePending" @click="closeReschedule">
-            {{ t('common.close') }}
+        </div>
+        <span class="popup-redesign-lbl">{{ t('booking.rescheduleFreeSlots') }}</span>
+        <div class="space-y-2">
+          <button
+            v-for="slot in visibleReplacementSlots"
+            :key="slot.id"
+            type="button"
+            class="popup-redesign-opt"
+            :class="rescheduleSlotId === slot.id ? 'is-on' : ''"
+            @click="actionError = ''; rescheduleSlotId = slot.id"
+          >
+            {{ formatFaDigits(localizedField(slot.court, 'nameFa', 'nameEn')) }} · <bdi dir="ltr" class="tabular-nums">{{ formatTimeRange(slot.startTime, slot.endTime) }}</bdi>
           </button>
+          <p v-if="rescheduleEmptyMessage" class="text-sm text-brand-gray-600">
+            {{ rescheduleEmptyMessage }}
+          </p>
         </div>
       </div>
+      <template #footer>
+        <p v-if="actionError && rescheduleTarget" class="canva-flash-error text-start text-xs">{{ actionError }}</p>
+        <button
+          type="button"
+          class="canva-gate-btn-primary w-full"
+          :disabled="!rescheduleSlotId || reschedulePending"
+          @click="rescheduleCourt"
+        >
+          {{ reschedulePending ? t('common.loading') : t('booking.confirmReschedule') }}
+        </button>
+        <button type="button" class="canva-gate-btn-secondary w-full" :disabled="reschedulePending" @click="closeReschedule">
+          {{ t('common.close') }}
+        </button>
+      </template>
     </AppModal>
 
     <CanvaConfirmSheet

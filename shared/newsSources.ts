@@ -60,7 +60,14 @@ export const BLOCKED_NEWS_HOSTS = [
 ]
 
 const KEYWORD_RE = /پدل|تنیس|padel|tennis/i
-const TABLE_TENNIS_RE = /تنیس روی میز|پینگ[\s\u200c-]?پنگ|table tennis/i
+export const OTHER_RACKET_SPORT_RE = /(?:تنیس|تنس)[\s\u200c-]*روی[\s\u200c-]*میز|پینگ[\s\u200c-]?پنگ|table[\s-]*tennis|ping[\s-]*pong|پیکل[\s\u200c-]*بال|pickle[\s-]*ball/gi
+const TABLE_TENNIS_RE = /(?:تنیس|تنس)[\s\u200c-]*روی[\s\u200c-]*میز|پینگ[\s\u200c-]?پنگ|table[\s-]*tennis|ping[\s-]*pong|پیکل[\s\u200c-]*بال|pickle[\s-]*ball/i
+
+export function otherNewsSport(text: string): 'table-tennis' | 'pickleball' | null {
+  if (/پیکل[\s\u200c-]*بال|pickle[\s-]*ball/i.test(text)) return 'pickleball'
+  if (TABLE_TENNIS_RE.test(text)) return 'table-tennis'
+  return null
+}
 
 export function hostOf(url: string): string {
   try {
@@ -78,16 +85,30 @@ export function isBlockedNewsUrl(url: string): boolean {
 
 export function mentionsRacketSport(text: string): boolean {
   if (TABLE_TENNIS_RE.test(text) && !/پدل|padel/i.test(text)) return false
-  return KEYWORD_RE.test(text)
+  return KEYWORD_RE.test(text.replace(OTHER_RACKET_SPORT_RE, ' '))
 }
 
 export function detectNewsSport(text: string, hint: NewsSport): NewsSport {
-  const padel = /پدل|padel|بادل/i.test(text)
-  const tennis = /تنیس|tennis|تنس/i.test(text)
+  const cleaned = text.replace(OTHER_RACKET_SPORT_RE, ' ').replace(/فدراسیون[\s\u200c]+تنیس/g, ' ')
+  const padel = /پدل|padel|بادل/i.test(cleaned)
+  const tennis = /تنیس|tennis|تنس/i.test(cleaned)
   if (padel && tennis) return 'both'
   if (padel) return 'padel'
   if (tennis) return 'tennis'
   return hint
+}
+
+export function publicNewsSport(item: { sport: string; titleFa: string; summaryFa?: string | null }): string {
+  const title = item.titleFa || ''
+  const summary = item.summaryFa || ''
+  const other = otherNewsSport(title)
+  if (other && !/پدل|padel/i.test(title) && !/تنیس|tennis|تنس/i.test(title.replace(OTHER_RACKET_SPORT_RE, ' '))) return other
+  const titleSport = detectNewsSport(title, 'both')
+  if (titleSport !== 'both') return titleSport
+  if (/پدل|padel/i.test(title) && /تنیس|tennis|تنس/i.test(title)) return 'both'
+  if (!other && otherNewsSport(summary) && !mentionsRacketSport(summary)) return otherNewsSport(summary)!
+  const stored = item.sport === 'padel' || item.sport === 'tennis' ? item.sport : 'both'
+  return detectNewsSport(`${title} ${summary}`, stored)
 }
 
 export function looksPersian(text: string): boolean {

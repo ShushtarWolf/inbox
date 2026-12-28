@@ -2,7 +2,7 @@ import { seriesRegisteredSessionCountFromRows } from '#shared/athleteSeason.ts'
 import { notifyUserDisplayName } from '#shared/userName.ts'
 import { personNotifyName } from '../../utils/bookingNotify'
 import { loadOwnerSeriesBookings } from '../../utils/ownerSeriesCancel'
-import { activeSlotBooking } from '../../utils/reservations'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { ownerSeriesKey } from '#shared/ownerSeries.ts'
 import { maxIsoDate } from '#shared/seasonSessions.ts'
 
@@ -16,15 +16,17 @@ export default defineEventHandler(async (event) => {
   const slot = await prisma.slot.findFirst({
     where: { id: slotId, court: { clubId: club.id } },
     include: {
-      booking: {
+      bookings: {
+        where: { status: { not: 'CANCELLED' } },
         include: {
           payment: { select: { metadataJson: true } },
           events: { where: { type: 'CREATED' }, select: { metadataJson: true }, take: 4 },
         },
+        take: 1,
       },
     },
   })
-  const booking = activeSlotBooking(slot?.booking)
+  const booking = slotActiveBooking(slot)
   if (!booking) throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
   const key = ownerSeriesKey({

@@ -9,7 +9,6 @@ import { initialPlatformPaymentFields, isOnlinePaymentsEnabled } from '#shared/b
 import { courtAudienceBlockReason, parseCourtAudience } from '#shared/courtAudience.ts'
 import { parseGender } from '#shared/gender.ts'
 import { requireOnlinePaymentsForAthlete } from '../../utils/requireOnlinePayments'
-import { deleteStaleCancelledBooking } from '../../utils/staleBooking'
 import { bookingTimeRange } from '#shared/bookingTimeRange.ts'
 import { computeBookingPrice, computeListedSlotPrice } from '#shared/courtPricing.ts'
 import { initialOnlineCourtHoldDisplay } from '#shared/onlinePaymentHold.ts'
@@ -41,7 +40,7 @@ import {
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
 import { syncClubContactForBooking } from '../../utils/contactSync'
 import { rethrowSlotConflict, SlotNotAvailableError } from '../../utils/prismaErrors'
-import { assertSlotBookable } from '../../utils/reservations'
+import { assertSlotBookable, isSlotOpenForOccupancy } from '../../utils/reservations'
 import { assertExternalBookingAllowedIfEnabled } from '../../utils/externalBookingGuard'
 import { assertAthleteDidNotConfirmCash } from '../../utils/assertAthleteNoCashConfirm'
 import { bookingTrackingCode } from '../../utils/receipt'
@@ -80,7 +79,7 @@ export default defineEventHandler(async (event) => {
           club: { include: { owner: { select: { phone: true } } } },
         },
       },
-      booking: true,
+      bookings: true,
     },
   })
   if (slots.length !== slotIds.length) {
@@ -98,10 +97,7 @@ export default defineEventHandler(async (event) => {
     if (slot.court.clubId !== clubId) {
       throw createError({ statusCode: 400, statusMessage: 'Slots must belong to the same club' })
     }
-    const staleCancelledBooking = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'
-      ? slot.booking
-      : null
-    if (slot.displayStatus !== 'FREE' || (slot.booking && !staleCancelledBooking)) {
+    if (!isSlotOpenForOccupancy(slot.displayStatus, slot)) {
       throw createError({ statusCode: 409, statusMessage: 'Slot not available' })
     }
     assertSlotBookable(slot.date, slot.startTime, { horizonDays: club.bookingHorizonDays })
@@ -221,19 +217,12 @@ export default defineEventHandler(async (event) => {
           ? discountPaymentMetadata(discount)
           : null
 
-        const staleCancelledBooking = slot.displayStatus === 'FREE' && slot.booking?.status === 'CANCELLED'
-          ? slot.booking
-          : null
-
         const claimed = await tx.slot.updateMany({
           where: { id: slot.id, displayStatus: 'FREE' },
           data: { displayStatus: holdDisplay.displayStatus },
         })
         if (claimed.count !== 1) {
           throw new SlotNotAvailableError()
-        }
-        if (staleCancelledBooking) {
-          await deleteStaleCancelledBooking(tx, staleCancelledBooking.id)
         }
 
         const booking = await tx.booking.create({

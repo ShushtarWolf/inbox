@@ -85,7 +85,10 @@ vi.mock('../../utils/bookingNotify', () => ({
 }))
 vi.mock('../../utils/payPin', () => ({ assignBookingPayPin: async () => 'PIN' }))
 vi.mock('../../utils/receipt', () => ({ payUrlForPin: () => 'https://inboxs.ir/p/PIN' }))
-vi.mock('../../utils/reservations', () => ({ activeSlotBooking: (b: unknown) => b }))
+vi.mock('../../utils/reservations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/reservations')>()
+  return { ...actual, activeSlotBooking: (b: unknown) => b }
+})
 vi.mock('../../utils/onlinePaymentHold', () => ({ releaseExpiredOnlinePaymentHolds: vi.fn() }))
 vi.mock('../../utils/settlement', () => ({ clawbackOwnerForPayment: vi.fn(), creditOwnerForPaidPayment: vi.fn() }))
 vi.mock('../../utils/discountCodes', () => ({
@@ -93,7 +96,6 @@ vi.mock('../../utils/discountCodes', () => ({
   assertDiscountUsable: vi.fn(),
 }))
 vi.mock('../../utils/contactSync', () => ({ syncClubContactForBooking: vi.fn() }))
-vi.mock('../../utils/staleBooking', () => ({ deleteStaleCancelledBooking: vi.fn() }))
 
 type Handler = (event: unknown) => Promise<unknown>
 let reserve: Handler

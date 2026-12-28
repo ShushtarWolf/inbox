@@ -1,5 +1,6 @@
 import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
 import { resolveClubSlugAlias } from '#shared/clubSlugAliases.ts'
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
 import { requireAdminSecret } from '../../utils/adminAuth'
 
 export default defineEventHandler(async (event) => {
@@ -51,7 +52,8 @@ export default defineEventHandler(async (event) => {
   const slots = await prisma.slot.findMany({
     where: { court: { clubId: club.id }, date },
     include: {
-      booking: {
+      bookings: {
+        where: { status: { not: 'CANCELLED' } },
         include: {
           payment: true,
           bookingEquipments: { include: { equipment: true } },
@@ -61,6 +63,7 @@ export default defineEventHandler(async (event) => {
             take: 8,
           },
         },
+        take: 1,
       },
       court: true,
     },
@@ -72,7 +75,7 @@ export default defineEventHandler(async (event) => {
     clubSlug: club.slug,
     courts,
     slots: slots.map((slot) => {
-      const booking = slot.booking?.status === 'CANCELLED' ? null : slot.booking
+      const booking = slotActiveBooking(slot)
       if (!booking) return { ...slot, booking: null }
       const { events, ...rest } = booking
       return {

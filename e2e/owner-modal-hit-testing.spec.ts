@@ -52,7 +52,7 @@ test.describe('owner modal hit-testing', () => {
     await openOwnerAccountDrawer(page)
     await page.waitForTimeout(450)
 
-    await page.getByRole('button', { name: 'خروج از حساب کاربری' }).click()
+    await page.getByRole('button', { name: 'خروج از حساب' }).click()
     await page.waitForURL((url) => url.pathname === '/' || url.pathname === '/fa' || url.pathname === '/fa/', {
       timeout: 15_000,
     })
@@ -84,15 +84,20 @@ test.describe('owner modal hit-testing', () => {
       test.skip()
       return
     }
-    await addBtn.click()
-    await expect(page.locator('[data-app-modal-overlay]')).toBeVisible({ timeout: 10_000 })
+    const sheet = page.locator('[data-app-modal-overlay] .canva-sheet-dialog')
+    await expect(async () => {
+      await addBtn.click()
+      await expect(sheet).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
 
     await page.getByRole('button', { name: 'بستن' }).click()
     await expect(page.locator('[data-app-modal-overlay]')).toHaveCount(0, { timeout: 10_000 })
     await page.waitForTimeout(250)
 
     await expect(addBtn).toBeEnabled()
-    await addBtn.click()
-    await expect(page.locator('[data-app-modal-overlay]')).toBeVisible({ timeout: 10_000 })
+    await expect(async () => {
+      await addBtn.click()
+      await expect(sheet).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
   })
 })

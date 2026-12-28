@@ -8,6 +8,7 @@ import {
   userRoles,
   type PlatformRole,
 } from '#shared/roles.ts'
+import { fallbackPathWithoutListedOwnerClub } from '#shared/ownerPanelAccess.ts'
 import { roleDashboardPath } from '#shared/returnTo.ts'
 
 /**
@@ -59,6 +60,7 @@ export function usePlatformRoles() {
   function roleCardState(role: PlatformRole): 'live' | 'pending' | 'missing' {
     const holdsPlatformRole = Boolean(rolesUser.value && hasRole(rolesUser.value, role))
     const holdsOwnerDesk = role === 'CLUB_ADMIN' && staffCanAccessOwnerDesk(user.value?.memberships)
+    if (role === 'CLUB_ADMIN' && !staffCanAccessOwnerDesk(user.value?.memberships)) return 'missing'
     if (!holdsPlatformRole && !holdsOwnerDesk) return 'missing'
     if (role === 'COACH') {
       if (coachStatus.value === 'PENDING' || coachStatus.value === 'REJECTED') return 'pending'
@@ -74,6 +76,9 @@ export function usePlatformRoles() {
   }
 
   function pathForRole(role: PlatformRole) {
+    if (roleCardState(role) === 'missing' && rolesUser.value) {
+      return fallbackPathWithoutListedOwnerClub(rolesUser.value)
+    }
     if (role === 'COACH' && roleCardState(role) === 'pending') return '/coach/pending'
     if (role === 'CLUB_ADMIN' && roleCardState(role) === 'pending') return '/owner/pending'
     return roleDashboardPath(role)

@@ -50,6 +50,7 @@ function field(scope: ReturnType<Page['locator']>, label: string) {
 
 async function selectSingleDay(page: Page, iso: string) {
   const sheet = page.locator('[data-app-modal-overlay]').filter({ hasText: 'ساخت پکیج جدید' })
+  await sheet.locator('[data-package-date-start]').click()
   await clickJalaliDay(page, iso)
   await expect(sheet.getByText(/شروع:/)).toBeVisible({ timeout: 5_000 })
   await clickJalaliDay(page, iso)
@@ -145,34 +146,32 @@ test.describe('owner club coach package', () => {
       await addBtn.click()
       await expect(sheet.getByText('قیمت زمین (هر سانس)').first()).toBeVisible({ timeout: 2_000 })
     }).toPass({ timeout: 15_000 })
-    await expect(sheet.getByText('سود باشگاه (هر سانس)').first()).toBeVisible()
-    await expect(sheet.getByText('دریافت وجه باشگاه اختیاری است')).toBeVisible()
-
     await field(sheet, 'زمین').selectOption(slot.court.id)
     const courtPrice = field(sheet, 'قیمت زمین (هر سانس)')
     await expect(courtPrice).not.toHaveValue('0')
     await courtPrice.fill('200000')
-    await field(sheet, 'سود باشگاه (هر سانس)').fill('250000')
-    await field(sheet, 'تخفیف روی زمین (هر سانس)').fill('50000')
 
-    await sheet.getByRole('button', { name: 'افزودن مربی' }).click()
-    await expect(sheet.locator('label').filter({ hasText: 'دستمزد مربی (هر سانس)' })).toBeVisible()
     const coachSelect = sheet.locator('select').filter({ has: page.locator(`option[value="${invited!.id}"]`) })
     await expect(coachSelect).toBeVisible()
     await coachSelect.selectOption(invited!.id)
-    await field(sheet, 'دستمزد مربی (هر سانس)').fill('100000')
-
-    await expect(sheet.locator('[data-package-list-per-session]')).toContainText('۵۰۰٬۰۰۰')
+    await field(sheet, 'هزینه مربی (هر سانس)').fill('100000')
 
     await field(sheet, 'عنوان').fill(packageTitle)
     await selectSingleDay(page, slot.iso)
     await sheet.getByRole('button', { name: WEEKDAY_SHORT[slot.day], exact: true }).click()
 
-    await sheet.getByRole('button', { name: 'افزودن بازیکن' }).click()
+    await expect(sheet.getByText('دریافت وجه باشگاه اختیاری است')).toBeVisible()
     await field(sheet, 'نام مهمان').fill('بازیکن آزمایشی')
     await field(sheet, 'شماره تماس').fill(guestMobile)
     await expect(sheet.getByText('هنوز نگرفته')).toBeVisible()
 
+    await sheet.getByRole('button', { name: 'ادامه' }).click()
+    await expect(sheet.getByText('سود باشگاه (هر سانس)').first()).toBeVisible()
+    await field(sheet, 'سود باشگاه (هر سانس)').fill('250000')
+    await field(sheet, 'تخفیف روی زمین (هر سانس)').fill('50000')
+    await expect(sheet.locator('[data-package-list-per-session]')).toContainText('۵۰۰٬۰۰۰')
+
+    await sheet.getByRole('button', { name: 'ادامه' }).click()
     await sheet.getByRole('button', { name: 'بررسی تداخل و تأیید' }).click()
     const confirm = page.getByRole('dialog', { name: 'تأیید انتشار پکیج' })
     await expect(confirm).toBeVisible({ timeout: 15_000 })

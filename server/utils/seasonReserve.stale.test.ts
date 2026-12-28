@@ -3,12 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('createError', createError)
 
-const deleteStaleCancelledBooking = vi.fn()
-
-vi.mock('./staleBooking', () => ({
-  deleteStaleCancelledBooking: (...args: unknown[]) => deleteStaleCancelledBooking(...args),
-}))
-
 const courtRow = {
   id: 'court-3',
   clubId: 'club-1',
@@ -42,7 +36,7 @@ vi.mock('./prisma', () => ({
       findFirst: vi.fn().mockResolvedValue({
         id: 'slot-1',
         displayStatus: 'FREE',
-        booking: { id: 'stale-cancelled', status: 'CANCELLED' },
+        bookings: [{ id: 'stale-cancelled', status: 'CANCELLED' }],
       }),
     },
     payment: {
@@ -78,7 +72,7 @@ describe('createSeasonSessions — reclaim FREE slot with CANCELLED booking', ()
     vi.resetModules()
   })
 
-  it('passes booking id when deleting a stale cancelled row before re-book', async () => {
+  it('creates a new booking without deleting the cancelled history row', async () => {
     const { createSeasonSessions } = await import('./seasonReserve')
 
     await createSeasonSessions({
@@ -91,6 +85,6 @@ describe('createSeasonSessions — reclaim FREE slot with CANCELLED booking', ()
       paymentStatus: 'PAID',
     })
 
-    expect(deleteStaleCancelledBooking).toHaveBeenCalledWith(expect.anything(), 'stale-cancelled')
+    expect(mockTx.booking.create).toHaveBeenCalled()
   })
 })

@@ -1,3 +1,5 @@
+import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
+
 export async function loadInboxOwnerCalendar(clubId: string, date: string) {
   await releaseExpiredOnlinePaymentHolds({ clubId })
   await ensureSlotsForDate(clubId, date)
@@ -18,7 +20,7 @@ export async function loadInboxOwnerCalendar(clubId: string, date: string) {
   const slots = await prisma.slot.findMany({
     where: { court: { clubId }, date },
     include: {
-      booking: { select: { status: true } },
+      bookings: { select: { status: true } },
     },
     orderBy: [{ courtId: 'asc' }, { startTime: 'asc' }],
   })
@@ -30,7 +32,7 @@ export async function loadInboxOwnerCalendar(clubId: string, date: string) {
       courtId: slot.courtId,
       startTime: slot.startTime,
       endTime: slot.endTime,
-      displayStatus: slot.booking?.status === 'CANCELLED' ? 'FREE' : slot.displayStatus,
+      displayStatus: slotActiveBooking(slot) ? slot.displayStatus : 'FREE',
     })),
     sessionDurationMinutes: club.defaultSessionDurationMinutes,
     clubSlug: club.slug,
