@@ -12,17 +12,20 @@ import { sendSms } from './sms/service'
 
 export type BookingNotifyKind = 'court' | 'coach' | 'package'
 
-/** Owner desk / club-calendar bookings — never SMS the receipt guest mobile; club-side only. */
-export function skipGuestBookingSms(booking: { source?: string | null }) {
-  return booking.source === 'CLUB'
-}
-
 type CancelSmsBooking = {
   source?: string | null
   userId?: string | null
   paymentMethod?: string | null
   paymentStatus?: string | null
   payment?: { method?: string | null; status?: string | null } | null
+}
+
+/**
+ * IPG sync paid SMS: desk walk-in cash is owner-reserve only; pay-link / online desk still
+ * get BOOKING_PAID when payment settles.
+ */
+export function skipGuestBookingSms(booking: CancelSmsBooking): boolean {
+  return skipGuestCancelSms(booking)
 }
 
 /**

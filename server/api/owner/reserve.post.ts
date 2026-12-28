@@ -37,7 +37,12 @@ import { syncClubContactForBooking } from '../../utils/contactSync'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import { resolveDeskPaymentWrite } from '#shared/deskPaidGuard.ts'
 import { carriedDeskDiscount, requestHasNoDiscount } from '#shared/deskDiscountCarry.ts'
-import { deskNotifyGroupTotals } from '../../utils/deskNotifyGroup'
+import {
+  assertDeskNotifyBatchAllowed,
+  deskNotifyGroupTotals,
+  linkDeskUnpaidOnlinePayBatch,
+  resolveDeskNotifyGroupIds,
+} from '../../utils/deskNotifyGroup'
 import {
   currentTestSmsCapture,
   recordTestSmsSkip,
@@ -55,6 +60,30 @@ async function deskPayLinkFields(bookingId: string, paymentStatus: string) {
   if (!isOnlinePaymentsEnabled() || paymentStatus === 'PAID') return {}
   const payPin = await assignBookingPayPin(bookingId)
   return { payPin, payUrl: payUrlForPin(payPin) }
+}
+
+async function deskNotifyGroupForBooking(opts: {
+  clubId: string
+  bodyIds?: string[]
+  currentBookingId: string
+  guestMobile?: string | null
+  paymentStatus: string
+  preparePayLink: boolean
+}) {
+  const groupIds = resolveDeskNotifyGroupIds(opts.bodyIds, opts.currentBookingId)
+  if (groupIds.length > 1) {
+    await assertDeskNotifyBatchAllowed(opts.clubId, groupIds, { guestMobile: opts.guestMobile })
+    if (
+      opts.preparePayLink
+      && isOnlinePaymentsEnabled()
+      && opts.paymentStatus !== 'PAID'
+    ) {
+      await prisma.$transaction(async (tx) => {
+        await linkDeskUnpaidOnlinePayBatch(tx, groupIds)
+      })
+    }
+  }
+  return deskNotifyGroupTotals(groupIds)
 }
 
 export default defineEventHandler(async (event) => {
@@ -353,9 +382,14 @@ export default defineEventHandler(async (event) => {
           || ''
         const notifyStart = (body.notifyStartTime || slot.startTime).trim()
         const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
-        const group = await deskNotifyGroupTotals(body.deskNotifyBookingIds?.length
-          ? body.deskNotifyBookingIds
-          : [existing.id])
+        const group = await deskNotifyGroupForBooking({
+          clubId: club.id,
+          bodyIds: body.deskNotifyBookingIds,
+          currentBookingId: existing.id,
+          guestMobile: guestMobile || existing.guestMobile,
+          paymentStatus,
+          preparePayLink: false,
+        })
         const amountPaid = group.amount || paidPayment?.amount || totalAmount
         const smsBookingId = group.smsBookingId || existing.id
         if (!phone) recordTestSmsSkip({ channel: 'guest', reason: 'no_phone' })
@@ -466,10 +500,15 @@ export default defineEventHandler(async (event) => {
   const notifyStart = (body.notifyStartTime || slot.startTime).trim()
   const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
   const guestName = personNotifyName(guest.guestName, guest.guestFamily)
-  const groupIds = body.deskNotifyBookingIds?.length
-    ? body.deskNotifyBookingIds
-    : [createdBooking.id]
-  const groupTotals = await deskNotifyGroupTotals(groupIds)
+  const preparePayLink = !skipNotify && paymentStatus !== 'PAID'
+  const groupTotals = await deskNotifyGroupForBooking({
+    clubId: club.id,
+    bodyIds: body.deskNotifyBookingIds,
+    currentBookingId: createdBooking.id,
+    guestMobile,
+    paymentStatus,
+    preparePayLink,
+  })
   const payBookingId = groupTotals.payBookingId || createdBooking.id
   const payLink = await deskPayLinkFields(payBookingId, paymentStatus)
 

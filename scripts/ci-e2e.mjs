@@ -50,6 +50,7 @@ function productionE2eServerEnv() {
     COMPETITIONS_ENABLED: process.env.COMPETITIONS_ENABLED ?? 'true',
     NUXT_PUBLIC_COMPETITIONS_ENABLED: process.env.NUXT_PUBLIC_COMPETITIONS_ENABLED ?? 'true',
     SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
+    KAVENEGAR_TEMPLATE_PAY_LINK: process.env.KAVENEGAR_TEMPLATE_PAY_LINK ?? 'payments',
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),
