@@ -1,5 +1,10 @@
 import { parseSeriesPaymentMeta } from './athleteSeason.ts'
 import { normalizeDiscountCode } from './discountCode.ts'
+import {
+  GIFT_VOUCHER_META_AMOUNT_KEY,
+  GIFT_VOUCHER_META_CODE_KEY,
+  GIFT_VOUCHER_META_ID_KEY,
+} from './giftVoucher.ts'
 
 export type FinanceDiscount = {
   code: string | null
@@ -51,13 +56,32 @@ export function discountMetadataSlice(json: string | null | undefined): Record<s
   return out
 }
 
+/** Gift voucher fields worth copying onto a replacement gateway payment. */
+export function giftVoucherMetadataSlice(json: string | null | undefined): Record<string, unknown> {
+  const meta = parseMeta(json)
+  if (!meta) return {}
+  const out: Record<string, unknown> = {}
+  const giftId = typeof meta[GIFT_VOUCHER_META_ID_KEY] === 'string' ? meta[GIFT_VOUCHER_META_ID_KEY].trim() : ''
+  if (giftId) out[GIFT_VOUCHER_META_ID_KEY] = giftId
+  const giftCode = typeof meta[GIFT_VOUCHER_META_CODE_KEY] === 'string' ? meta[GIFT_VOUCHER_META_CODE_KEY].trim() : ''
+  if (giftCode) out[GIFT_VOUCHER_META_CODE_KEY] = giftCode
+  const giftAmount = positiveInt(meta[GIFT_VOUCHER_META_AMOUNT_KEY])
+  if (giftAmount) out[GIFT_VOUCHER_META_AMOUNT_KEY] = giftAmount
+  const subtotalBeforeGift = positiveInt(meta.subtotalBeforeGift)
+  if (subtotalBeforeGift) out.subtotalBeforeGift = subtotalBeforeGift
+  return out
+}
+
 /**
  * Fields to copy when athlete IPG checkout deletes/recreates a PENDING payment.
  * Discount alone is not enough — multi-day / season groups need sibling links so
  * pay-sync can confirm every slot (see checkout.post replace path).
  */
 export function checkoutPreservedMetadata(json: string | null | undefined): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...discountMetadataSlice(json) }
+  const out: Record<string, unknown> = {
+    ...discountMetadataSlice(json),
+    ...giftVoucherMetadataSlice(json),
+  }
   const series = parseSeriesPaymentMeta(json)
   if (series.seasonBookingId) out.seasonBookingId = series.seasonBookingId
   if (series.groupPrimaryBookingId) out.groupPrimaryBookingId = series.groupPrimaryBookingId

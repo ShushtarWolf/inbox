@@ -52,6 +52,22 @@ describe('finance discount metadata', () => {
     })
   })
 
+  it('keeps gift voucher metadata when replacing the gateway payment', () => {
+    const preserved = checkoutPreservedMetadata(JSON.stringify({
+      giftVoucherId: 'gv-1',
+      giftVoucherCode: 'GOLZAN',
+      giftVoucherAmount: 50_000,
+      subtotalBeforeGift: 500_000,
+      sepStatus: 1,
+    }))
+    expect(preserved).toEqual({
+      giftVoucherId: 'gv-1',
+      giftVoucherCode: 'GOLZAN',
+      giftVoucherAmount: 50_000,
+      subtotalBeforeGift: 500_000,
+    })
+  })
+
   it('keeps receiptToken so IPG return opens /r/:token', () => {
     const preserved = checkoutPreservedMetadata(JSON.stringify({
       receiptToken: 'tok.abc',
