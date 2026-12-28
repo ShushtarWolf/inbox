@@ -3067,6 +3067,7 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
             complimentary: activePanel.value === 'payConfirm' && deskPayMode.value === 'complimentary',
             displayStatus: slot.displayStatus === 'FREE' ? 'RESERVED' : reserveDisplayStatus(),
             coachId: resolveReserveCoachId(),
+            // Prior-hour ids only; reserve appends this hour’s booking id server-side.
             deskNotifyBookingIds: group.length > 1 && isLast ? [...deskNotifyBookingIds] : undefined,
             skipNotify: !isLast,
             notifyStartTime: range.startTime,
