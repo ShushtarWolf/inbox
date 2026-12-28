@@ -53,7 +53,7 @@ export function buildLlmsTxt(input: BuildLlmsTxtInput = {}): string {
   const coaches = input.coaches || []
 
   const lines: string[] = [
-    '# inbox (اینباکس)',
+    '# inboxs (اینباکس)',
     '',
     '> اینباکس پلتفرم رزرو آنلاین زمین پدل و تنیس در ایران است. ورزشکاران باشگاه و سانس آزاد را پیدا می‌کنند و رزرو ثبت می‌کنند؛ باشگاه‌ها تقویم و ظرفیت را مدیریت می‌کنند.',
     '',
@@ -139,7 +139,7 @@ export function buildLlmsTxt(input: BuildLlmsTxtInput = {}): string {
     '',
     '## درباره',
     '',
-    '- Name: inbox / اینباکس',
+    '- Name: inboxs / اینباکس',
     '- Type: WebApplication',
     '- Category: Sports court booking (padel, tennis)',
     '- Primary locale: fa-IR',
