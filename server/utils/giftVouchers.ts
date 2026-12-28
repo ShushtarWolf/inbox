@@ -126,20 +126,30 @@ export async function reserveGiftVoucherCode(
   }
 }
 
-/** Move reservation to a replacement checkout payment row. */
+/** Move reservation to a replacement checkout payment row (also matches booking id). */
 export async function transferGiftVoucherReservationPayment(
-  opts: { fromPaymentId: string; toPaymentId: string },
+  opts: { fromPaymentId: string; toPaymentId: string; bookingId?: string },
   db: DbClient = prisma,
 ) {
   if (!opts.fromPaymentId || !opts.toPaymentId || opts.fromPaymentId === opts.toPaymentId) return
+  const or: Array<{ redeemedPaymentId: string } | { redeemedBookingId: string; redeemedPaymentId: string }> = [
+    { redeemedPaymentId: opts.fromPaymentId },
+  ]
+  if (opts.bookingId) {
+    or.push({ redeemedBookingId: opts.bookingId, redeemedPaymentId: opts.fromPaymentId })
+  }
   await db.giftVoucherCode.updateMany({
     where: {
       status: 'RESERVED',
-      redeemedPaymentId: opts.fromPaymentId,
+      OR: or,
     },
     data: { redeemedPaymentId: opts.toPaymentId },
   })
 }
+
+export type GiftVoucherFinalizeResult =
+  | { finalized: false }
+  | { finalized: true; giftVoucherId: string; giftAmountToman: number }
 
 /** Free a reserved code when checkout / hold is abandoned without payment. */
 export async function releaseGiftVoucherReservationForPayment(
@@ -166,18 +176,20 @@ export async function releaseGiftVoucherReservationForPayment(
 export async function finalizeGiftVoucherForPaidPayment(
   paymentId: string,
   db: DbClient = prisma,
-) {
+): Promise<GiftVoucherFinalizeResult> {
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
     select: { id: true, status: true, metadataJson: true },
   })
-  if (!payment || payment.status !== 'PAID') return
+  if (!payment || payment.status !== 'PAID') return { finalized: false }
   const meta = parsePaymentMetadata(payment.metadataJson)
   const giftVoucherId = typeof meta[GIFT_VOUCHER_META_ID_KEY] === 'string'
     ? meta[GIFT_VOUCHER_META_ID_KEY]
     : ''
   const redeemedAmountToman = giftVoucherAmountFromMeta(meta)
-  if (!giftVoucherId || redeemedAmountToman <= 0) return
+  if (!giftVoucherId || redeemedAmountToman <= 0) return { finalized: false }
+
+  let result: GiftVoucherFinalizeResult = { finalized: false }
 
   const run = async (tx: Prisma.TransactionClient) => {
     const existing = await tx.giftVoucherCode.findUnique({
@@ -185,7 +197,10 @@ export async function finalizeGiftVoucherForPaidPayment(
       select: { id: true, status: true, redeemedPaymentId: true, campaignId: true },
     })
     if (!existing) return
-    if (existing.status === 'REDEEMED' && existing.redeemedPaymentId === paymentId) return
+    if (existing.status === 'REDEEMED' && existing.redeemedPaymentId === paymentId) {
+      result = { finalized: true, giftVoucherId, giftAmountToman: redeemedAmountToman }
+      return
+    }
     if (existing.status !== 'RESERVED') return
     if (existing.redeemedPaymentId && existing.redeemedPaymentId !== paymentId) return
 
@@ -211,10 +226,36 @@ export async function finalizeGiftVoucherForPaidPayment(
       where: { id: existing.campaignId },
       data: { redeemedAmountToman: { increment: redeemedAmountToman } },
     })
+    result = { finalized: true, giftVoucherId, giftAmountToman: redeemedAmountToman }
   }
 
   if (db === prisma) await prisma.$transaction(run)
   else await run(db as Prisma.TransactionClient)
+  return result
+}
+
+export async function giftVoucherReservedByActivePayableCheckout(
+  code: { status: string; redeemedPaymentId: string | null; redeemedBookingId: string | null },
+  db: DbClient = prisma,
+): Promise<boolean> {
+  if (code.status !== 'RESERVED') return false
+  const paymentId = code.redeemedPaymentId
+  if (!paymentId) return Boolean(code.redeemedBookingId)
+  const payment = await db.payment.findUnique({
+    where: { id: paymentId },
+    select: { status: true, bookingId: true },
+  })
+  if (!payment) return false
+  const { isPaymentPayableOnline } = await import('#shared/bookingPayment.ts')
+  if (!isPaymentPayableOnline(payment.status)) return false
+  if (!payment.bookingId && !code.redeemedBookingId) return true
+  const bookingId = payment.bookingId || code.redeemedBookingId
+  if (!bookingId) return true
+  const booking = await db.booking.findUnique({
+    where: { id: bookingId },
+    select: { status: true },
+  })
+  return Boolean(booking && booking.status !== 'CANCELLED')
 }
 
 /** @deprecated Use reserveGiftVoucherCode + finalizeGiftVoucherForPaidPayment. */

@@ -35,11 +35,6 @@ import { paymentIdsBlockedForWithdraw } from './reversedStillPaid'
 import { notifyClubWithdrawPaid } from './withdrawPaidNotify'
 import { creditWallet, debitWallet } from './wallet'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
-import {
-  GIFT_VOUCHER_META_ID_KEY,
-  giftVoucherAmountFromMeta,
-  settlementGrossWithGiftVoucher,
-} from '#shared/giftVoucher.ts'
 import { ensureGiftVoucherMarketingLedger, finalizeGiftVoucherForPaidPayment } from './giftVouchers'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { openMatchSettlementIdempotencyKey } from '#shared/openMatch.ts'
@@ -805,7 +800,7 @@ export async function creditOwnerForPaidPayment(
   if (!payment || payment.status !== 'PAID' || payment.purpose === 'topup') {
     return { credited: false as const, reason: 'not_paid_booking' as const }
   }
-  await finalizeGiftVoucherForPaidPayment(paymentId, db)
+  const giftFinalize = await finalizeGiftVoucherForPaidPayment(paymentId, db)
   // Athlete open-match shares settle once on match confirm (see settleOpenMatchOnConfirm).
   if (payment.purpose === 'open_match') {
     const meta = parsePaymentMetadata(payment.metadataJson)
@@ -907,14 +902,12 @@ export async function creditOwnerForPaidPayment(
         clubCoachCourtCommissionBps: club?.coachCourtCommissionBps,
       })
     : resolveClubCommissionBps(club?.commissionBps, platformCommissionBps)
-  const paymentMeta = parsePaymentMetadata(payment.metadataJson)
-  const settlementGross = settlementGrossWithGiftVoucher(payment.amount, paymentMeta)
+  const athletePaid = Math.max(0, Math.floor(Number(payment.amount) || 0))
+  const giftVoucherAmount = giftFinalize.finalized ? giftFinalize.giftAmountToman : 0
+  const giftVoucherId = giftFinalize.finalized ? giftFinalize.giftVoucherId : ''
+  const settlementGross = athletePaid + giftVoucherAmount
   const split = splitSettlement(settlementGross, bps)
   const lockUntilClass = Boolean(resolved.classDate)
-  const giftVoucherId = typeof paymentMeta[GIFT_VOUCHER_META_ID_KEY] === 'string'
-    ? paymentMeta[GIFT_VOUCHER_META_ID_KEY]
-    : ''
-  const giftVoucherAmount = giftVoucherAmountFromMeta(paymentMeta)
 
   const run = async (tx: Prisma.TransactionClient) => {
     const raced = await tx.settlementLedgerEntry.findUnique({ where: { paymentId } })
@@ -943,12 +936,12 @@ export async function creditOwnerForPaidPayment(
       }, tx)
     }
 
-    if (giftVoucherId && giftVoucherAmount > 0) {
+    if (giftFinalize.finalized && giftVoucherId && giftVoucherAmount > 0) {
       const code = await tx.giftVoucherCode.findUnique({
         where: { id: giftVoucherId },
-        select: { id: true, campaignId: true },
+        select: { id: true, campaignId: true, status: true, redeemedPaymentId: true },
       })
-      if (code) {
+      if (code?.status === 'REDEEMED' && code.redeemedPaymentId === paymentId) {
         await ensureGiftVoucherMarketingLedger(tx, {
           giftVoucherCodeId: code.id,
           paymentId,

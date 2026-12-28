@@ -1,4 +1,5 @@
 import { requireAdminSecret } from '../../../../../utils/adminAuth'
+import { giftVoucherReservedByActivePayableCheckout } from '../../../../../utils/giftVouchers'
 
 export default defineEventHandler(async (event) => {
   requireAdminSecret(event)
@@ -12,9 +13,15 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, statusMessage: 'Gift voucher already redeemed' })
     }
     if (current.status === 'REVOKED') return current
+    if (current.status === 'RESERVED') {
+      const pending = await giftVoucherReservedByActivePayableCheckout(current, tx)
+      if (pending) {
+        throw createError({ statusCode: 409, statusMessage: 'GIFT_VOUCHER_RESERVED_CHECKOUT_PENDING' })
+      }
+    }
 
     const claimed = await tx.giftVoucherCode.updateMany({
-      where: { id, status: { in: ['ACTIVE', 'EXPIRED', 'RESERVED'] } },
+      where: { id, status: { in: ['ACTIVE', 'EXPIRED'] } },
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
@@ -31,7 +38,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, statusMessage: 'GIFT_VOUCHER_REVOKE_CONFLICT' })
     }
     const updated = await tx.giftVoucherCode.findUniqueOrThrow({ where: { id } })
-    if (current.status === 'ACTIVE' || current.status === 'EXPIRED' || current.status === 'RESERVED') {
+    if (current.status === 'ACTIVE' || current.status === 'EXPIRED') {
       await tx.giftVoucherCampaign.update({
         where: { id: current.campaignId },
         data: { issuedAmountToman: { decrement: current.amountToman } },

@@ -450,8 +450,8 @@ const showCashAtClubChoice = computed(() =>
   && !seasonActive.value,
 )
 
-/** Gift codes are online-checkout only — no pay-at-club or season/weekly packs. */
-const showDiscountAndGiftInput = computed(() =>
+/** One-time gift codes are online single checkout only (discount/membership still allowed). */
+const showGiftCodeInput = computed(() =>
   !seasonActive.value && paymentChoice.value !== 'cash_at_club',
 )
 
@@ -544,7 +544,7 @@ watch(multiDay, (isMulti) => {
 })
 
 function clearGiftDiscountIfBlocked() {
-  if (showDiscountAndGiftInput.value) return
+  if (showGiftCodeInput.value) return
   if (appliedDiscount.value?.kind === 'gift') {
     appliedDiscount.value = null
     discountInput.value = ''
@@ -667,34 +667,36 @@ async function applyDiscount() {
   discountApplying.value = true
   discountError.value = ''
   try {
-    try {
-      const gift = await $fetch<{
-        code: string
-        giftAmount: number
-        campaignNameFa: string
-      }>('/api/gift-vouchers/validate', {
-        method: 'POST',
-        body: {
-          code,
-          courtSubtotal: courtSubtotalAmount.value,
-          nonCourtSubtotal: nonCourtSubtotalAmount.value,
-        },
-      })
-      appliedDiscount.value = {
-        code: gift.code,
-        percent: 0,
-        discountAmount: gift.giftAmount,
-        kind: 'gift',
-        label: gift.campaignNameFa,
+    if (showGiftCodeInput.value) {
+      try {
+        const gift = await $fetch<{
+          code: string
+          giftAmount: number
+          campaignNameFa: string
+        }>('/api/gift-vouchers/validate', {
+          method: 'POST',
+          body: {
+            code,
+            courtSubtotal: courtSubtotalAmount.value,
+            nonCourtSubtotal: nonCourtSubtotalAmount.value,
+          },
+        })
+        appliedDiscount.value = {
+          code: gift.code,
+          percent: 0,
+          discountAmount: gift.giftAmount,
+          kind: 'gift',
+          label: gift.campaignNameFa,
+        }
+        membershipAuto.value = false
+        discountInput.value = gift.code
+        return
       }
-      membershipAuto.value = false
-      discountInput.value = gift.code
-      return
-    }
-    catch (giftError: unknown) {
-      const giftMsg = (giftError as { data?: { statusMessage?: string } })?.data?.statusMessage || ''
-      if (giftMsg && giftMsg !== 'GIFT_VOUCHER_INVALID' && giftMsg.startsWith('GIFT_VOUCHER')) {
-        throw giftError
+      catch (giftError: unknown) {
+        const giftMsg = (giftError as { data?: { statusMessage?: string } })?.data?.statusMessage || ''
+        if (giftMsg && giftMsg !== 'GIFT_VOUCHER_INVALID' && giftMsg.startsWith('GIFT_VOUCHER')) {
+          throw giftError
+        }
       }
     }
 
@@ -1037,7 +1039,7 @@ async function submit(preferWallet = false) {
               <span class="canva-confirm-book-cost-amount" dir="ltr">{{ formatCurrency(line.amount) }}</span>
             </div>
 
-            <div v-if="showDiscountAndGiftInput" class="canva-confirm-book-discount">
+            <div class="canva-confirm-book-discount">
               <label class="sr-only" for="confirm-discount">{{ t('booking.discountCode') }}</label>
               <div class="canva-confirm-book-discount-row">
                 <input

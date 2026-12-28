@@ -729,8 +729,6 @@ export async function markPaymentFailedAndSync(
   }
   const { releaseSplitWalletDebit } = await import('./splitPayWallet')
   await releaseSplitWalletDebit(payment.id)
-  const { releaseGiftVoucherReservationForPayment } = await import('./giftVouchers')
-  await releaseGiftVoucherReservationForPayment(payment.id)
   await syncPaymentToParent(payment.id)
   return toSafeIntent({ ...payment, status: 'FAILED' })
 }

@@ -61,6 +61,57 @@ for (const vp of viewports) {
       ).toBeVisible({ timeout: 30_000 })
     })
 
+    test('partial gift plus online payment redeems code', async ({ page, request, baseURL }) => {
+      test.setTimeout(180_000)
+      const headers = { 'x-admin-secret': ADMIN_SECRET }
+      const vanity = `PART${Date.now().toString().slice(-6)}`
+      const issue = await request.post(`${baseURL}/api/admin/gift-vouchers/codes`, {
+        headers,
+        data: {
+          nameFa: `E2E partial ${vanity}`,
+          budgetCapToman: 5_000_000,
+          amountToman: 80_000,
+          expiresAt: expiresAt(),
+          count: 1,
+          customCode: vanity,
+        },
+      })
+      expect(issue.ok()).toBeTruthy()
+      const issued = await issue.json()
+      const codeId = issued.codes[0].id as string
+
+      await loginAthleteViaApi(page)
+      await openAthleteCheckout(page)
+      await page.locator('#confirm-discount').fill(vanity)
+      const validatePromise = page.waitForResponse(
+        (res) => res.url().includes('/api/gift-vouchers/validate') && res.ok(),
+        { timeout: 20_000 },
+      )
+      await page.locator('.canva-confirm-book-discount-btn').filter({ hasText: 'اعمال' }).click()
+      await validatePromise
+      await expect(page.locator('.canva-confirm-book-cost-row').filter({ hasText: 'کد هدیه' })).toBeVisible({
+        timeout: 10_000,
+      })
+
+      await page.locator('.canva-confirm-book-cta').first().click()
+      const payOk = page.getByRole('link', { name: /پرداخت موفق/ })
+      await expect(payOk).toBeVisible({ timeout: 90_000 })
+      await payOk.click()
+      await expect.poll(async () => {
+        const list = await request.get(`${baseURL}/api/admin/gift-vouchers/codes?q=${vanity}`, { headers })
+        if (!list.ok()) return ''
+        const body = await list.json()
+        const row = (body.codes as Array<{ id: string; status: string }>).find((c) => c.id === codeId)
+        return row?.status || ''
+      }, { timeout: 60_000, intervals: [500, 1000, 2000] }).toBe('REDEEMED')
+
+      const list = await request.get(`${baseURL}/api/admin/gift-vouchers/codes?q=${vanity}`, { headers })
+      expect(list.ok()).toBeTruthy()
+      const body = await list.json()
+      const row = (body.codes as Array<{ id: string; status: string }>).find((c) => c.id === codeId)
+      expect(row?.status).toBe('REDEEMED')
+    })
+
     test('checkout applies custom vanity gift code', async ({ page, baseURL, request }) => {
       test.setTimeout(120_000)
       const vanity = `GOLZAN${Date.now().toString().slice(-6)}`

@@ -61,7 +61,10 @@ describe('gift voucher reservation lifecycle', () => {
     giftVoucherCodeUpdateMany.mockResolvedValue({ count: 1 })
     await transferGiftVoucherReservationPayment({ fromPaymentId: 'p-old', toPaymentId: 'p-new' })
     expect(giftVoucherCodeUpdateMany).toHaveBeenCalledWith({
-      where: { status: 'RESERVED', redeemedPaymentId: 'p-old' },
+      where: {
+        status: 'RESERVED',
+        OR: [{ redeemedPaymentId: 'p-old' }],
+      },
       data: { redeemedPaymentId: 'p-new' },
     })
   })
@@ -80,8 +83,9 @@ describe('gift voucher reservation lifecycle', () => {
     })
     giftVoucherCodeUpdateMany.mockResolvedValue({ count: 1 })
 
-    await finalizeGiftVoucherForPaidPayment('p-1')
+    const result = await finalizeGiftVoucherForPaidPayment('p-1')
 
+    expect(result.finalized).toBe(true)
     expect(giftVoucherCampaignUpdate).toHaveBeenCalledWith({
       where: { id: 'camp-1' },
       data: { redeemedAmountToman: { increment: 40_000 } },
