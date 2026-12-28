@@ -14,6 +14,7 @@ let bodyStyleSnapshot: {
   position: string
   top: string
   left: string
+  right: string
   width: string
   overflow: string
 } | null = null
@@ -21,7 +22,7 @@ let htmlOverflowSnapshot = ''
 
 function hasModalOverlayInDom(): boolean {
   if (typeof document === 'undefined') return false
-  return Boolean(document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay]'))
+  return Boolean(document.querySelector('[data-app-modal-overlay], [data-account-drawer-overlay], [data-dashboard-nav-overlay]'))
 }
 
 function isBodyPinned(): boolean {
