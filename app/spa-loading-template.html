@@ -101,3 +101,18 @@
     }
   }
 </style>
+<script>
+(function () {
+  var MIN = 550;
+  var start = Date.now();
+  var el = document.getElementById('__nuxt-loader') || document.getElementById('nuxt-spa-loading');
+  if (!el || el.dataset.inboxSplashPatched) return;
+  el.dataset.inboxSplashPatched = '1';
+  var orig = el.remove.bind(el);
+  el.remove = function () {
+    var wait = Math.max(0, MIN - (Date.now() - start));
+    if (wait <= 0) orig();
+    else setTimeout(orig, wait);
+  };
+})();
+</script>
