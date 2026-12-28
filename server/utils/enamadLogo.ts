@@ -3,7 +3,13 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+
+export const ENAMAD_LOGO_MAX_BYTES = 512 * 1024
 const UPSTREAM_TIMEOUT_MS = 3_000
+/** Successful logo disk/memory freshness before optional background revalidate. */
+export const ENAMAD_CACHE_TTL_MS = 8 * 60 * 60 * 1000
+/** After upstream failure, skip new upstream attempts (cold + stale revalidate). */
+export const ENAMAD_FAILURE_BACKOFF_MS = 7 * 60 * 1000
 
 export type EnamadLogoSource = 'upstream' | 'cache' | 'bundled'
 
@@ -15,6 +21,8 @@ export type CachedLogo = {
 }
 
 const memory = new Map<string, CachedLogo>()
+const lastFailureAt = new Map<string, number>()
+const coldFetchInflight = new Map<string, Promise<CachedLogo>>()
 const revalidateInflight = new Map<string, Promise<void>>()
 
 function cacheKey(id: string, code: string) {
@@ -100,6 +108,31 @@ export function loadBundledEnamadFallback(): CachedLogo | null {
   }
 }
 
+export function enamadLogoHttpCacheControl(source: EnamadLogoSource): string {
+  if (source === 'bundled') {
+    return 'public, max-age=300'
+  }
+  return 'public, max-age=86400, stale-while-revalidate=604800'
+}
+
+function cacheEntryIsFresh(entry: CachedLogo): boolean {
+  return entry.fetchedAt > 0 && Date.now() - entry.fetchedAt < ENAMAD_CACHE_TTL_MS
+}
+
+function isInFailureBackoff(key: string): boolean {
+  const failedAt = lastFailureAt.get(key)
+  if (!failedAt) return false
+  return Date.now() - failedAt < ENAMAD_FAILURE_BACKOFF_MS
+}
+
+function recordUpstreamFailure(key: string) {
+  lastFailureAt.set(key, Date.now())
+}
+
+function clearUpstreamFailure(key: string) {
+  lastFailureAt.delete(key)
+}
+
 async function readDiskCache(key: string): Promise<CachedLogo | null> {
   try {
     const metaRaw = await readFile(cacheMetaPath(key), 'utf8')
@@ -138,6 +171,48 @@ async function setCached(key: string, entry: CachedLogo) {
   await writeDiskCache(key, entry)
 }
 
+async function readUpstreamBody(res: Response): Promise<Buffer> {
+  const contentLength = res.headers.get('content-length')
+  if (contentLength) {
+    const declared = Number(contentLength)
+    if (Number.isFinite(declared) && declared > ENAMAD_LOGO_MAX_BYTES) {
+      throw createError({ statusCode: 502, statusMessage: 'Enamad logo upstream response too large' })
+    }
+  }
+
+  if (!res.body) {
+    const body = Buffer.from(await res.arrayBuffer())
+    if (body.length > ENAMAD_LOGO_MAX_BYTES) {
+      throw createError({ statusCode: 502, statusMessage: 'Enamad logo upstream response too large' })
+    }
+    return body
+  }
+
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > ENAMAD_LOGO_MAX_BYTES) {
+        throw createError({ statusCode: 502, statusMessage: 'Enamad logo upstream response too large' })
+      }
+      chunks.push(value)
+    }
+  }
+  finally {
+    try {
+      await reader.cancel()
+    }
+    catch {
+      // ignore
+    }
+  }
+  return Buffer.concat(chunks)
+}
+
 async function fetchUpstream(id: string, code: string): Promise<CachedLogo> {
   const upstream = upstreamLogoUrl(id, code)
   const res = await fetch(upstream, {
@@ -150,7 +225,7 @@ async function fetchUpstream(id: string, code: string): Promise<CachedLogo> {
   if (!res.ok) {
     throw createError({ statusCode: 502, statusMessage: `Enamad logo upstream ${res.status}` })
   }
-  const body = Buffer.from(await res.arrayBuffer())
+  const body = await readUpstreamBody(res)
   const contentType = normalizeImageContentType(res.headers.get('content-type'), body)
   if (!contentType) {
     throw createError({ statusCode: 502, statusMessage: 'Enamad logo upstream is not an image' })
@@ -164,11 +239,17 @@ async function fetchFreshAndCache(id: string, code: string, key: string): Promis
   return entry
 }
 
-function scheduleRevalidate(id: string, code: string, key: string) {
+function scheduleStaleRevalidate(id: string, code: string, key: string) {
+  if (isInFailureBackoff(key)) return
   if (revalidateInflight.has(key)) return
+
   const job = fetchFreshAndCache(id, code, key)
-    .then(() => undefined)
-    .catch(() => undefined)
+    .then(() => {
+      clearUpstreamFailure(key)
+    })
+    .catch(() => {
+      recordUpstreamFailure(key)
+    })
     .finally(() => {
       revalidateInflight.delete(key)
     })
@@ -176,27 +257,52 @@ function scheduleRevalidate(id: string, code: string, key: string) {
 }
 
 function resolveFallbackOrThrow(cached: CachedLogo | null): CachedLogo {
-  if (cached) return cached
+  if (cached) return { ...cached, source: 'cache' }
   const bundled = loadBundledEnamadFallback()
   if (bundled) return bundled
   throw createError({ statusCode: 502, statusMessage: 'Enamad logo fetch failed' })
 }
 
+async function fetchColdWithSingleFlight(id: string, code: string, key: string): Promise<CachedLogo> {
+  const inflight = coldFetchInflight.get(key)
+  if (inflight) return inflight
+
+  const job = (async () => {
+    try {
+      const entry = await fetchFreshAndCache(id, code, key)
+      clearUpstreamFailure(key)
+      return entry
+    }
+    catch {
+      recordUpstreamFailure(key)
+      const cached = await getCached(key)
+      return resolveFallbackOrThrow(cached)
+    }
+    finally {
+      coldFetchInflight.delete(key)
+    }
+  })()
+
+  coldFetchInflight.set(key, job)
+  return job
+}
+
 /**
- * Stale-while-revalidate: return cached logo immediately when present; otherwise short upstream fetch, then bundled static asset.
+ * Serve cached logo when fresh; revalidate only after TTL. Cold misses dedupe upstream fetches; failures back off.
  */
 export async function fetchEnamadLogo(id: string, code: string): Promise<CachedLogo> {
   const key = cacheKey(id, code)
   const cached = await getCached(key)
   if (cached) {
-    scheduleRevalidate(id, code, key)
+    if (!cacheEntryIsFresh(cached)) {
+      scheduleStaleRevalidate(id, code, key)
+    }
     return { ...cached, source: 'cache' }
   }
 
-  try {
-    return await fetchFreshAndCache(id, code, key)
+  if (isInFailureBackoff(key)) {
+    return resolveFallbackOrThrow(null)
   }
-  catch {
-    return resolveFallbackOrThrow(cached)
-  }
+
+  return fetchColdWithSingleFlight(id, code, key)
 }

@@ -1,4 +1,4 @@
-import { fetchEnamadLogo } from '../../utils/enamadLogo.ts'
+import { enamadLogoHttpCacheControl, fetchEnamadLogo } from '../../utils/enamadLogo.ts'
 
 /**
  * Same-origin proxy for the official Enamad badge image (trustseal.enamad.ir).
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const { body, contentType, fetchedAt, source } = await fetchEnamadLogo(id, code)
   const ageSec = fetchedAt > 0 ? Math.max(0, Math.floor((Date.now() - fetchedAt) / 1000)) : 0
   setHeader(event, 'Content-Type', contentType)
-  setHeader(event, 'Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
+  setHeader(event, 'Cache-Control', enamadLogoHttpCacheControl(source))
   setHeader(event, 'Age', String(ageSec))
   setHeader(event, 'X-Enamad-Logo-Source', source)
   return body
