@@ -32,6 +32,7 @@ import { releaseSplitWalletDebit } from '../../utils/splitPayWallet'
 import { creditOwnerForPaidPayment } from '../../utils/settlement'
 import { confirmZeroAmountCheckout } from '../../utils/zeroAmountCheckout'
 import { debitWallet, getWalletBalance } from '../../utils/wallet'
+import { shouldUseInPlaceBookingPaymentRefresh } from '../../utils/giftVoucherCheckout'
 
 async function supersedeForCheckout(
   paymentId: string,
@@ -452,15 +453,27 @@ export default defineEventHandler(async (event) => {
     preservedMetadata.openMatchParticipantId = body.openMatchParticipantId
   }
   let supersededPaymentId: string | null = null
+  const inPlaceBookingRefresh = shouldUseInPlaceBookingPaymentRefresh({
+    bookingId: body.bookingId,
+    coachSessionId: body.coachSessionId,
+    packageBookingId: body.packageBookingId,
+    competitionEntryId: body.competitionEntryId,
+    openMatchParticipantId: body.openMatchParticipantId,
+    walletPartial: useWalletMode === 'partial',
+    existingPaymentMetadataJson: existingPayment?.metadataJson,
+  })
   if (existingPayment && isPaymentPayableOnline(existingPayment.status)) {
     // Competition checkout keeps the join-linked payment and refreshes intent in place —
     // except split-pay, whose wallet rail must be released on a fresh row (in-place refresh drops split meta).
     const existingIsSplit = Boolean(readSplitPayMeta(parsePaymentMetadata(existingPayment.metadataJson)))
     if (
-      !body.competitionEntryId
-      || body.openMatchParticipantId
-      || useWalletMode === 'partial'
-      || existingIsSplit
+      !inPlaceBookingRefresh
+      && (
+        !body.competitionEntryId
+        || body.openMatchParticipantId
+        || useWalletMode === 'partial'
+        || existingIsSplit
+      )
     ) {
       const superseded = await supersedeForCheckout(existingPayment.id, existingPayment)
       if (superseded.keep) {
@@ -616,7 +629,12 @@ export default defineEventHandler(async (event) => {
         userId: (body.competitionEntryId || body.openMatchParticipantId) ? user.id : undefined,
         purpose: checkoutPurpose,
         idempotencyKey,
-        existingPaymentId: (body.competitionEntryId || body.openMatchParticipantId) && existingPayment
+        existingPaymentId: existingPayment
+          && (
+            inPlaceBookingRefresh
+            || body.competitionEntryId
+            || body.openMatchParticipantId
+          )
           ? existingPayment.id
           : undefined,
         preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import {
   finalizeGiftVoucherForPaidPayment,
+  releaseGiftVoucherReservationForBooking,
   releaseGiftVoucherReservationForPayment,
   reserveGiftVoucherCode,
   transferGiftVoucherReservationPayment,
@@ -10,10 +11,14 @@ const giftVoucherCodeUpdateMany = vi.fn()
 const giftVoucherCodeFindUnique = vi.fn()
 const giftVoucherCampaignUpdate = vi.fn()
 const paymentFindUnique = vi.fn()
+const paymentFindFirst = vi.fn()
 
 vi.mock('./prisma', () => ({
   prisma: {
-    payment: { findUnique: (...args: unknown[]) => paymentFindUnique(...args) },
+    payment: {
+      findUnique: (...args: unknown[]) => paymentFindUnique(...args),
+      findFirst: (...args: unknown[]) => paymentFindFirst(...args),
+    },
     giftVoucherCode: { updateMany: (...args: unknown[]) => giftVoucherCodeUpdateMany(...args) },
     $transaction: async (fn: (tx: unknown) => Promise<void>) => fn({
       giftVoucherCode: {
@@ -31,6 +36,8 @@ describe('gift voucher reservation lifecycle', () => {
     giftVoucherCodeFindUnique.mockReset()
     giftVoucherCampaignUpdate.mockReset()
     paymentFindUnique.mockReset()
+    paymentFindFirst.mockReset()
+    paymentFindFirst.mockResolvedValue(null)
   })
 
   it('reserveGiftVoucherCode claims ACTIVE only', async () => {
@@ -45,6 +52,14 @@ describe('gift voucher reservation lifecycle', () => {
     expect(giftVoucherCodeUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ status: 'ACTIVE' }),
       data: expect.objectContaining({ status: 'RESERVED' }),
+    }))
+  })
+
+  it('releaseGiftVoucherReservationForBooking clears by redeemedBookingId', async () => {
+    giftVoucherCodeUpdateMany.mockResolvedValue({ count: 1 })
+    await releaseGiftVoucherReservationForBooking('b-series')
+    expect(giftVoucherCodeUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ redeemedBookingId: 'b-series' }),
     }))
   })
 

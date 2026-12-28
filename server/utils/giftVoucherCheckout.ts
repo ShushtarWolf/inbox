@@ -1,9 +1,30 @@
 import { GIFT_VOUCHER_META_ID_KEY } from '#shared/giftVoucher.ts'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { readSplitPayMeta } from '#shared/splitPay.ts'
 import {
   releaseGiftVoucherReservationForPayment,
   transferGiftVoucherReservationPayment,
 } from './giftVouchers'
 import { prisma } from './prisma'
+
+/** Court booking IPG retry refreshes the same payable row so gift metadata is never stranded on SUPERSEDED. */
+export function shouldUseInPlaceBookingPaymentRefresh(opts: {
+  bookingId?: string
+  coachSessionId?: string
+  packageBookingId?: string
+  competitionEntryId?: string
+  openMatchParticipantId?: string
+  walletPartial?: boolean
+  existingPaymentMetadataJson?: string | null
+}): boolean {
+  if (!opts.bookingId) return false
+  if (opts.coachSessionId || opts.packageBookingId || opts.competitionEntryId || opts.openMatchParticipantId) {
+    return false
+  }
+  if (opts.walletPartial) return false
+  if (readSplitPayMeta(parsePaymentMetadata(opts.existingPaymentMetadataJson))) return false
+  return true
+}
 
 export function preservedMetadataHasGift(preserved: Record<string, unknown>): boolean {
   return typeof preserved[GIFT_VOUCHER_META_ID_KEY] === 'string'

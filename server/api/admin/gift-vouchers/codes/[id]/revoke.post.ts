@@ -20,8 +20,10 @@ export default defineEventHandler(async (event) => {
       }
     }
 
+    const revokeableStatuses: Array<'ACTIVE' | 'EXPIRED' | 'RESERVED'> =
+      current.status === 'RESERVED' ? ['RESERVED'] : ['ACTIVE', 'EXPIRED']
     const claimed = await tx.giftVoucherCode.updateMany({
-      where: { id, status: { in: ['ACTIVE', 'EXPIRED'] } },
+      where: { id, status: { in: revokeableStatuses } },
       data: {
         status: 'REVOKED',
         revokedAt: new Date(),
@@ -38,7 +40,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, statusMessage: 'GIFT_VOUCHER_REVOKE_CONFLICT' })
     }
     const updated = await tx.giftVoucherCode.findUniqueOrThrow({ where: { id } })
-    if (current.status === 'ACTIVE' || current.status === 'EXPIRED') {
+    if (current.status === 'ACTIVE' || current.status === 'EXPIRED' || current.status === 'RESERVED') {
       await tx.giftVoucherCampaign.update({
         where: { id: current.campaignId },
         data: { issuedAmountToman: { decrement: current.amountToman } },

@@ -151,6 +151,42 @@ export type GiftVoucherFinalizeResult =
   | { finalized: false }
   | { finalized: true; giftVoucherId: string; giftAmountToman: number }
 
+/** Free RESERVED gift tied to a cancelled unpaid booking (incl. series slot without paymentId). */
+export async function releaseGiftVoucherReservationForBooking(
+  bookingId: string,
+  db: DbClient = prisma,
+) {
+  if (!bookingId) return
+  if (!(db as Prisma.TransactionClient).giftVoucherCode?.updateMany) return
+  await db.giftVoucherCode.updateMany({
+    where: {
+      status: 'RESERVED',
+      redeemedBookingId: bookingId,
+    },
+    data: {
+      status: 'ACTIVE',
+      redeemedAt: null,
+      redeemedByUserId: null,
+      redeemedBookingId: null,
+      redeemedPaymentId: null,
+    },
+  })
+  const paymentClient = (db as Prisma.TransactionClient).payment
+  if (paymentClient?.findFirst) {
+    const unpaid = await paymentClient.findFirst({
+      where: {
+        bookingId,
+        status: { in: ['PENDING_ONLINE', 'FAILED', 'PAY_AT_CLUB', 'PENDING_AT_CLUB'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    })
+    if (unpaid?.id) {
+      await releaseGiftVoucherReservationForPayment(unpaid.id, db)
+    }
+  }
+}
+
 /** Free a reserved code when checkout / hold is abandoned without payment. */
 export async function releaseGiftVoucherReservationForPayment(
   paymentId: string,

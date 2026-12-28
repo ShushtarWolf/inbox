@@ -22,6 +22,12 @@ vi.mock('./paymentSync', () => ({
   syncPaymentToParent: vi.fn().mockResolvedValue(undefined),
 }))
 
+const releaseGiftVoucherReservationForBooking = vi.fn()
+vi.mock('./giftVouchers', () => ({
+  releaseGiftVoucherReservationForBooking: (...args: unknown[]) => releaseGiftVoucherReservationForBooking(...args),
+  releaseGiftVoucherReservationForPayment: vi.fn(),
+}))
+
 vi.stubGlobal('prisma', {
   booking: { update: (...args: unknown[]) => bookingUpdate(...args) },
   slot: { update: (...args: unknown[]) => slotUpdate(...args) },
@@ -45,6 +51,7 @@ import { cancelCoachSession, cancelCourtBooking } from './cancellations'
 describe('coach lesson ↔ court cancel unwind', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    releaseGiftVoucherReservationForBooking.mockResolvedValue(undefined)
     transaction.mockImplementation(async (fn: (tx: typeof prisma) => unknown) => fn(prisma as never))
     refundPaymentForCancellation.mockResolvedValue({
       refunded: true,
@@ -94,6 +101,19 @@ describe('coach lesson ↔ court cancel unwind', () => {
     expect(refundPaymentForCancellation).toHaveBeenCalledWith(
       expect.objectContaining({ paymentId: 'pay-court', userId: 'coach-user' }),
     )
+    expect(releaseGiftVoucherReservationForBooking).toHaveBeenCalledWith('book-1', expect.anything())
+  })
+
+  it('cancelCourtBooking releases gift when series cancel omits paymentId', async () => {
+    coachSessionFindUnique.mockResolvedValue(null)
+    await cancelCourtBooking({
+      bookingId: 'book-1',
+      slotId: 'slot-1',
+      reason: 'series-unpaid',
+      paymentId: null,
+    })
+    expect(releaseGiftVoucherReservationForBooking).toHaveBeenCalledWith('book-1', expect.anything())
+    expect(refundPaymentForCancellation).not.toHaveBeenCalled()
   })
 
   it('cancelCoachSession releases linked court with skipLinkedCoachSession', async () => {

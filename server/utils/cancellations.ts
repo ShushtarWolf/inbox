@@ -56,6 +56,11 @@ export async function cancelCourtBooking(options: {
       },
     })
 
+    {
+      const { releaseGiftVoucherReservationForBooking } = await import('./giftVouchers')
+      await releaseGiftVoucherReservationForBooking(options.bookingId, tx)
+    }
+
     if (options.paymentId) {
       if (tx.payment?.findUnique) {
         const payRow = await tx.payment.findUnique({
