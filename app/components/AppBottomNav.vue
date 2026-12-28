@@ -21,8 +21,10 @@ const navAriaLabel = computed(() => props.landmarkLabel ?? t('nav.landmarkBottom
 
 const linkItems = computed(() => props.items.filter((item) => !item.action))
 
-/** Five dense FA tabs (admin ops) need horizontal pan; grid squashes labels on ~375px. */
-const scrollLayout = computed(() => props.items.length >= 5)
+/** Six+ ops tabs (admin) need horizontal pan; public product nav stays a full-width grid through five tabs. */
+const scrollLayout = computed(() => props.items.length > 5)
+
+const fiveColumnGrid = computed(() => !scrollLayout.value && props.items.length === 5)
 
 const columnsClass = computed(() => {
   if (props.items.length <= 3) return 'grid-cols-3'
@@ -31,13 +33,38 @@ const columnsClass = computed(() => {
   return ''
 })
 
+const navEl = ref<HTMLElement | null>(null)
+
 function isActive(to: string) {
   return isNavItemActive(route.path, to, linkItems.value)
 }
+
+function scrollActiveTabIntoView() {
+  if (!scrollLayout.value || !import.meta.client) return
+  const root = navEl.value
+  if (!root) return
+  const active = root.querySelector<HTMLElement>('[aria-current="page"]')
+  active?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+onMounted(() => {
+  nextTick(scrollActiveTabIntoView)
+})
+
+watch(
+  () => route.path,
+  () => nextTick(scrollActiveTabIntoView),
+)
+
+watch(
+  () => props.items.length,
+  () => nextTick(scrollActiveTabIntoView),
+)
 </script>
 
 <template>
   <nav
+    ref="navEl"
     :aria-label="navAriaLabel"
     class="fixed inset-x-0 bottom-0 z-50 border-t pb-[var(--sz-safe-bottom)] shadow-venus-sm"
     :class="[
@@ -51,8 +78,8 @@ function isActive(to: string) {
     <div
       :class="
         scrollLayout
-          ? 'inline-flex w-max min-w-full flex-nowrap'
-          : ['mx-auto grid w-full', maxWidthClass, columnsClass]
+          ? 'inline-flex w-max min-w-full flex-nowrap px-3'
+          : ['mx-auto grid min-h-16 w-full', maxWidthClass, columnsClass]
       "
     >
       <component
@@ -61,11 +88,13 @@ function isActive(to: string) {
         :key="item.to + item.label"
         v-bind="item.action ? { type: 'button' } : { to: item.to }"
         :aria-current="item.action ? undefined : primaryNavAriaCurrent(isActive(item.to), false)"
-        class="relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 py-3 text-center text-xs font-medium leading-tight transition-colors"
+        class="relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 py-3 text-center font-medium leading-tight transition-colors"
         :class="[
           scrollLayout
-            ? 'min-w-[5.25rem] w-max max-w-none shrink-0 flex-none whitespace-nowrap px-3'
-            : 'px-2',
+            ? 'min-w-[5.25rem] w-max max-w-none shrink-0 flex-none whitespace-nowrap px-3 text-xs'
+            : fiveColumnGrid
+              ? 'min-w-0 px-1 text-[10px]'
+              : 'px-2 text-xs',
           !item.action && isActive(item.to)
             ? (dark ? 'text-brand-gold' : 'text-brand-primary')
             : (dark ? 'text-white/70' : 'text-brand-gray-500'),
@@ -74,11 +103,12 @@ function isActive(to: string) {
       >
         <span
           v-if="!item.action && isActive(item.to) && !dark"
-          class="absolute inset-x-4 top-0 h-0.5 bg-brand-primary"
+          class="absolute top-0 h-0.5 bg-brand-primary"
+          :class="fiveColumnGrid ? 'inset-x-1' : 'inset-x-4'"
           aria-hidden="true"
         />
         <AppIcon :name="item.icon || 'circle'" size="md" :filled="!item.action && isActive(item.to)" />
-        {{ item.label }}
+        <span class="w-full min-w-0" :class="fiveColumnGrid ? 'line-clamp-2' : ''">{{ item.label }}</span>
         <span v-if="item.badge" class="absolute end-2 top-2 bg-brand-primary px-1 text-[9px] font-medium text-white" style="border-radius: var(--sz-canva-radius);">{{ item.badge }}</span>
       </component>
     </div>
