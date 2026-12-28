@@ -1,4 +1,6 @@
+import type { Prisma } from '@prisma/client'
 import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
+import { prisma } from './prisma'
 import {
   GIFT_VOUCHER_META_AMOUNT_KEY,
   GIFT_VOUCHER_META_ID_KEY,
@@ -25,9 +27,10 @@ export async function recordGiftVoucherMarketingIfNeeded(
 
   const code = await db.giftVoucherCode.findUnique({
     where: { id: giftVoucherId },
-    select: { id: true, campaignId: true, redeemedPaymentId: true },
+    select: { id: true, campaignId: true, redeemedPaymentId: true, status: true },
   })
-  if (!code || code.redeemedPaymentId !== paymentId) return null
+  if (!code || code.status !== 'REDEEMED') return null
+  if (code.redeemedPaymentId && code.redeemedPaymentId !== paymentId) return null
 
   const run = async (tx: Prisma.TransactionClient) => ensureGiftVoucherMarketingLedger(tx, {
     giftVoucherCodeId: code.id,

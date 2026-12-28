@@ -56,6 +56,7 @@ describe('assertCampaignBudgetForIssue', () => {
       issuedAmountToman: 400_000,
     })
     const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(0),
       giftVoucherCampaign: {
         findUniqueOrThrow: giftVoucherCampaignFindUniqueOrThrow,
       },

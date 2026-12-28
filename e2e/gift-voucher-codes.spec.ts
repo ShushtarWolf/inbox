@@ -176,3 +176,49 @@ test('gift voucher admin API: vanity, prefix batch, duplicate rejection', async 
   const revoke = await request.post(`/api/admin/gift-vouchers/codes/${id}/revoke`, { headers })
   expect(revoke.ok()).toBeTruthy()
 })
+
+test('full gift cover completes checkout and redeems code', async ({ page, request, baseURL }) => {
+  test.setTimeout(180_000)
+  const headers = { 'x-admin-secret': ADMIN_SECRET }
+  const vanity = `COVER${Date.now().toString().slice(-6)}`
+  const issue = await request.post(`${baseURL}/api/admin/gift-vouchers/codes`, {
+    headers,
+    data: {
+      nameFa: `E2E cover ${vanity}`,
+      budgetCapToman: 20_000_000,
+      amountToman: 10_000_000,
+      expiresAt: expiresAt(),
+      count: 1,
+      customCode: vanity,
+    },
+  })
+  expect(issue.ok()).toBeTruthy()
+  const issued = await issue.json()
+  const codeId = issued.codes[0].id as string
+
+  await loginAthleteViaApi(page)
+  await openAthleteCheckout(page)
+  const discount = page.locator('#confirm-discount')
+  await discount.fill(vanity)
+  const validatePromise = page.waitForResponse(
+    (res) => res.url().includes('/api/gift-vouchers/validate') && res.ok(),
+    { timeout: 20_000 },
+  )
+  await page.locator('.canva-confirm-book-discount-btn').filter({ hasText: 'اعمال' }).click()
+  await validatePromise
+  const checkoutPromise = page.waitForResponse(
+    (res) => res.url().includes('/api/payments/checkout') && res.ok(),
+    { timeout: 60_000 },
+  )
+  await page.locator('.canva-confirm-book-cta').first().click()
+  await checkoutPromise
+  await expect(page.locator('.canva-confirm-book-cta').filter({ hasText: 'مشاهده رزروها' })).toBeVisible({
+    timeout: 60_000,
+  })
+
+  const list = await request.get(`${baseURL}/api/admin/gift-vouchers/codes?q=${vanity}`, { headers })
+  expect(list.ok()).toBeTruthy()
+  const body = await list.json()
+  const row = (body.codes as Array<{ id: string; status: string }>).find((c) => c.id === codeId)
+  expect(row?.status).toBe('REDEEMED')
+})

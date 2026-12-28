@@ -450,6 +450,11 @@ const showCashAtClubChoice = computed(() =>
   && !seasonActive.value,
 )
 
+/** Gift codes are online-checkout only — no pay-at-club or season/weekly packs. */
+const showDiscountAndGiftInput = computed(() =>
+  !seasonActive.value && paymentChoice.value !== 'cash_at_club',
+)
+
 const showWalletCta = computed(() =>
   paymentChoice.value !== 'cash_at_club'
   && Boolean(user.value)
@@ -537,6 +542,18 @@ watch(multiDay, (isMulti) => {
   equipmentAvailability.value = {}
   resetSeasonState()
 })
+
+function clearGiftDiscountIfBlocked() {
+  if (showDiscountAndGiftInput.value) return
+  if (appliedDiscount.value?.kind === 'gift') {
+    appliedDiscount.value = null
+    discountInput.value = ''
+    discountError.value = ''
+  }
+}
+
+watch(paymentChoice, clearGiftDiscountIfBlocked)
+watch(seasonActive, clearGiftDiscountIfBlocked)
 
 watch(weeklyRepeat, (on) => {
   if (!on) {
@@ -749,9 +766,6 @@ async function submit(preferWallet = false) {
       endTime: slot.endTime,
       slotIds: [slot.id],
       // Membership is resolved server-side from the athlete session — do not send MEMBER:…
-      giftVoucherCode: appliedDiscount.value?.kind === 'gift'
-        ? appliedDiscount.value.code
-        : undefined,
       discountCode: appliedDiscount.value?.kind === 'membership' || appliedDiscount.value?.kind === 'gift'
         ? undefined
         : appliedDiscount.value?.code,
@@ -1023,7 +1037,7 @@ async function submit(preferWallet = false) {
               <span class="canva-confirm-book-cost-amount" dir="ltr">{{ formatCurrency(line.amount) }}</span>
             </div>
 
-            <div class="canva-confirm-book-discount">
+            <div v-if="showDiscountAndGiftInput" class="canva-confirm-book-discount">
               <label class="sr-only" for="confirm-discount">{{ t('booking.discountCode') }}</label>
               <div class="canva-confirm-book-discount-row">
                 <input

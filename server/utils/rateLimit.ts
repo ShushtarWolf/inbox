@@ -61,6 +61,12 @@ const KEY_LIMITS: Record<string, RateLimitKeyConfig> = {
     perUser: true,
     statusMessage: 'CHAT_SEND_RATE_LIMITED',
   },
+  'gift-vouchers:validate': {
+    windowMs: Number(process.env.GIFT_VOUCHER_VALIDATE_WINDOW_MS) || 60_000,
+    max: Number(process.env.GIFT_VOUCHER_VALIDATE_MAX) || 20,
+    perUser: true,
+    statusMessage: 'GIFT_VOUCHER_VALIDATE_RATE_LIMITED',
+  },
 }
 
 /** OTP send: max requests per phone (default 3 / 10 min). */

@@ -7,7 +7,11 @@ describe('shouldExpectSettlementLedgerEntry gift voucher', () => {
       status: 'PAID',
       method: 'IPG',
       amount: 0,
-      metadataJson: JSON.stringify({ giftVoucherAmount: 250_000, giftVoucherId: 'gv-1' }),
+      metadataJson: JSON.stringify({
+        zeroAmountCheckout: true,
+        giftVoucherAmount: 250_000,
+        giftVoucherId: 'gv-1',
+      }),
     })).toBe(true)
   })
 })

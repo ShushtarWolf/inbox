@@ -1,6 +1,6 @@
 import { toAsciiDigits } from './digits.ts'
 
-export type GiftVoucherCodeStatus = 'ACTIVE' | 'REDEEMED' | 'EXPIRED' | 'REVOKED'
+export type GiftVoucherCodeStatus = 'ACTIVE' | 'RESERVED' | 'REDEEMED' | 'EXPIRED' | 'REVOKED'
 
 /** Segment: Persian letters, Latin A–Z, digits (after normalization). */
 const GIFT_CODE_CHAR = String.raw`[\u0600-\u06FFA-Z0-9]`
@@ -72,7 +72,7 @@ export function evaluateGiftVoucherUsable(opts: {
 }): GiftVoucherValidity {
   const now = opts.now || new Date()
   if (opts.status === 'REVOKED') return { ok: false, reason: 'revoked' }
-  if (opts.status === 'REDEEMED') return { ok: false, reason: 'already_used' }
+  if (opts.status === 'REDEEMED' || opts.status === 'RESERVED') return { ok: false, reason: 'already_used' }
   if (opts.status === 'EXPIRED' || opts.expiresAt.getTime() <= now.getTime()) {
     return { ok: false, reason: 'expired' }
   }

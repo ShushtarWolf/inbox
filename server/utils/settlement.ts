@@ -40,7 +40,7 @@ import {
   giftVoucherAmountFromMeta,
   settlementGrossWithGiftVoucher,
 } from '#shared/giftVoucher.ts'
-import { ensureGiftVoucherMarketingLedger } from './giftVouchers'
+import { ensureGiftVoucherMarketingLedger, finalizeGiftVoucherForPaidPayment } from './giftVouchers'
 import { canSettleOwnerForPaidPayment } from '#shared/deskPaidGuard.ts'
 import { openMatchSettlementIdempotencyKey } from '#shared/openMatch.ts'
 
@@ -805,6 +805,7 @@ export async function creditOwnerForPaidPayment(
   if (!payment || payment.status !== 'PAID' || payment.purpose === 'topup') {
     return { credited: false as const, reason: 'not_paid_booking' as const }
   }
+  await finalizeGiftVoucherForPaidPayment(paymentId, db)
   // Athlete open-match shares settle once on match confirm (see settleOpenMatchOnConfirm).
   if (payment.purpose === 'open_match') {
     const meta = parsePaymentMetadata(payment.metadataJson)

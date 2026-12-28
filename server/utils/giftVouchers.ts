@@ -1,5 +1,6 @@
 import { createError } from 'h3'
 import type { GiftVoucherCode, GiftVoucherCampaign, Prisma } from '@prisma/client'
+import { parsePaymentMetadata } from '#shared/cancelRefund.ts'
 import {
   applyGiftVoucherToSubtotal,
   evaluateGiftVoucherBatchPrefix,
@@ -10,10 +11,14 @@ import {
   GIFT_VOUCHER_META_AMOUNT_KEY,
   GIFT_VOUCHER_META_CODE_KEY,
   GIFT_VOUCHER_META_ID_KEY,
+  giftVoucherAmountFromMeta,
   normalizeGiftVoucherBatchPrefix,
   normalizeGiftVoucherCode,
   normalizeVanityGiftVoucherCode,
 } from '#shared/giftVoucher.ts'
+import { prisma } from './prisma'
+
+type DbClient = Prisma.TransactionClient | typeof prisma
 
 export type ResolvedGiftVoucher = {
   id: string
@@ -91,15 +96,14 @@ export function giftVoucherPaymentMetadata(gift: ResolvedGiftVoucher) {
   }
 }
 
-/** Atomic one-time redeem — fails if already claimed or no longer ACTIVE. */
-export async function redeemGiftVoucherCode(
+/** Hold a one-time code on booking create — released if payment never settles. */
+export async function reserveGiftVoucherCode(
   tx: Prisma.TransactionClient,
   opts: {
     giftVoucherId: string
     userId: string
     bookingId: string
     paymentId: string
-    redeemedAmountToman: number
     now?: Date
   },
 ) {
@@ -111,8 +115,7 @@ export async function redeemGiftVoucherCode(
       expiresAt: { gt: now },
     },
     data: {
-      status: 'REDEEMED',
-      redeemedAt: now,
+      status: 'RESERVED',
       redeemedByUserId: opts.userId,
       redeemedBookingId: opts.bookingId,
       redeemedPaymentId: opts.paymentId,
@@ -121,6 +124,125 @@ export async function redeemGiftVoucherCode(
   if (claimed.count !== 1) {
     giftError('GIFT_VOUCHER_USED')
   }
+}
+
+/** Move reservation to a replacement checkout payment row. */
+export async function transferGiftVoucherReservationPayment(
+  opts: { fromPaymentId: string; toPaymentId: string },
+  db: DbClient = prisma,
+) {
+  if (!opts.fromPaymentId || !opts.toPaymentId || opts.fromPaymentId === opts.toPaymentId) return
+  await db.giftVoucherCode.updateMany({
+    where: {
+      status: 'RESERVED',
+      redeemedPaymentId: opts.fromPaymentId,
+    },
+    data: { redeemedPaymentId: opts.toPaymentId },
+  })
+}
+
+/** Free a reserved code when checkout / hold is abandoned without payment. */
+export async function releaseGiftVoucherReservationForPayment(
+  paymentId: string,
+  db: DbClient = prisma,
+) {
+  if (!paymentId) return
+  await db.giftVoucherCode.updateMany({
+    where: {
+      status: 'RESERVED',
+      redeemedPaymentId: paymentId,
+    },
+    data: {
+      status: 'ACTIVE',
+      redeemedAt: null,
+      redeemedByUserId: null,
+      redeemedBookingId: null,
+      redeemedPaymentId: null,
+    },
+  })
+}
+
+/** Finalize reserved code when payment is PAID — idempotent for REDEEMED same payment. */
+export async function finalizeGiftVoucherForPaidPayment(
+  paymentId: string,
+  db: DbClient = prisma,
+) {
+  const payment = await db.payment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, status: true, metadataJson: true },
+  })
+  if (!payment || payment.status !== 'PAID') return
+  const meta = parsePaymentMetadata(payment.metadataJson)
+  const giftVoucherId = typeof meta[GIFT_VOUCHER_META_ID_KEY] === 'string'
+    ? meta[GIFT_VOUCHER_META_ID_KEY]
+    : ''
+  const redeemedAmountToman = giftVoucherAmountFromMeta(meta)
+  if (!giftVoucherId || redeemedAmountToman <= 0) return
+
+  const run = async (tx: Prisma.TransactionClient) => {
+    const existing = await tx.giftVoucherCode.findUnique({
+      where: { id: giftVoucherId },
+      select: { id: true, status: true, redeemedPaymentId: true, campaignId: true },
+    })
+    if (!existing) return
+    if (existing.status === 'REDEEMED' && existing.redeemedPaymentId === paymentId) return
+    if (existing.status !== 'RESERVED') return
+    if (existing.redeemedPaymentId && existing.redeemedPaymentId !== paymentId) return
+
+    const now = new Date()
+    const claimed = await tx.giftVoucherCode.updateMany({
+      where: {
+        id: giftVoucherId,
+        status: 'RESERVED',
+        OR: [
+          { redeemedPaymentId: paymentId },
+          { redeemedPaymentId: null },
+        ],
+      },
+      data: {
+        status: 'REDEEMED',
+        redeemedAt: now,
+        redeemedPaymentId: paymentId,
+      },
+    })
+    if (claimed.count !== 1) return
+
+    await tx.giftVoucherCampaign.update({
+      where: { id: existing.campaignId },
+      data: { redeemedAmountToman: { increment: redeemedAmountToman } },
+    })
+  }
+
+  if (db === prisma) await prisma.$transaction(run)
+  else await run(db as Prisma.TransactionClient)
+}
+
+/** @deprecated Use reserveGiftVoucherCode + finalizeGiftVoucherForPaidPayment. */
+export async function redeemGiftVoucherCode(
+  tx: Prisma.TransactionClient,
+  opts: {
+    giftVoucherId: string
+    userId: string
+    bookingId: string
+    paymentId: string
+    redeemedAmountToman: number
+    now?: Date
+  },
+) {
+  await reserveGiftVoucherCode(tx, opts)
+  const now = opts.now || new Date()
+  const claimed = await tx.giftVoucherCode.updateMany({
+    where: {
+      id: opts.giftVoucherId,
+      status: 'RESERVED',
+      redeemedPaymentId: opts.paymentId,
+    },
+    data: {
+      status: 'REDEEMED',
+      redeemedAt: now,
+    },
+  })
+  if (claimed.count !== 1) giftError('GIFT_VOUCHER_USED')
   const row = await tx.giftVoucherCode.findUniqueOrThrow({
     where: { id: opts.giftVoucherId },
     select: { campaignId: true },
@@ -131,11 +253,41 @@ export async function redeemGiftVoucherCode(
   })
 }
 
+/** Reverse platform marketing ledger row on paid cancel / full refund. */
+export async function reverseGiftVoucherMarketingForPayment(
+  paymentId: string,
+  db: DbClient = prisma,
+) {
+  const row = await db.platformMarketingLedgerEntry.findUnique({
+    where: { paymentId },
+    select: { id: true, amountToman: true, campaignId: true, reversedAt: true },
+  })
+  if (!row || row.reversedAt) return
+
+  const run = async (tx: Prisma.TransactionClient) => {
+    const claimed = await tx.platformMarketingLedgerEntry.updateMany({
+      where: { paymentId, reversedAt: null },
+      data: { reversedAt: new Date() },
+    })
+    if (claimed.count !== 1) return
+    if (row.campaignId) {
+      await tx.giftVoucherCampaign.update({
+        where: { id: row.campaignId },
+        data: { redeemedAmountToman: { decrement: row.amountToman } },
+      })
+    }
+  }
+
+  if (db === prisma) await prisma.$transaction(run)
+  else await run(db as Prisma.TransactionClient)
+}
+
 export async function assertCampaignBudgetForIssue(
   tx: Prisma.TransactionClient,
   campaignId: string,
   additionalToman: number,
 ) {
+  await tx.$executeRaw`SELECT id FROM "GiftVoucherCampaign" WHERE id = ${campaignId} FOR UPDATE`
   const campaign = await tx.giftVoucherCampaign.findUniqueOrThrow({ where: { id: campaignId } })
   const add = Math.max(0, Math.floor(Number(additionalToman) || 0))
   if (add <= 0) giftError('GIFT_VOUCHER_INVALID_AMOUNT')
@@ -295,7 +447,10 @@ export async function ensureGiftVoucherMarketingLedger(
   const existing = await tx.platformMarketingLedgerEntry.findUnique({
     where: { paymentId: opts.paymentId },
   })
-  if (existing) return existing
+  if (existing) {
+    if (existing.reversedAt) return null
+    return existing
+  }
   const amount = Math.max(0, Math.floor(Number(opts.amountToman) || 0))
   if (amount <= 0) return null
   return tx.platformMarketingLedgerEntry.create({

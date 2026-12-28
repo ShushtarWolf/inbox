@@ -612,6 +612,20 @@ export default defineEventHandler(async (event) => {
 
   if (supersededPaymentId && session.paymentId) {
     await linkPaymentSupersededBy(supersededPaymentId, session.paymentId)
+    const {
+      transferGiftVoucherReservationPayment,
+      releaseGiftVoucherReservationForPayment,
+    } = await import('../../utils/giftVouchers')
+    const { GIFT_VOUCHER_META_ID_KEY } = await import('#shared/giftVoucher.ts')
+    if (typeof preservedMetadata[GIFT_VOUCHER_META_ID_KEY] === 'string') {
+      await transferGiftVoucherReservationPayment({
+        fromPaymentId: supersededPaymentId,
+        toPaymentId: session.paymentId,
+      })
+    }
+    else {
+      await releaseGiftVoucherReservationForPayment(supersededPaymentId)
+    }
   }
 
   if (body.competitionEntryId) {

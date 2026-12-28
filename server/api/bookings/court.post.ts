@@ -40,7 +40,7 @@ import {
 import {
   findGiftVoucherByInput,
   giftVoucherPaymentMetadata,
-  redeemGiftVoucherCode,
+  reserveGiftVoucherCode,
   resolveGiftVoucherForBooking,
 } from '../../utils/giftVouchers'
 import { releaseExpiredOnlinePaymentHolds } from '../../utils/onlinePaymentHold'
@@ -174,6 +174,10 @@ export default defineEventHandler(async (event) => {
       : subtotal
   const discountAmount = discount?.discountAmount || 0
   const giftAmount = resolvedGift?.giftAmount || 0
+
+  if (resolvedGift && wantsPayAtClub) {
+    throw createError({ statusCode: 400, statusMessage: 'GIFT_VOUCHER_PAY_AT_CLUB_NOT_ALLOWED' })
+  }
 
   if (wantsPayAtClub) {
     if (!club.allowCashAtClub) {
@@ -331,12 +335,11 @@ export default defineEventHandler(async (event) => {
 
       if (resolvedGift && primaryBookingId) {
         const primaryPayment = await tx.payment.findUniqueOrThrow({ where: { bookingId: primaryBookingId } })
-        await redeemGiftVoucherCode(tx, {
+        await reserveGiftVoucherCode(tx, {
           giftVoucherId: resolvedGift.id,
           userId: user.id,
           bookingId: primaryBookingId,
           paymentId: primaryPayment.id,
-          redeemedAmountToman: resolvedGift.giftAmount,
         })
       }
 

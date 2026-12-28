@@ -21,8 +21,12 @@ export default defineEventHandler(async (event) => {
     startTime?: string
     endTime?: string
     discountCode?: string
+    giftVoucherCode?: string
   }>(event)
   assertAthleteDidNotConfirmCash(body)
+  if (body.giftVoucherCode && String(body.giftVoucherCode).trim()) {
+    throw createError({ statusCode: 400, statusMessage: 'GIFT_VOUCHER_SEASON_NOT_SUPPORTED' })
+  }
 
   const clubId = String(body.clubId || '').trim()
   if (!clubId) throw createError({ statusCode: 400, statusMessage: 'clubId required' })

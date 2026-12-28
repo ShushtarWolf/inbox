@@ -1,7 +1,9 @@
 import { applyGiftVoucherToSubtotal, normalizeGiftVoucherCode } from '#shared/giftVoucher.ts'
 import { assertGiftVoucherUsable, findGiftVoucherByInput } from '../../utils/giftVouchers'
+import { enforceRateLimit } from '../../utils/rateLimit'
 
 export default defineEventHandler(async (event) => {
+  await enforceRateLimit(event, 'gift-vouchers:validate')
   await requireUser(event)
   const body = await readBody<{
     code?: string

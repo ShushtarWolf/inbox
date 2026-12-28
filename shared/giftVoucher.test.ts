@@ -48,9 +48,10 @@ describe('applyGiftVoucherToSubtotal', () => {
 
 describe('evaluateGiftVoucherUsable', () => {
   const future = new Date(Date.now() + 86_400_000)
-  it('rejects revoked and redeemed', () => {
+  it('rejects revoked, redeemed, and reserved', () => {
     expect(evaluateGiftVoucherUsable({ status: 'REVOKED', expiresAt: future }).ok).toBe(false)
     expect(evaluateGiftVoucherUsable({ status: 'REDEEMED', expiresAt: future }).ok).toBe(false)
+    expect(evaluateGiftVoucherUsable({ status: 'RESERVED', expiresAt: future }).ok).toBe(false)
   })
 })
 

@@ -1498,6 +1498,7 @@ model DiscountCode {
 
 enum GiftVoucherCodeStatus {
   ACTIVE
+  RESERVED
   REDEEMED
   EXPIRED
   REVOKED
@@ -1554,11 +1555,12 @@ model PlatformMarketingLedgerEntry {
   kind              String   @default("GIFT_VOUCHER")
   amountToman       Int
   createdAt         DateTime @default(now())
+  reversedAt        DateTime?
 
   giftVoucherCodeId String   @unique
-  giftVoucherCode   GiftVoucherCode @relation(fields: [giftVoucherCodeId], references: [id], onDelete: Cascade)
+  giftVoucherCode   GiftVoucherCode @relation(fields: [giftVoucherCodeId], references: [id], onDelete: Restrict)
   paymentId         String   @unique
-  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   campaignId        String?
   campaign          GiftVoucherCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
 
