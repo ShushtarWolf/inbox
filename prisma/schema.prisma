@@ -308,6 +308,7 @@ model User {
   sportSkillRatings         UserSportSkillRating[]
   hostedOpenMatches         OpenMatch[]              @relation("OpenMatchHost")
   openMatchParticipants     OpenMatchParticipant[]
+  giftVoucherCodesRedeemed  GiftVoucherCode[]        @relation("GiftVoucherRedeemer")
   openMatchPeerRatingsGiven OpenMatchPeerRating[]    @relation("OpenMatchPeerFrom")
   openMatchPeerRatingsReceived OpenMatchPeerRating[] @relation("OpenMatchPeerTo")
   openMatchResultsSubmitted OpenMatchResult[]        @relation("OpenMatchResultSubmitter")
@@ -803,6 +804,7 @@ model Booking {
   /** Set when the athlete arrived via a trackable club marketing link (/r/:code). */
   clubMarketingLinkId String?
   clubMarketingLink   ClubMarketingLink? @relation(fields: [clubMarketingLinkId], references: [id], onDelete: SetNull)
+  giftVoucherRedemption GiftVoucherCode?   @relation("GiftVoucherBooking")
 
   @@index([slotId])
   @@index([packageDraftId])
@@ -1186,6 +1188,8 @@ model Payment {
   openMatchParticipant OpenMatchParticipant?
   moneyJobs         MoneyJob[]
   settlementLedgerEntry SettlementLedgerEntry?
+  giftVoucherRedemption GiftVoucherCode? @relation("GiftVoucherPayment")
+  platformMarketingLedger PlatformMarketingLedgerEntry?
 
   @@index([userId, purpose, createdAt])
   @@index([supersededByPaymentId])
@@ -1490,6 +1494,77 @@ model DiscountCode {
 
   @@index([active, clubId])
   @@index([boundUserId])
+}
+
+enum GiftVoucherCodeStatus {
+  ACTIVE
+  RESERVED
+  REDEEMED
+  EXPIRED
+  REVOKED
+}
+
+/** Budget pool for one-time gift / voucher codes (platform marketing). */
+model GiftVoucherCampaign {
+  id                   String   @id @default(cuid())
+  nameFa               String
+  noteFa               String?
+  /** Max total face value of issued codes in this campaign (toman). */
+  budgetCapToman       Int
+  /** Sum of face values issued (not revoked). */
+  issuedAmountToman    Int      @default(0)
+  /** Sum redeemed face value. */
+  redeemedAmountToman  Int      @default(0)
+  createdAt            DateTime @default(now())
+
+  codes                GiftVoucherCode[]
+  marketingLedger      PlatformMarketingLedgerEntry[]
+
+  @@index([createdAt])
+}
+
+/** One-time fixed-amount gift code — court booking checkout only. */
+model GiftVoucherCode {
+  id                String                @id @default(cuid())
+  code              String                @unique
+  amountToman       Int
+  expiresAt         DateTime
+  status            GiftVoucherCodeStatus @default(ACTIVE)
+  revokedAt         DateTime?
+  redeemedAt        DateTime?
+  createdAt         DateTime              @default(now())
+
+  campaignId        String
+  campaign          GiftVoucherCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  redeemedByUserId  String?
+  redeemedByUser    User?                 @relation("GiftVoucherRedeemer", fields: [redeemedByUserId], references: [id], onDelete: SetNull)
+  redeemedBookingId String?               @unique
+  redeemedBooking   Booking?              @relation("GiftVoucherBooking", fields: [redeemedBookingId], references: [id], onDelete: SetNull)
+  redeemedPaymentId String?               @unique
+  redeemedPayment   Payment?              @relation("GiftVoucherPayment", fields: [redeemedPaymentId], references: [id], onDelete: SetNull)
+
+  marketingLedger   PlatformMarketingLedgerEntry?
+
+  @@index([status, expiresAt])
+  @@index([campaignId, status])
+}
+
+/** Platform marketing / promo expense — gift voucher subsidy at settlement (not athlete wallet). */
+model PlatformMarketingLedgerEntry {
+  id                String   @id @default(cuid())
+  kind              String   @default("GIFT_VOUCHER")
+  amountToman       Int
+  createdAt         DateTime @default(now())
+  reversedAt        DateTime?
+
+  giftVoucherCodeId String   @unique
+  giftVoucherCode   GiftVoucherCode @relation(fields: [giftVoucherCodeId], references: [id], onDelete: Restrict)
+  paymentId         String   @unique
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  campaignId        String?
+  campaign          GiftVoucherCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, createdAt])
 }
 
 /** Club-defined verified discount (student, staff, …) — athletes apply with proof. */
