@@ -151,6 +151,6 @@ test.describe('IB-120 bottom nav stability', () => {
     await expect(page).toHaveURL(/\/coach\/schedule/)
     await expect(bottomNav(page)).toBeHidden()
     await expect(page.locator('main')).toBeVisible()
-    await expect(page.getByRole('link', { name: /برنامه|schedule/i }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'برنامه', exact: true }).first()).toBeVisible()
   })
 })
