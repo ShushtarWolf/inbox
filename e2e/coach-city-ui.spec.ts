@@ -36,7 +36,7 @@ function registerCoachCityViewportSuite(
       await page.goto('/coaches')
       const rezaCard = page.locator('.canva-court-card').filter({ hasText: REZA_NAME_FA })
       await expect(rezaCard).toBeVisible({ timeout: 15_000 })
-      const meta = (await rezaCard.locator('.canva-court-card-meta').textContent()) || ''
+      const meta = (await rezaCard.locator('.canva-court-card-meta').first().textContent()) || ''
       expect(meta).toContain('مشهد')
       await page.screenshot({
         path: `/opt/cursor/artifacts/coach-city-list-${viewport.width}x${viewport.height}.png`,
@@ -49,7 +49,7 @@ function registerCoachCityViewportSuite(
       await page.goto('/coaches')
       const saraCard = page.locator('.canva-court-card').filter({ hasText: SARA_NAME_FA })
       await expect(saraCard).toBeVisible({ timeout: 15_000 })
-      const meta = (await saraCard.locator('.canva-court-card-meta').textContent()) || ''
+      const meta = (await saraCard.locator('.canva-court-card-meta').first().textContent()) || ''
       expect(meta).toContain('تهران')
     })
 
