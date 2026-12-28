@@ -57,13 +57,15 @@ export async function cancelCourtBooking(options: {
     })
 
     if (options.paymentId) {
-      const payRow = await tx.payment.findUnique({
-        where: { id: options.paymentId },
-        select: { status: true },
-      })
-      if (payRow && payRow.status !== 'PAID') {
-        const { releaseGiftVoucherReservationForPayment } = await import('./giftVouchers')
-        await releaseGiftVoucherReservationForPayment(options.paymentId, tx)
+      if (tx.payment?.findUnique) {
+        const payRow = await tx.payment.findUnique({
+          where: { id: options.paymentId },
+          select: { status: true },
+        })
+        if (payRow && payRow.status !== 'PAID') {
+          const { releaseGiftVoucherReservationForPayment } = await import('./giftVouchers')
+          await releaseGiftVoucherReservationForPayment(options.paymentId, tx)
+        }
       }
       refund = await refundPaymentForCancellation({
         paymentId: options.paymentId,

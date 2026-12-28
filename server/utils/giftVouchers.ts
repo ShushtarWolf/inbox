@@ -157,6 +157,7 @@ export async function releaseGiftVoucherReservationForPayment(
   db: DbClient = prisma,
 ) {
   if (!paymentId) return
+  if (!(db as Prisma.TransactionClient).giftVoucherCode?.updateMany) return
   await db.giftVoucherCode.updateMany({
     where: {
       status: 'RESERVED',
@@ -239,9 +240,12 @@ export async function giftVoucherReservedByActivePayableCheckout(
   db: DbClient = prisma,
 ): Promise<boolean> {
   if (code.status !== 'RESERVED') return false
+  const paymentClient = (db as Prisma.TransactionClient).payment
+  const bookingClient = (db as Prisma.TransactionClient).booking
+  if (!paymentClient?.findUnique) return false
   const paymentId = code.redeemedPaymentId
   if (!paymentId) return Boolean(code.redeemedBookingId)
-  const payment = await db.payment.findUnique({
+  const payment = await paymentClient.findUnique({
     where: { id: paymentId },
     select: { status: true, bookingId: true },
   })
@@ -251,10 +255,12 @@ export async function giftVoucherReservedByActivePayableCheckout(
   if (!payment.bookingId && !code.redeemedBookingId) return true
   const bookingId = payment.bookingId || code.redeemedBookingId
   if (!bookingId) return true
-  const booking = await db.booking.findUnique({
-    where: { id: bookingId },
-    select: { status: true },
-  })
+  const booking = bookingClient?.findUnique
+    ? await bookingClient.findUnique({
+        where: { id: bookingId },
+        select: { status: true },
+      })
+    : null
   return Boolean(booking && booking.status !== 'CANCELLED')
 }
 
@@ -299,13 +305,17 @@ export async function reverseGiftVoucherMarketingForPayment(
   paymentId: string,
   db: DbClient = prisma,
 ) {
-  const row = await db.platformMarketingLedgerEntry.findUnique({
+  const ledger = (db as Prisma.TransactionClient).platformMarketingLedgerEntry
+  if (!ledger?.findUnique) return
+
+  const row = await ledger.findUnique({
     where: { paymentId },
     select: { id: true, amountToman: true, campaignId: true, reversedAt: true },
   })
   if (!row || row.reversedAt) return
 
   const run = async (tx: Prisma.TransactionClient) => {
+    if (!tx.platformMarketingLedgerEntry?.updateMany) return
     const claimed = await tx.platformMarketingLedgerEntry.updateMany({
       where: { paymentId, reversedAt: null },
       data: { reversedAt: new Date() },
