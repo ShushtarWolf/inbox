@@ -260,6 +260,7 @@ async function main() {
         descriptionEn: `${c.nameEn} offers fast booking, maintained courts, and a polished club experience.`,
         phone: '02188776655',
         whatsapp: '989121234567',
+        instagram: c.slug === 'padel-zone-tehran' ? '@inboxs.ir' : null,
         amenitiesJson: json(c.amenities),
         pricingJson: json([
           { labelFa: 'صبح', labelEn: 'Morning', from: c.priceFrom, to: c.priceFrom + 70000 },

@@ -198,3 +198,36 @@ export function buildClubSocialLinks(input: ClubSocialInput): ClubSocialLink[] {
   }
   return links
 }
+
+/** User-visible caption next to the platform label (handle, hostname, or masked phone). */
+export function clubSocialLinkCaption(kind: ClubSocialKind, href: string): string {
+  try {
+    if (kind === 'instagram') {
+      const handle = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/')[0]
+      return handle ? `@${handle}` : ''
+    }
+    if (kind === 'telegram') {
+      const slug = new URL(href).pathname.replace(/^\/+|\/+$/g, '').split('/')[0]
+      return slug ? `@${slug}` : ''
+    }
+    if (kind === 'whatsapp') {
+      const parsed = new URL(href)
+      const digits = (parsed.pathname.replace(/\D/g, '') || href.replace(/\D/g, ''))
+      if (digits.length >= 10) return digits.startsWith('98') ? `+${digits}` : digits
+      return ''
+    }
+    if (kind === 'website') {
+      const host = new URL(href).hostname.replace(/^www\./, '')
+      return host
+    }
+    if (kind === 'eitaa' || kind === 'rubika' || kind === 'bale') {
+      const path = new URL(href).pathname.replace(/^\/+|\/+$/g, '')
+      const slug = path.split('/').pop()
+      return slug ? `@${slug}` : ''
+    }
+  }
+  catch {
+    return ''
+  }
+  return ''
+}

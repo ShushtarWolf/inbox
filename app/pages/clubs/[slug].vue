@@ -41,6 +41,7 @@ import { serializeJsonLd } from '#shared/jsonLd.ts'
 import { buildReturnTo } from '#shared/returnTo.ts'
 import { normalizeTod, slotMatchesTod } from '#shared/timeOfDay.ts'
 import { buildClubGallerySlides } from '#shared/clubGallery.ts'
+import { buildClubMapEmbedSrc, buildClubOsmExternalUrl } from '#shared/clubMapOpen.ts'
 import { courtSlotRules, parseCourtRules } from '#shared/courtRules.ts'
 import { addDaysToIsoDate, daysBetweenCalendarDates } from '#shared/localDate.ts'
 
@@ -90,6 +91,9 @@ type ClubDetail = {
   priceFrom?: number | null
   priceTo?: number | null
   defaultSessionDurationMinutes?: number
+  lat?: number | null
+  lng?: number | null
+  slug?: string
   coordinates?: { lat: number; lng: number } | null
   addressFa?: string
   addressEn?: string
@@ -901,27 +905,21 @@ async function onSlotConflict() {
 const mapEmbedSrc = computed(() => {
   const currentClub = club.value
   if (!currentClub) return ''
-  const coords = currentClub.coordinates
-  if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
-    const pad = 0.012
-    return `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - pad}%2C${coords.lat - pad}%2C${coords.lng + pad}%2C${coords.lat + pad}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
-  }
   const address = localizedField(currentClub, 'addressFa', 'addressEn')
-  const query = [address, currentClub.district, currentClub.city].filter(Boolean).join('، ')
-  if (!query) return ''
-  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed`
+  return buildClubMapEmbedSrc(
+    { ...currentClub, slug: currentClub.slug ?? slug },
+    address,
+  ) || ''
 })
 
 const osmLink = computed(() => {
-  const coords = club.value?.coordinates
-  if (coords) {
-    return `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lng}#map=16/${coords.lat}/${coords.lng}`
-  }
-  const address = club.value
-    ? localizedField(club.value, 'addressFa', 'addressEn') || club.value.city
-    : ''
-  if (!address) return ''
-  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`
+  const currentClub = club.value
+  if (!currentClub) return ''
+  const address = localizedField(currentClub, 'addressFa', 'addressEn')
+  return buildClubOsmExternalUrl(
+    { ...currentClub, slug: currentClub.slug ?? slug },
+    address,
+  ) || ''
 })
 
 /* ── Gallery ── */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildClubSocialLinks, type ClubSocialInput } from '#shared/clubSocialLinks.ts'
+import { buildClubSocialLinks, clubSocialLinkCaption, type ClubSocialInput } from '#shared/clubSocialLinks.ts'
 
 const props = defineProps<{
   club: ClubSocialInput
@@ -7,7 +7,12 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const links = computed(() => buildClubSocialLinks(props.club))
+const links = computed(() =>
+  buildClubSocialLinks(props.club).map((link) => ({
+    ...link,
+    caption: clubSocialLinkCaption(link.id, link.href),
+  })),
+)
 </script>
 
 <template>
@@ -22,8 +27,11 @@ const links = computed(() => buildClubSocialLinks(props.club))
         target="_blank"
         rel="noopener noreferrer"
       >
-        <AppIcon :name="link.id === 'website' ? 'language' : 'link'" size="sm" />
-        <span>{{ t(link.labelKey) }}</span>
+        <ClubSocialLinkIcon :kind="link.id" />
+        <span class="canva-club-social-link-text">
+          <span class="canva-club-social-link-platform">{{ t(link.labelKey) }}</span>
+          <span v-if="link.caption" class="canva-club-social-link-caption" dir="ltr">{{ link.caption }}</span>
+        </span>
       </a>
     </div>
   </div>

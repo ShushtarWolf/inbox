@@ -33,6 +33,10 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-111 | `owner-season-reserve-layout-ib111.spec.ts` | Season reserve wizard mobile/desktop layout (header, delete, footer) |
 | IB-111 | `owner-walk-in-keyboard-ib111.spec.ts` | Walk-in sheet keyboard layout + guest autocomplete dedupe |
 | IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
+| IB-122 | `public-ui-ib122-125.spec.ts` | Club social links: brand SVG icons + handle captions (no Material «link» ligature) |
+| IB-123 | `public-ui-ib122-125.spec.ts` | Club «باز کردن نقشه» opens OSM at lat/lng pin (pilot fallback), not long address search |
+| IB-124 | `public-ui-ib122-125.spec.ts` | Footer Enamad badge via same-origin `/enamad/logo` proxy + official verify href |
+| IB-125 | `public-ui-ib122-125.spec.ts` | Phone header greeting without middle-dot separator before role |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |
