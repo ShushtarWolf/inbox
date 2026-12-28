@@ -374,7 +374,7 @@ export default defineEventHandler(async (event) => {
           guestName,
           amountPaid,
           paymentPaid: true,
-          skipGuest: true,
+          skipGuest: !phone,
         })
         const ownerClub = await prisma.club.findUnique({
           where: { id: club.id },
@@ -446,16 +446,16 @@ export default defineEventHandler(async (event) => {
     }
     await syncClubContactForBooking(createdBooking.id)
 
-    const phone = guestMobile || null
+    const notifyPhone = guestMobile || linkedUser?.phone || null
     const guestName = personNotifyName(guest.guestName, guest.guestFamily)
     const notifyStart = (body.notifyStartTime || slot.startTime).trim()
     const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
-    // Desk bookings: club-side SMS only — never the receipt guest mobile.
-    const skipGuest = true
+    // Athlete/guest mobile typed or linked on desk → same confirmation SMS as platform book.
+    const skipGuest = !notifyPhone
     const payLink = await deskPayLinkFields(createdBooking.id, paymentStatus)
     const notifyBase = {
       userId: linkedUserId || undefined,
-      phone,
+      phone: notifyPhone,
       kind: 'court' as const,
       clubName: clubNotifyName(club),
       clubId: club.id,
@@ -503,7 +503,7 @@ export default defineEventHandler(async (event) => {
         endTime: notifyEnd,
         courtName: courtNotifyName(slot.court),
         guestName,
-        guestPhone: phone,
+        guestPhone: notifyPhone,
         amountPaid: paidPayment?.amount ?? totalAmount,
       })
     }

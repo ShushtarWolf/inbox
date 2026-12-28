@@ -65,8 +65,8 @@ const guestOnlyOpts = {
 }
 
 describe('skipGuestBookingSms', () => {
-  it('skips receipt guest SMS for club-calendar bookings only', () => {
-    expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(true)
+  it('does not blanket-skip CLUB source (desk uses skipGuest: !phone at call sites)', () => {
+    expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(false)
     expect(skipGuestBookingSms({ source: 'PLATFORM' })).toBe(false)
     expect(skipGuestBookingSms({})).toBe(false)
   })

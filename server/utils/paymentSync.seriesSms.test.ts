@@ -31,7 +31,7 @@ vi.mock('./bookingNotify', () => ({
   notifyOwnerBookingPaid: vi.fn(),
   ownerNotifyPhone: () => '09120000000',
   personNotifyName: (given?: string, family?: string) => [given, family].filter(Boolean).join(' '),
-  skipGuestBookingSms: (booking: { source?: string | null }) => booking.source === 'CLUB',
+  skipGuestBookingSms: () => false,
 }))
 
 import { notifyBookingPaid, notifyOwnerBookingPaid } from './bookingNotify'
@@ -123,7 +123,7 @@ describe('notifyPaymentPaidIfNeeded season sessions', () => {
     }))
   })
 
-  it('skips guest SMS when a desk booking is paid online (CLUB source)', async () => {
+  it('sends guest SMS when a desk booking is paid online (CLUB source, IB-119)', async () => {
     findUnique.mockResolvedValue({
       ...paidCourt({}),
       booking: {
@@ -134,7 +134,7 @@ describe('notifyPaymentPaidIfNeeded season sessions', () => {
 
     await notifyPaymentPaidIfNeeded('pay-1', 'PENDING_ONLINE')
 
-    expect(notifyBookingPaid).toHaveBeenCalledWith(expect.objectContaining({ skipGuest: true }))
+    expect(notifyBookingPaid).toHaveBeenCalledWith(expect.objectContaining({ skipGuest: false }))
     expect(notifyOwnerBookingPaid).toHaveBeenCalled()
   })
 })

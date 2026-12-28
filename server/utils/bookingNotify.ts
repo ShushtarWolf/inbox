@@ -12,9 +12,13 @@ import { sendSms } from './sms/service'
 
 export type BookingNotifyKind = 'court' | 'coach' | 'package'
 
-/** Owner desk / club-calendar bookings — never SMS the receipt guest mobile; club-side only. */
-export function skipGuestBookingSms(booking: { source?: string | null }) {
-  return booking.source === 'CLUB'
+/**
+ * Guest booking SMS for owner-desk (`source: CLUB`) uses the same athlete/guest channels when a
+ * mobile is on the booking — see `POST /api/owner/reserve` and `notifyPaymentPaidIfNeeded`.
+ * Caller passes `skipGuest: !phone` when no athlete/guest mobile is available.
+ */
+export function skipGuestBookingSms(_booking: { source?: string | null }) {
+  return false
 }
 
 type CancelSmsBooking = {
