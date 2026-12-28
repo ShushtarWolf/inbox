@@ -158,6 +158,7 @@ function lockAdmin() {
     :wide="true"
     :dark-nav="true"
     :hide-user="true"
+    bottom-nav-overflow-scroll
   >
     <template #top-header>
       <AdminTopBar
