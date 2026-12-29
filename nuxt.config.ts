@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url'
 import { normalizeCompetitionsPilotClubSlug } from './shared/competition'
 import { openMatchFillCutoffMinutes, parseOpenMatchClubAllowlist } from './shared/openMatch'
 import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
+import { getInboxSplashHeadTags } from './shared/initialSplashHead.ts'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
 // Bump when modal/sheet keyboard CSS or client bundles must refresh on installed home-screen apps.
-const PWA_RESET_VERSION = '73'
+const PWA_RESET_VERSION = '74'
+
+const inboxSplashHead = getInboxSplashHeadTags()
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -64,7 +67,19 @@ export default defineNuxtConfig({
     spaLoadingTemplate: true,
     head: {
       title: 'inboxs',
+      style: [
+        {
+          key: 'inbox-splash-failsafe',
+          textContent: inboxSplashHead.style,
+        },
+      ],
       script: [
+        {
+          key: 'inbox-splash-bootstrap',
+          type: 'text/javascript',
+          tagPosition: 'head',
+          textContent: inboxSplashHead.script,
+        },
         {
           key: 'inbox-pwa-reset',
           type: 'text/javascript',

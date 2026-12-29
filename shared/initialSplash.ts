@@ -6,8 +6,14 @@ export const INBOX_SPLASH_FAILSAFE_SEC = 5
 
 export const INBOX_SPLASH_FAILSAFE_MS = INBOX_SPLASH_FAILSAFE_SEC * 1000
 
-/** Set in inline splash script at parse time; client plugin uses it for min-visible timing. */
+/** Navigation origin (`performance.timeOrigin`) — failsafe deadline anchor. */
+export const INBOX_SPLASH_NAV_GLOBAL = '__INBOX_SPLASH_NAV_MS__' as const
+
+/** Min-visible + legacy readers; equals nav origin once head bootstrap runs. */
 export const INBOX_SPLASH_START_GLOBAL = '__INBOX_SPLASH_START_MS__' as const
+
+/** Assert splash is non-blocking by this many ms after navigation (tests allow 500ms slack). */
+export const INBOX_SPLASH_NAV_DEADLINE_MS = INBOX_SPLASH_FAILSAFE_MS + 500
 
 export const INBOX_SPLASH_SELECTOR = '#nuxt-spa-loading.inbox-spa-splash, #__nuxt-loader .inbox-spa-splash'
 
