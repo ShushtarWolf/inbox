@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { bypassPwaCacheReset } from './helpers/initial-splash.ts'
 import {
   INBOX_INITIAL_SPLASH_MIN_MS,
   INBOX_SPLASH_FAILSAFE_SEC,
@@ -7,6 +8,7 @@ import {
 
 test.describe('IB-121 initial ball-in-box splash', () => {
   test('SSR homepage shows animated loader before hydration completes', async ({ page }, testInfo) => {
+    await bypassPwaCacheReset(page)
     await page.route('**/_nuxt/*.js', async (route) => {
       await new Promise((r) => setTimeout(r, 200))
       await route.continue()
