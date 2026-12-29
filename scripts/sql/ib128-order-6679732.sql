@@ -96,3 +96,45 @@ WHERE l."clubId" = (SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1)
     OR l."campaignName" IN ('OWNER_BOOKING_CANCELLED', 'OWNER_BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_PAID')
   )
 ORDER BY l."createdAt";
+
+-- Fallback: every iust-tennis court booking created on 2026-12-29 (Tehran calendar day)
+SELECT
+  b.id AS booking_id,
+  b.source,
+  b.status,
+  b."paymentStatus",
+  (b."createdAt" AT TIME ZONE 'Asia/Tehran') AS created_tehran,
+  (b."cancelledAt" AT TIME ZONE 'Asia/Tehran') AS cancelled_tehran,
+  s.date,
+  s."startTime",
+  c."nameFa" AS court,
+  left(COALESCE(u.phone, b."guestMobile", ''), 4) || '***'
+    || right(COALESCE(u.phone, b."guestMobile", ''), 4) AS phone_masked,
+  p.status AS pay_status
+FROM "Booking" b
+JOIN "Slot" s ON s.id = b."slotId"
+JOIN "Court" c ON c.id = s."courtId"
+JOIN "Club" cl ON cl.id = c."clubId"
+LEFT JOIN "User" u ON u.id = b."userId"
+LEFT JOIN "Payment" p ON p."bookingId" = b.id
+WHERE cl.slug = 'iust-tennis'
+  AND (b."createdAt" AT TIME ZONE 'Asia/Tehran')::date = DATE '2026-12-29'
+ORDER BY b."createdAt"
+LIMIT 40;
+
+-- Fallback: owner booking SMS window whole day (log provider may omit SmsLog rows)
+SELECT
+  l."createdAt" AT TIME ZONE 'Asia/Tehran' AS sent_tehran,
+  l."campaignName",
+  left(l.recipient, 4) || '***' || right(l.recipient, 4) AS recipient_masked,
+  left(l.message, 100) AS message_prefix
+FROM "SmsLog" l
+WHERE l."clubId" = (SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1)
+  AND (l."createdAt" AT TIME ZONE 'Asia/Tehran')::date = DATE '2026-12-29'
+  AND (
+    l.message LIKE '%لغو رزرو%'
+    OR l.message LIKE '%سفارش جدید%'
+    OR l.message LIKE '%6679732%'
+  )
+ORDER BY l."createdAt"
+LIMIT 30;
