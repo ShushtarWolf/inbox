@@ -5763,6 +5763,31 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
 .popup-redesign-overlay {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/*
+ * Owner walk-in guest sheet (IB-127): on phone, open already top-pinned — not a bottom
+ * dock that jumps to the top on first field focus / keyboard (real Safari complaint).
+ */
+@media (max-width: 639px) {
+  .popup-redesign-overlay:has(.canva-owner-slot-modal) {
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+  }
+  .popup-redesign-overlay:has(.canva-owner-slot-modal) [data-app-modal-sheet-shell] {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .popup-redesign.canva-owner-slot-modal.popup-redesign-tall,
+  .popup-redesign.canva-owner-slot-modal {
+    margin-top: 0 !important;
+    height: auto;
+    max-height: min(
+      calc(100% - 0.5rem),
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    ) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  }
+}
 .popup-redesign.canva-sheet-dialog,
 .popup-redesign.canva-sheet-dialog:not(:has(.canva-confirm-book)),
 .canva-sheet-dialog.popup-redesign {
@@ -6556,6 +6581,38 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
  * below the iOS visual viewport (IB-127 regression after reserve → popup-redesign).
  */
 @media (max-width: 639px) {
+  /*
+   * Pin as soon as a sheet field is focused — do not wait for data-app-keyboard
+   * (visualViewport inset lags focus on real iOS Safari and caused the jump).
+   */
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) [data-app-modal-sheet-shell] {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) .popup-redesign-tall.canva-sheet-dialog {
+    height: auto;
+    max-height: min(
+      100%,
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    ) !important;
+  }
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) .popup-redesign .popup-redesign-body:has(.venus-modal-panel) {
+    overflow: hidden !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-panel {
+    display: block !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-panel-body,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-footer {
+    flex: none !important;
+    overflow: visible !important;
+  }
   html[data-app-keyboard='open'] .popup-redesign-overlay {
     padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
     padding-bottom: 0.25rem !important;
@@ -6575,15 +6632,56 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
       calc(100dvh - 0.5rem)
     ) !important;
   }
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel {
+  html[data-app-keyboard='open'] .popup-redesign .popup-redesign-body:has(.venus-modal-panel) {
+    overflow: hidden !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-panel {
     display: block !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel-body,
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-footer {
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-panel-body,
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-footer {
     flex: none !important;
+    overflow: visible !important;
+  }
+  /*
+   * Owner guest reserve: keep «ثبت رزرو» pinned in the shrunken dialog while
+   * the form body scrolls (IB-81 / IB-127 — scrolled-to-bottom + keyboard).
+   */
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header {
+    display: none !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-footer,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-footer {
+    flex: none !important;
+    position: sticky !important;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    background: #fff;
     overflow: visible !important;
   }
 }
@@ -6621,8 +6719,8 @@ html[data-app-keyboard='open'] .popup-redesign-photo {
 html[data-app-keyboard='open'] .popup-redesign-foot {
   padding-bottom: 12px;
 }
-html[data-app-keyboard='open'] .popup-redesign .popup-redesign-body,
-html[data-app-keyboard='open'] .popup-redesign .app-modal-body-sheet {
+html[data-app-keyboard='open'] .popup-redesign .popup-redesign-body:not(:has(.venus-modal-panel)),
+html[data-app-keyboard='open'] .popup-redesign .app-modal-body-sheet:not(:has(.venus-modal-panel)) {
   flex: 1 1 auto !important;
   overflow-y: auto !important;
 }

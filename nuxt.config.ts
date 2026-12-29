@@ -6,7 +6,8 @@ import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
-const PWA_RESET_VERSION = '69'
+// Bump when modal/sheet keyboard CSS or client bundles must refresh on installed home-screen apps.
+const PWA_RESET_VERSION = '73'
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -195,6 +196,8 @@ export default defineNuxtConfig({
       skipWaiting: true,
       clientsClaim: true,
     },
+    // Production Liara: no active SW (`/sw.js` 404). Cache bust = hashed `_nuxt/*` + head
+    // `inbox-sw-reset` (purges legacy SW + Cache Storage when version bumps).
     client: {
       installPrompt: false,
       register: false,
