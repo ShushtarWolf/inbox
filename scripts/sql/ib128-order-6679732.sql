@@ -41,12 +41,18 @@ JOIN "Club" cl ON cl.id = c."clubId"
 LEFT JOIN "User" u ON u.id = b."userId"
 LEFT JOIN "Payment" p ON p."bookingId" = b.id
 WHERE cl.slug = 'iust-tennis'
-  AND s.date = '2027-01-01'
-  AND s."startTime" < '10:00'
+  AND (
+    (s.date = '2027-01-01' AND s."startTime" < '10:00')
+    OR (
+      b."createdAt" >= TIMESTAMPTZ '2026-12-29 18:00:00+03:30'
+      AND b."createdAt" < TIMESTAMPTZ '2026-12-29 20:30:00+03:30'
+    )
+  )
   AND (
     right(COALESCE(u.phone, ''), 4) = '6645'
     OR right(COALESCE(b."guestMobile", ''), 4) = '6645'
     OR COALESCE(u."nameFamily", b."guestFamily", '') LIKE '%فشکی%'
+    OR COALESCE(u.name, b."guestName", '') LIKE '%مهدی%'
   )
 ORDER BY b."createdAt", s."startTime";
 
@@ -65,8 +71,8 @@ WHERE e."bookingId" IN (
   JOIN "Club" cl ON cl.id = c."clubId"
   LEFT JOIN "User" u ON u.id = b."userId"
   WHERE cl.slug = 'iust-tennis'
-    AND s.date = '2027-01-01'
-    AND s."startTime" < '10:00'
+    AND b."createdAt" >= TIMESTAMPTZ '2026-12-29 17:00:00+03:30'
+    AND b."createdAt" < TIMESTAMPTZ '2026-12-29 21:00:00+03:30'
     AND (
       right(COALESCE(u.phone, ''), 4) = '6645'
       OR right(COALESCE(b."guestMobile", ''), 4) = '6645'
@@ -77,18 +83,16 @@ ORDER BY e."createdAt";
 -- SmsLog around report time (2026-12-29 ~18:56 Tehran) for iust-tennis cancel + order templates
 SELECT
   l."createdAt" AT TIME ZONE 'Asia/Tehran' AS sent_tehran,
-  l.template,
   l."campaignName",
-  l.sent,
   left(l.recipient, 4) || '***' || right(l.recipient, 4) AS recipient_masked,
-  left(l.body, 120) AS body_prefix
+  left(l.message, 140) AS message_prefix
 FROM "SmsLog" l
 WHERE l."clubId" = (SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1)
   AND l."createdAt" >= TIMESTAMPTZ '2026-12-29 18:30:00+03:30'
   AND l."createdAt" < TIMESTAMPTZ '2026-12-29 19:30:00+03:30'
   AND (
-    l.body LIKE '%لغو رزرو%'
-    OR l.body LIKE '%سفارش جدید%'
-    OR l.template IN ('OWNER_BOOKING_CANCELLED', 'OWNER_BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_PAID')
+    l.message LIKE '%لغو رزرو%'
+    OR l.message LIKE '%سفارش جدید%'
+    OR l."campaignName" IN ('OWNER_BOOKING_CANCELLED', 'OWNER_BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_PAID')
   )
 ORDER BY l."createdAt";
