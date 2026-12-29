@@ -37,6 +37,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-119 | `owner-desk-sms-ib119.spec.ts`, `reserve.sms.test.ts` | Owner desk guest SMS: paid multi-hour one combined confirmation; unpaid multi-hour one pay-link SMS per hour |
 | IB-120 | `ib-120-bottom-nav-stable.spec.ts` | Six-tab public bottom bar stable (390/360 + desktop top bar); tap home→clubs→athlete hub |
 | IB-121 | `initial-splash-loader-ib121.spec.ts` | SSR initial ball-in-box splash on phone + desktop (`initial-splash-specs.ts`) |
+| IB-126 | `initial-splash-failsafe-ib126.spec.ts` | Splash gone or non-blocking by 5s on `/`, `/clubs`, `/owner/calendar` + slow network (`initial-splash-specs.ts`) |
 | IB-122 | `public-ui-ib122-125.spec.ts` | Club social links: brand SVG icons + handle captions (no Material «link» ligature) |
 | IB-123 | `public-ui-ib122-125.spec.ts` | Club «باز کردن نقشه»: OSM pin when lat/lng exist; Google Maps search (same query as embed) when not |
 | IB-124 | `public-ui-ib122-125.spec.ts` | Footer Enamad badge via same-origin `/enamad/logo` proxy + official verify href; IB-124b screenshots bundled fallback in footer |

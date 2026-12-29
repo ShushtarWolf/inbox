@@ -1,22 +1,39 @@
-import { INBOX_INITIAL_SPLASH_MIN_MS } from '#shared/initialSplash.ts'
+import {
+  INBOX_INITIAL_SPLASH_MIN_MS,
+  INBOX_SPLASH_START_GLOBAL,
+} from '#shared/initialSplash.ts'
+
+declare global {
+  interface Window {
+    [key: string]: number | undefined
+  }
+}
+
+function splashRemoveTarget() {
+  return document.getElementById('__nuxt-loader') ?? document.getElementById('nuxt-spa-loading')
+}
+
+function splashShownAtMs() {
+  const fromInline = window[INBOX_SPLASH_START_GLOBAL]
+  return typeof fromInline === 'number' ? fromInline : Date.now()
+}
 
 /**
- * SSR home/public pages inject `spa-loading-template.html` in `render:html`.
- * SPA (`ssr: false`) shells use Nuxt's `__nuxt-loader` wrapper; timing is patched inline in the template.
+ * SSR pages inject splash in `render:html`; SPA shells use `#__nuxt-loader` + inline timing patch.
  */
 export default defineNuxtPlugin((nuxtApp) => {
-  const root = document.getElementById('nuxt-spa-loading')
-  if (!root || document.getElementById('__nuxt-loader')) return
+  const removeTarget = splashRemoveTarget()
+  if (!removeTarget) return
 
-  const shownAt = Date.now()
+  const shownAt = splashShownAtMs()
   let finished = false
 
   function removeSplash() {
-    if (finished || !root.isConnected) return
+    if (finished || !removeTarget.isConnected) return
     finished = true
     const remaining = INBOX_INITIAL_SPLASH_MIN_MS - (Date.now() - shownAt)
     const doRemove = () => {
-      root.remove()
+      removeTarget.remove()
     }
     if (remaining <= 0) doRemove()
     else setTimeout(doRemove, remaining)
