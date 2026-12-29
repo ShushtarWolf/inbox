@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeCompetitionsPilotClubSlug } from './shared/competition'
 import { openMatchFillCutoffMinutes, parseOpenMatchClubAllowlist } from './shared/openMatch'
 import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
-import { getInboxSplashHeadTags } from './shared/initialSplashHead.ts'
+import { getInboxPwaResetHeadScript, getInboxSplashHeadTags } from './shared/initialSplashHead.ts'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
@@ -75,17 +75,17 @@ export default defineNuxtConfig({
       ],
       script: [
         {
+          key: 'inbox-pwa-reset',
+          type: 'text/javascript',
+          tagPosition: 'head',
+          // Before splash bootstrap — stale clients reload before splash can block taps.
+          textContent: getInboxPwaResetHeadScript(PWA_RESET_VERSION),
+        },
+        {
           key: 'inbox-splash-bootstrap',
           type: 'text/javascript',
           tagPosition: 'head',
           textContent: inboxSplashHead.script,
-        },
-        {
-          key: 'inbox-pwa-reset',
-          type: 'text/javascript',
-          tagPosition: 'head',
-          // `textContent` (not `children`) — Unhead was emitting `children` as a dead attribute.
-          textContent: `(function(){try{var v='${PWA_RESET_VERSION}';var k='inbox-sw-reset';if(localStorage.getItem(k)===v)return;localStorage.setItem(k,v);var reload=function(){location.reload()};var purge=function(){if(!('caches' in window))return Promise.resolve();return caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key)}))})};if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(regs){return Promise.all(regs.map(function(reg){return reg.unregister()}))}).then(purge).then(reload).catch(reload)}else{purge().then(reload).catch(reload)}}catch(e){}})();`,
         },
       ],
       link: [
