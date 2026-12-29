@@ -36,7 +36,9 @@ import {
   ownerNotifyPhone,
   personNotifyName,
   skipGuestBookingSms,
+  bookingQualifiesForCancelSms,
   skipGuestCancelSms,
+  skipOwnerCancelSms,
   whenLine,
 } from './bookingNotify'
 
@@ -79,6 +81,40 @@ describe('skipGuestBookingSms', () => {
   })
 })
 
+describe('bookingQualifiesForCancelSms (IB-128)', () => {
+  it('qualifies when paid or pay-at-club, not unpaid IPG holds', () => {
+    expect(bookingQualifiesForCancelSms({
+      source: 'PLATFORM',
+      payment: { status: 'PAID' },
+    })).toBe(true)
+    expect(bookingQualifiesForCancelSms({
+      source: 'PLATFORM',
+      paymentStatus: 'PAY_AT_CLUB',
+      payment: { status: 'PAY_AT_CLUB' },
+    })).toBe(true)
+    expect(bookingQualifiesForCancelSms({
+      source: 'PLATFORM',
+      paymentStatus: 'PENDING_ONLINE',
+      payment: { method: 'NOT_PAID', status: 'PENDING_ONLINE' },
+    })).toBe(false)
+    expect(bookingQualifiesForCancelSms({
+      source: 'PLATFORM',
+      payment: { status: 'FAILED' },
+    })).toBe(false)
+  })
+
+  it('skipOwnerCancelSms mirrors unpaid-hold guard', () => {
+    expect(skipOwnerCancelSms({
+      source: 'PLATFORM',
+      payment: { status: 'PENDING_ONLINE' },
+    })).toBe(true)
+    expect(skipOwnerCancelSms({
+      source: 'PLATFORM',
+      payment: { status: 'PAID' },
+    })).toBe(false)
+  })
+})
+
 describe('skipGuestCancelSms', () => {
   it('still sends cancel SMS for desk-origin IPG / wallet paid bookings', () => {
     expect(skipGuestCancelSms({
@@ -95,7 +131,16 @@ describe('skipGuestCancelSms', () => {
       source: 'CLUB',
       paymentStatus: 'PENDING_ONLINE',
       payment: { method: 'NOT_PAID', status: 'PENDING_ONLINE' },
-    })).toBe(false)
+    })).toBe(true)
+  })
+
+  it('skips athlete cancel SMS for unpaid platform IPG soft-holds', () => {
+    expect(skipGuestCancelSms({
+      source: 'PLATFORM',
+      userId: 'u1',
+      paymentStatus: 'PENDING_ONLINE',
+      payment: { method: 'NOT_PAID', status: 'PENDING_ONLINE' },
+    })).toBe(true)
   })
 
   it('skips cancel SMS for desk cash and anonymous unpaid walk-ins', () => {

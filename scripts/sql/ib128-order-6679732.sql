@@ -1,0 +1,94 @@
+-- IB-128: Behnaz / iust-tennis — tracking 6679732, cancel SMS before «سفارش جدید»
+-- Slot 1405/10/11 08:00–09:00 (Gregorian 2027-01-01 per formatSmsJalaliDate). READ ONLY.
+
+-- Club
+SELECT cl.id, cl.slug, cl."nameFa"
+FROM "Club" cl
+WHERE cl.slug = 'iust-tennis';
+
+-- Bookings for محمد مهدی فشکی / mobile ***6645 on 2027-01-01 morning at iust-tennis
+SELECT
+  b.id AS booking_id,
+  b.source,
+  b.status,
+  b."paymentStatus",
+  b."paymentMethod",
+  b."cancellationReason",
+  (b."createdAt" AT TIME ZONE 'Asia/Tehran') AS created_tehran,
+  (b."cancelledAt" AT TIME ZONE 'Asia/Tehran') AS cancelled_tehran,
+  s.date AS slot_date,
+  s."startTime",
+  s."endTime",
+  c."nameFa" AS court,
+  u.name,
+  u."nameFamily",
+  CASE
+    WHEN COALESCE(u.phone, b."guestMobile", '') = '' THEN '(no mobile)'
+    ELSE left(COALESCE(u.phone, b."guestMobile"), 4) || '***'
+      || right(COALESCE(u.phone, b."guestMobile"), 4)
+  END AS phone_masked,
+  p.id AS payment_id,
+  p.status AS pay_status,
+  p.method AS pay_method,
+  p.amount,
+  (p."createdAt" AT TIME ZONE 'Asia/Tehran') AS pay_created_tehran,
+  (p."updatedAt" AT TIME ZONE 'Asia/Tehran') AS pay_updated_tehran,
+  left(COALESCE(p."metadataJson", ''), 120) AS pay_meta_prefix
+FROM "Booking" b
+JOIN "Slot" s ON s.id = b."slotId"
+JOIN "Court" c ON c.id = s."courtId"
+JOIN "Club" cl ON cl.id = c."clubId"
+LEFT JOIN "User" u ON u.id = b."userId"
+LEFT JOIN "Payment" p ON p."bookingId" = b.id
+WHERE cl.slug = 'iust-tennis'
+  AND s.date = '2027-01-01'
+  AND s."startTime" < '10:00'
+  AND (
+    right(COALESCE(u.phone, ''), 4) = '6645'
+    OR right(COALESCE(b."guestMobile", ''), 4) = '6645'
+    OR COALESCE(u."nameFamily", b."guestFamily", '') LIKE '%فشکی%'
+  )
+ORDER BY b."createdAt", s."startTime";
+
+-- Reservation events for those bookings
+SELECT
+  e."bookingId",
+  e.type,
+  (e."createdAt" AT TIME ZONE 'Asia/Tehran') AS event_tehran,
+  left(COALESCE(e."metadataJson", ''), 160) AS meta_prefix
+FROM "ReservationEvent" e
+WHERE e."bookingId" IN (
+  SELECT b.id
+  FROM "Booking" b
+  JOIN "Slot" s ON s.id = b."slotId"
+  JOIN "Court" c ON c.id = s."courtId"
+  JOIN "Club" cl ON cl.id = c."clubId"
+  LEFT JOIN "User" u ON u.id = b."userId"
+  WHERE cl.slug = 'iust-tennis'
+    AND s.date = '2027-01-01'
+    AND s."startTime" < '10:00'
+    AND (
+      right(COALESCE(u.phone, ''), 4) = '6645'
+      OR right(COALESCE(b."guestMobile", ''), 4) = '6645'
+    )
+)
+ORDER BY e."createdAt";
+
+-- SmsLog around report time (2026-12-29 ~18:56 Tehran) for iust-tennis cancel + order templates
+SELECT
+  l."createdAt" AT TIME ZONE 'Asia/Tehran' AS sent_tehran,
+  l.template,
+  l."campaignName",
+  l.sent,
+  left(l.recipient, 4) || '***' || right(l.recipient, 4) AS recipient_masked,
+  left(l.body, 120) AS body_prefix
+FROM "SmsLog" l
+WHERE l."clubId" = (SELECT id FROM "Club" WHERE slug = 'iust-tennis' LIMIT 1)
+  AND l."createdAt" >= TIMESTAMPTZ '2026-12-29 18:30:00+03:30'
+  AND l."createdAt" < TIMESTAMPTZ '2026-12-29 19:30:00+03:30'
+  AND (
+    l.body LIKE '%لغو رزرو%'
+    OR l.body LIKE '%سفارش جدید%'
+    OR l.template IN ('OWNER_BOOKING_CANCELLED', 'OWNER_BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_PAID')
+  )
+ORDER BY l."createdAt";

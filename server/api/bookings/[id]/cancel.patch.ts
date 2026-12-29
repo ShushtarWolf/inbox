@@ -11,6 +11,7 @@ import {
   ownerNotifyPhone,
   personNotifyName,
   skipGuestCancelSms,
+  skipOwnerCancelSms,
 } from '../../../utils/bookingNotify'
 import { cancelCourtBooking } from '../../../utils/cancellations'
 import { refundPaymentForCancellation } from '../../../utils/refunds'
@@ -181,18 +182,20 @@ export default defineEventHandler(async (event) => {
     }),
   })
 
-  await notifyOwnerBookingCancelled({
-    ownerPhone: ownerNotifyPhone(club),
-    clubName,
-    clubId: club.id,
-    bookingId: booking.id,
-    date: booking.slot.date,
-    startTime: booking.slot.startTime,
-    endTime: booking.slot.endTime,
-    courtName,
-    guestName,
-    guestPhone: phone,
-  })
+  if (!skipOwnerCancelSms(booking)) {
+    await notifyOwnerBookingCancelled({
+      ownerPhone: ownerNotifyPhone(club),
+      clubName,
+      clubId: club.id,
+      bookingId: booking.id,
+      date: booking.slot.date,
+      startTime: booking.slot.startTime,
+      endTime: booking.slot.endTime,
+      courtName,
+      guestName,
+      guestPhone: phone,
+    })
+  }
 
   await notifyWaitlistForFreedSlot({
     clubId: club.id,

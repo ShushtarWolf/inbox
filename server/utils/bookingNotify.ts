@@ -21,18 +21,30 @@ type CancelSmsBooking = {
 }
 
 /**
+ * Cancel SMS (guest + club owner) only after the booking was meaningfully confirmed:
+ * paid online/desk, pay-at-club commitment, or desk cash. Unpaid IPG soft-holds and
+ * abandoned pay-link rows must not alert anyone — the club never received «سفارش جدید».
+ */
+export function bookingQualifiesForCancelSms(booking: CancelSmsBooking): boolean {
+  const paymentMethod = booking.payment?.method ?? booking.paymentMethod ?? null
+  const paymentStatus = booking.payment?.status ?? booking.paymentStatus ?? null
+  if (paymentStatus === 'PAID') return true
+  if (paymentStatus === 'PAY_AT_CLUB' || paymentStatus === 'PENDING_AT_CLUB') return true
+  if (isCashPaidBooking({
+    paymentMethod,
+    bookingPaymentMethod: booking.paymentMethod,
+    paymentStatus,
+  })) {
+    return true
+  }
+  return false
+}
+
+/**
  * IPG sync paid SMS: desk walk-in cash is owner-reserve only; pay-link / online desk still
  * get BOOKING_PAID when payment settles.
  */
 export function skipGuestBookingSms(booking: CancelSmsBooking): boolean {
-  return skipGuestCancelSms(booking)
-}
-
-/**
- * Cancel SMS: desk walk-in cash stays club-only; pay-link / IPG / wallet / linked athletes still
- * get BOOKING_CANCELLED even when Booking.source is CLUB.
- */
-export function skipGuestCancelSms(booking: CancelSmsBooking): boolean {
   if (booking.source !== 'CLUB') return false
   const paymentMethod = booking.payment?.method ?? booking.paymentMethod ?? null
   const paymentStatus = booking.payment?.status ?? booking.paymentStatus ?? null
@@ -45,6 +57,31 @@ export function skipGuestCancelSms(booking: CancelSmsBooking): boolean {
   }
   if (paymentStatus === 'PAID' || paymentStatus === 'PENDING_ONLINE') {
     return false
+  }
+  if (booking.userId) return false
+  return true
+}
+
+/** Skip owner «لغو رزرو» when the booking never reached a confirmed/paid state. */
+export function skipOwnerCancelSms(booking: CancelSmsBooking): boolean {
+  return !bookingQualifiesForCancelSms(booking)
+}
+
+/**
+ * Cancel SMS: desk walk-in cash stays club-only; pay-link / IPG / wallet / linked athletes still
+ * get BOOKING_CANCELLED even when Booking.source is CLUB.
+ */
+export function skipGuestCancelSms(booking: CancelSmsBooking): boolean {
+  if (!bookingQualifiesForCancelSms(booking)) return true
+  if (booking.source !== 'CLUB') return false
+  const paymentMethod = booking.payment?.method ?? booking.paymentMethod ?? null
+  const paymentStatus = booking.payment?.status ?? booking.paymentStatus ?? null
+  if (isCashPaidBooking({
+    paymentMethod,
+    bookingPaymentMethod: booking.paymentMethod,
+    paymentStatus,
+  })) {
+    return true
   }
   if (booking.userId) return false
   return true
