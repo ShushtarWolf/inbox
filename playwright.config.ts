@@ -13,6 +13,7 @@ const dualViewportIgnore = new RegExp(
   `${ownerPanelMatch.source}|${studentVerifyMatch.source}|${initialSplashMatch.source}`,
 )
 const iosSafariTaps = /ios-safari-taps\.spec\.ts/
+const ownerGuestSheetKeyboard = /owner-guest-sheet-keyboard-ib127\.spec\.ts/
 
 export default defineConfig({
   testDir: './e2e',
@@ -98,7 +99,7 @@ export default defineConfig({
         ...devices['iPhone 13'],
         ...(iosTapUseChromium ? { browserName: 'chromium' as const } : {}),
       },
-      testMatch: iosSafariTaps,
+      testMatch: [iosSafariTaps, ownerGuestSheetKeyboard],
     },
   ],
 })

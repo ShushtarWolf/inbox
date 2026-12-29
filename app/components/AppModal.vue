@@ -167,13 +167,41 @@ function syncVisualViewport() {
   // Never publish 0 — sheet max-height uses this var; 0 collapses the dialog and
   // leaves a full-screen inert wrapper that blocks club slot taps.
   const height = Math.max(1, Math.round(vv.height) || fallback)
+  const offsetTop = Math.max(0, Math.round(vv.offsetTop))
   const keyboardInset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
   document.documentElement.style.setProperty('--app-vv-height', `${height}px`)
+  document.documentElement.style.setProperty('--app-vv-offset-top', `${offsetTop}px`)
   document.documentElement.style.setProperty('--app-keyboard-inset', `${keyboardInset}px`)
+  const active = document.activeElement
+  const fieldInThisDialog = Boolean(
+    active instanceof HTMLElement
+    && dialogRef.value?.contains(active)
+    && isSheetTextField(active),
+  )
+  const touchPrimary = window.matchMedia('(pointer: coarse)').matches
   // iOS Safari keeps the layout viewport (and max-height media queries) at full
   // height while the keyboard is up — expose a flag so sheets can switch to a
   // single-scroll compact layout instead of pinning header + footer.
-  setKeyboardOpenFlag(keyboardInset > KEYBOARD_OPEN_MIN_INSET)
+  let keyboardLikely = keyboardInset > KEYBOARD_OPEN_MIN_INSET
+  // visualViewport inset lags focus on real iPhones — treat a focused sheet field as
+  // keyboard-imminent so CSS does not stay bottom-anchored until the jump (IB-127b).
+  if (touchPrimary && props.open && (props.sheet || props.popupRedesign) && fieldInThisDialog) {
+    keyboardLikely = keyboardLikely
+      || keyboardInset > 48
+      || height < Math.round(window.innerHeight * 0.82)
+  }
+  setKeyboardOpenFlag(keyboardLikely)
+
+  if (props.open && touchPrimary) {
+    document.querySelectorAll<HTMLElement>('[data-app-modal-overlay]').forEach((el) => {
+      el.scrollTop = 0
+    })
+  }
+}
+
+function isSheetTextField(el: HTMLElement) {
+  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false
+  return (el as HTMLInputElement).type !== 'hidden'
 }
 
 /** Insets below this are browser chrome (URL bar) jitter, not a software keyboard. */
@@ -189,6 +217,8 @@ const keyboardOpenOnDoc = ref(false)
 function mobileSheetScrollRoot(dialog: HTMLElement): HTMLElement {
   if (window.matchMedia('(max-width: 639px)').matches) {
     const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
+    const ownerPanel = dialog.querySelector<HTMLElement>('.popup-redesign .venus-modal-panel, .venus-modal-panel')
+    if (keyboardOpen && ownerPanel && dialog.contains(ownerPanel)) return ownerPanel
     const hasCheckout = Boolean(dialog.querySelector('.canva-confirm-book'))
     if (hasCheckout && keyboardOpen) return dialog
     const checkoutBody = dialog.querySelector<HTMLElement>('.canva-confirm-book .canva-auth-body')
@@ -312,8 +342,11 @@ function scrollFieldWithinSheet(field: HTMLElement, scrollParent: HTMLElement) {
   const margin = 20
   const fieldRect = field.getBoundingClientRect()
   const parentRect = scrollParent.getBoundingClientRect()
-  const parentTop = parentRect.top + margin
-  const parentBottom = parentRect.bottom - margin
+  const vv = window.visualViewport
+  const visibleTop = vv ? vv.offsetTop + margin : margin
+  const visibleBottom = vv ? vv.offsetTop + vv.height - margin : window.innerHeight - margin
+  const parentTop = Math.max(parentRect.top + margin, visibleTop)
+  const parentBottom = Math.min(parentRect.bottom - margin, visibleBottom)
 
   if (fieldRect.bottom > parentBottom) {
     scrollParent.scrollTop += fieldRect.bottom - parentBottom
@@ -356,27 +389,38 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+let scrollFieldIntoViewGeneration = 0
+
+function alignFocusedFieldInSheet(target: HTMLElement) {
+  syncVisualViewport()
+  const touchPrimary = window.matchMedia('(pointer: coarse)').matches
+  const scrollField = () => {
+    const scrollParent = findSheetScrollParent(target)
+    if (scrollParent) {
+      scrollFieldWithinSheet(target, scrollParent)
+      return
+    }
+    // Desktop centered modal — safe to use nearest (not center) on the dialog subtree only.
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
+  }
+  // Let keyboard-open sheet CSS apply before measuring scroll parents (IB-81).
+  requestAnimationFrame(() => requestAnimationFrame(scrollField))
+}
+
 function scrollFocusedFieldIntoView(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return
-  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-  if ((target as HTMLInputElement).type === 'hidden') return
+  if (!isSheetTextField(target)) return
   if (!dialogRef.value?.contains(target)) return
   const touchPrimary = window.matchMedia('(pointer: coarse)').matches
-  // Wait for keyboard + visualViewport to settle (longer on touch — iOS animates both).
-  window.setTimeout(() => {
-    syncVisualViewport()
-    const scrollField = () => {
-      const scrollParent = findSheetScrollParent(target)
-      if (scrollParent) {
-        scrollFieldWithinSheet(target, scrollParent)
-        return
-      }
-      // Desktop centered modal — safe to use nearest (not center) on the dialog subtree only.
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: touchPrimary ? 'auto' : 'smooth' })
-    }
-    // Let keyboard-open sheet CSS apply before measuring scroll parents (IB-81).
-    requestAnimationFrame(() => requestAnimationFrame(scrollField))
-  }, touchPrimary ? 120 : 80)
+  const generation = ++scrollFieldIntoViewGeneration
+  alignFocusedFieldInSheet(target)
+  const delays = touchPrimary ? [120, 320] : [80]
+  for (const ms of delays) {
+    window.setTimeout(() => {
+      if (generation !== scrollFieldIntoViewGeneration) return
+      alignFocusedFieldInSheet(target)
+    }, ms)
+  }
 }
 
 function onDialogFocusIn(event: FocusEvent) {

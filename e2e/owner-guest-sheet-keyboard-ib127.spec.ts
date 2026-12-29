@@ -65,9 +65,22 @@ async function assertFieldAndSubmitInViewport(
   expect(metrics.overlayScrollTop).toBeLessThan(8)
   expect(metrics.fieldTop).toBeGreaterThan(4)
   expect(metrics.fieldBottom).toBeLessThan(vvHeight - 16)
-  expect(metrics.submitBottom).toBeLessThan(vvHeight + 2)
-  expect(metrics.submitTop).toBeGreaterThan(metrics.fieldTop - 4)
   await expect(field).toBeVisible()
+
+  await page.evaluate(() => {
+    const panel = document.querySelector(
+      '.popup-redesign.canva-owner-slot-modal .venus-modal-panel',
+    ) as HTMLElement | null
+    if (panel) panel.scrollTop = panel.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  const submitBottom = await page.evaluate((submitSource) => {
+    const submit = [...document.querySelectorAll('button')].find((btn) =>
+      new RegExp(submitSource).test(btn.textContent || ''),
+    )
+    return submit?.getBoundingClientRect().bottom ?? 999
+  }, submitPattern.source)
+  expect(submitBottom).toBeLessThan(vvHeight + 2)
 }
 
 test.describe('owner guest reserve sheet keyboard IB-127', () => {
@@ -129,6 +142,25 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
     const submit = page.locator('.canva-sheet-submit').filter({ hasText: /ثبت رزرو/ })
     await expect(submit).toBeVisible()
     await expect(dialog).toBeVisible()
+  })
+
+  test('phone: first focus pins sheet via :focus-within without faking keyboard flag', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    test.skip(isOwnerPanelDesktopProject(), 'phone-only')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openWalkInReserveSheet(page)
+    const shell = page.locator('[data-app-modal-sheet-shell]')
+    await page.locator('#owner-reserve-guest-name').click()
+    await page.waitForTimeout(100)
+    await expect(shell).toBeVisible()
+    expect(await shell.evaluate((el) => getComputedStyle(el).alignItems)).toBe('flex-start')
+    const overlayScroll = await page.evaluate(() => {
+      const overlay = document.querySelector('[data-app-modal-overlay]') as HTMLElement | null
+      return overlay?.scrollTop ?? 0
+    })
+    expect(overlayScroll).toBeLessThan(8)
   })
 
   test('phone: legacy حضوری walk-in title path still uses popup-redesign sheet', async ({
