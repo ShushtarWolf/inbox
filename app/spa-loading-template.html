@@ -80,6 +80,7 @@
   </svg>
 </div>
 <style>
+  #__nuxt-loader,
   .inbox-spa-splash {
     position: fixed;
     inset: 0;
@@ -90,8 +91,17 @@
     background: #f5f0e8;
     animation: inbox-spa-splash-failsafe 5s linear forwards;
   }
+  #__nuxt-loader {
+    background: transparent;
+    pointer-events: none;
+  }
+  #__nuxt-loader .inbox-spa-splash {
+    position: fixed;
+    inset: 0;
+    pointer-events: auto;
+  }
   @keyframes inbox-spa-splash-failsafe {
-    0%, 88% {
+    0%, 99% {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
@@ -114,6 +124,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    #__nuxt-loader,
     .inbox-spa-splash {
       animation-duration: 3s;
     }
@@ -122,7 +133,28 @@
 <script>
 (function () {
   var MIN = 550;
+  var FAILSAFE = 5000;
   var start = Date.now();
+  try { window['__INBOX_SPLASH_START_MS__'] = start; } catch (e) {}
+  function splashRoots() {
+    var roots = [];
+    var loader = document.getElementById('__nuxt-loader');
+    var splash = document.getElementById('nuxt-spa-loading');
+    if (loader) roots.push(loader);
+    if (splash && splash !== loader) roots.push(splash);
+    return roots;
+  }
+  function neutralize(el) {
+    if (!el || el.dataset.inboxSplashNeutralized) return;
+    el.dataset.inboxSplashNeutralized = '1';
+    el.style.setProperty('pointer-events', 'none', 'important');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    el.style.setProperty('opacity', '0', 'important');
+  }
+  function neutralizeAll() {
+    splashRoots().forEach(neutralize);
+  }
+  setTimeout(neutralizeAll, FAILSAFE);
   var el = document.getElementById('__nuxt-loader') || document.getElementById('nuxt-spa-loading');
   if (!el || el.dataset.inboxSplashPatched) return;
   el.dataset.inboxSplashPatched = '1';

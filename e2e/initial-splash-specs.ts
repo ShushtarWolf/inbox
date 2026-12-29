@@ -3,6 +3,7 @@
  */
 export const INITIAL_SPLASH_DUAL_VIEWPORT_SPECS = [
   'initial-splash-loader-ib121.spec.ts',
+  'initial-splash-failsafe-ib126.spec.ts',
 ] as const
 
 export function initialSplashSpecRegex() {

@@ -1,4 +1,9 @@
-import { INBOX_INITIAL_SPLASH_MIN_MS, INBOX_SPLASH_FAILSAFE_SEC } from './initialSplash.ts'
+import {
+  INBOX_INITIAL_SPLASH_MIN_MS,
+  INBOX_SPLASH_FAILSAFE_SEC,
+  INBOX_SPLASH_FAILSAFE_MS,
+  INBOX_SPLASH_START_GLOBAL,
+} from './initialSplash.ts'
 
 /**
  * Canonical initial ball-in-box splash (SSR inject + Nuxt `spaLoadingTemplate`).
@@ -88,6 +93,7 @@ export function getInboxInitialSplashHtml(): string {
   </svg>
 </div>
 <style>
+  #__nuxt-loader,
   .inbox-spa-splash {
     position: fixed;
     inset: 0;
@@ -98,8 +104,17 @@ export function getInboxInitialSplashHtml(): string {
     background: #f5f0e8;
     animation: inbox-spa-splash-failsafe ${INBOX_SPLASH_FAILSAFE_SEC}s linear forwards;
   }
+  #__nuxt-loader {
+    background: transparent;
+    pointer-events: none;
+  }
+  #__nuxt-loader .inbox-spa-splash {
+    position: fixed;
+    inset: 0;
+    pointer-events: auto;
+  }
   @keyframes inbox-spa-splash-failsafe {
-    0%, 88% {
+    0%, 99% {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
@@ -122,6 +137,7 @@ export function getInboxInitialSplashHtml(): string {
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    #__nuxt-loader,
     .inbox-spa-splash {
       animation-duration: ${Math.max(2, INBOX_SPLASH_FAILSAFE_SEC - 2)}s;
     }
@@ -130,7 +146,28 @@ export function getInboxInitialSplashHtml(): string {
 <script>
 (function () {
   var MIN = ${INBOX_INITIAL_SPLASH_MIN_MS};
+  var FAILSAFE = ${INBOX_SPLASH_FAILSAFE_MS};
   var start = Date.now();
+  try { window['${INBOX_SPLASH_START_GLOBAL}'] = start; } catch (e) {}
+  function splashRoots() {
+    var roots = [];
+    var loader = document.getElementById('__nuxt-loader');
+    var splash = document.getElementById('nuxt-spa-loading');
+    if (loader) roots.push(loader);
+    if (splash && splash !== loader) roots.push(splash);
+    return roots;
+  }
+  function neutralize(el) {
+    if (!el || el.dataset.inboxSplashNeutralized) return;
+    el.dataset.inboxSplashNeutralized = '1';
+    el.style.setProperty('pointer-events', 'none', 'important');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    el.style.setProperty('opacity', '0', 'important');
+  }
+  function neutralizeAll() {
+    splashRoots().forEach(neutralize);
+  }
+  setTimeout(neutralizeAll, FAILSAFE);
   var el = document.getElementById('__nuxt-loader') || document.getElementById('nuxt-spa-loading');
   if (!el || el.dataset.inboxSplashPatched) return;
   el.dataset.inboxSplashPatched = '1';

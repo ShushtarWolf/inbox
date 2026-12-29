@@ -41,6 +41,8 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-123 | `public-ui-ib122-125.spec.ts` | Club «باز کردن نقشه»: OSM pin when lat/lng exist; Google Maps search (same query as embed) when not |
 | IB-124 | `public-ui-ib122-125.spec.ts` | Footer Enamad badge via same-origin `/enamad/logo` proxy + official verify href; IB-124b screenshots bundled fallback in footer |
 | IB-125 | `public-ui-ib122-125.spec.ts` | Phone header greeting without middle-dot separator before role |
+| IB-126 | `initial-splash-failsafe-ib126.spec.ts` | Splash gone or non-blocking by 5s on `/`, `/clubs`, `/owner/calendar` + slow network (`initial-splash-specs.ts`) |
+| IB-127 | `owner-guest-sheet-keyboard-ib127.spec.ts` | Owner guest reserve sheet: keyboard / viewport focus cycle does not strand booking UI (`owner-panel-specs.ts`) |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |
