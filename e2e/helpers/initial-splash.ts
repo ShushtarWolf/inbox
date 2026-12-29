@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { waitForOwnerAuthHydrated } from './owner-panel.ts'
 import {
   INBOX_SPLASH_NAV_DEADLINE_MS,
   INBOX_SPLASH_NAV_GLOBAL,
@@ -10,12 +11,30 @@ export const INBOX_PWA_RESET_VERSION_E2E = '74'
 
 /** Owner session for splash-only routes — does not require calendar grid data in DB. */
 export async function loginOwnerForSplashNav(page: Page) {
-  const res = await page.request.post('/api/auth/login', {
-    data: { email: 'owner@inbox.local', password: 'demo1234' },
-  })
-  expect(res.ok()).toBeTruthy()
-  await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded' })
-  await page.waitForURL(/\/owner\/calendar/, { timeout: 20_000 })
+  let lastStatus = 0
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const res = await page.request.post('/api/auth/login', {
+      data: { email: 'owner@inbox.local', password: 'demo1234' },
+    })
+    lastStatus = res.status()
+    if (res.ok()) {
+      try {
+        await page.goto('/owner/calendar', { waitUntil: 'domcontentloaded' })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (!message.includes('interrupted')) throw error
+      }
+      await page.waitForURL(/\/owner\/calendar/, { timeout: 20_000 })
+      await waitForOwnerAuthHydrated(page)
+      return
+    }
+    if (lastStatus === 429 && attempt < 9) {
+      await page.waitForTimeout(800 * (attempt + 1))
+      continue
+    }
+    break
+  }
+  expect(false, `owner login failed: ${lastStatus}`).toBeTruthy()
 }
 
 const INBOX_E2E_STALE_PWA_SEEDED = 'inbox-e2e-stale-pwa-seeded'
@@ -146,9 +165,12 @@ export async function expectSplashNonBlockingByNavigationDeadline(
     slowNetwork?: boolean
     delayDocumentMs?: number
     forceStalePwaReset?: boolean
+    preserveSession?: boolean
   } = {},
 ): Promise<SplashNavTiming> {
-  await page.context().clearCookies()
+  if (!options.preserveSession) {
+    await page.context().clearCookies()
+  }
 
   if (options.forceStalePwaReset) {
     await primeStalePwaResetReload(page)

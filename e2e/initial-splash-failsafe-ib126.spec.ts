@@ -39,7 +39,9 @@ test.describe('IB-126 initial splash failsafe (navigation start)', () => {
 
     test('/owner/calendar non-blocking after owner login', async ({ page }, testInfo) => {
       await loginOwnerForSplashNav(page)
-      const timing = await expectSplashNonBlockingByNavigationDeadline(page, '/owner/calendar')
+      const timing = await expectSplashNonBlockingByNavigationDeadline(page, '/owner/calendar', {
+        preserveSession: true,
+      })
       testInfo.attach('timing-owner-calendar', {
         body: JSON.stringify(timing),
         contentType: 'application/json',
@@ -84,6 +86,7 @@ test.describe('IB-126 initial splash failsafe (navigation start)', () => {
       await loginOwnerForSplashNav(page)
       const timing = await expectSplashNonBlockingByNavigationDeadline(page, '/owner/calendar', {
         slowNetwork: true,
+        preserveSession: true,
       })
       testInfo.attach('timing-slow-owner-calendar', { body: JSON.stringify(timing) })
       expect(timing.elapsedMs).toBeLessThanOrEqual(INBOX_SPLASH_NAV_DEADLINE_MS + 800)
