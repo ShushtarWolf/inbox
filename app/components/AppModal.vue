@@ -204,6 +204,21 @@ function isSheetTextField(el: HTMLElement) {
   return (el as HTMLInputElement).type !== 'hidden'
 }
 
+/** Re-align the focused field when iOS pans the visual viewport during keyboard animation. */
+function onVisualViewportChange() {
+  syncVisualViewport()
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !dialogRef.value?.contains(active) || !isSheetTextField(active)) {
+    return
+  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const scrollParent = findSheetScrollParent(active)
+      if (scrollParent) scrollFieldWithinSheet(active, scrollParent)
+    })
+  })
+}
+
 /** Insets below this are browser chrome (URL bar) jitter, not a software keyboard. */
 const KEYBOARD_OPEN_MIN_INSET = 120
 
@@ -449,9 +464,9 @@ watch(() => props.open, (isOpen) => {
     acquireLock()
     previousFocus.value = document.activeElement as HTMLElement | null
     syncVisualViewport()
-    window.visualViewport?.addEventListener('resize', syncVisualViewport)
-    window.visualViewport?.addEventListener('scroll', syncVisualViewport)
-    window.addEventListener('resize', syncVisualViewport)
+    window.visualViewport?.addEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.addEventListener('scroll', onVisualViewportChange)
+    window.addEventListener('resize', onVisualViewportChange)
     // post: dialogRef exists; schedule arm after mount so open-click cannot pair.
     scheduleDismissArm()
     nextTick(() => {
@@ -459,9 +474,9 @@ watch(() => props.open, (isOpen) => {
       document.addEventListener('keydown', onDialogKeydown)
     })
   } else {
-    window.visualViewport?.removeEventListener('resize', syncVisualViewport)
-    window.visualViewport?.removeEventListener('scroll', syncVisualViewport)
-    window.removeEventListener('resize', syncVisualViewport)
+    window.visualViewport?.removeEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.removeEventListener('scroll', onVisualViewportChange)
+    window.removeEventListener('resize', onVisualViewportChange)
     document.removeEventListener('keydown', onDialogKeydown)
     setKeyboardOpenFlag(false)
     releaseLock()
@@ -486,9 +501,9 @@ onUnmounted(() => {
     clearOpenGestureListeners()
     document.removeEventListener('keydown', onKeydown)
     document.removeEventListener('keydown', onDialogKeydown)
-    window.visualViewport?.removeEventListener('resize', syncVisualViewport)
-    window.visualViewport?.removeEventListener('scroll', syncVisualViewport)
-    window.removeEventListener('resize', syncVisualViewport)
+    window.visualViewport?.removeEventListener('resize', onVisualViewportChange)
+    window.visualViewport?.removeEventListener('scroll', onVisualViewportChange)
+    window.removeEventListener('resize', onVisualViewportChange)
     if (props.open) setKeyboardOpenFlag(false)
     releaseLock()
   }

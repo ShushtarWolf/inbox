@@ -5763,6 +5763,31 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
 .popup-redesign-overlay {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/*
+ * Owner walk-in guest sheet (IB-127): on phone, open already top-pinned — not a bottom
+ * dock that jumps to the top on first field focus / keyboard (real Safari complaint).
+ */
+@media (max-width: 639px) {
+  .popup-redesign-overlay:has(.canva-owner-slot-modal) {
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+  }
+  .popup-redesign-overlay:has(.canva-owner-slot-modal) [data-app-modal-sheet-shell] {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .popup-redesign.canva-owner-slot-modal.popup-redesign-tall,
+  .popup-redesign.canva-owner-slot-modal {
+    margin-top: 0 !important;
+    height: auto;
+    max-height: min(
+      calc(100% - 0.5rem),
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    ) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  }
+}
 .popup-redesign.canva-sheet-dialog,
 .popup-redesign.canva-sheet-dialog:not(:has(.canva-confirm-book)),
 .canva-sheet-dialog.popup-redesign {

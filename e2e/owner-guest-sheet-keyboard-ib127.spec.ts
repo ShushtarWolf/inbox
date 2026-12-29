@@ -88,6 +88,26 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
     await loginOwnerPassword(page)
   })
 
+  test('phone: guest sheet opens top-pinned before any field focus', async ({ page }) => {
+    test.setTimeout(60_000)
+    test.skip(isOwnerPanelDesktopProject(), 'phone-only')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openWalkInReserveSheet(page)
+    const metrics = await page.evaluate(() => {
+      const shell = document.querySelector('[data-app-modal-sheet-shell]') as HTMLElement | null
+      const dialog = document.querySelector('.popup-redesign.canva-owner-slot-modal') as HTMLElement | null
+      const dialogRect = dialog?.getBoundingClientRect()
+      return {
+        shellAlign: shell ? getComputedStyle(shell).alignItems : '',
+        dialogTop: dialogRect?.top ?? 999,
+        dialogMarginTop: dialog ? getComputedStyle(dialog).marginTop : '',
+      }
+    })
+    expect(metrics.shellAlign).toBe('flex-start')
+    expect(metrics.dialogTop).toBeLessThan(96)
+    expect(metrics.dialogMarginTop).toBe('0px')
+  })
+
   test('phone: walk-in reserve (ثبت رزرو مهمان) keeps each field + CTA above keyboard', async ({
     page,
   }) => {
