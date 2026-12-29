@@ -128,6 +128,7 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
     expect(metrics.shellAlign).toBe('flex-start')
     expect(metrics.dialogTop).toBeLessThan(96)
     expect(metrics.dialogMarginTop).toBe('0px')
+    await expect(page.locator('[data-owner-reserve-season]')).toBeVisible()
   })
 
   test('phone: walk-in reserve (ثبت رزرو مهمان) keeps each field + CTA above keyboard', async ({

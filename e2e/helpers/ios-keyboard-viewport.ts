@@ -18,8 +18,11 @@ export async function installIosKeyboardViewportMock(
     const state = { height: vvHeight, offsetTop: vvOffsetTop }
     const sheetKeyboardActive = () => {
       const active = document.activeElement
-      if (active instanceof HTMLElement && active.closest('.canva-sheet-dialog')) return true
-      return Boolean(document.querySelector('[data-app-modal-overlay] .canva-sheet-dialog'))
+      if (!(active instanceof HTMLElement)) return false
+      const tag = active.tagName
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return false
+      if ((active as HTMLInputElement).type === 'hidden') return false
+      return Boolean(active.closest('.canva-sheet-dialog'))
     }
 
     const publish = () => {
