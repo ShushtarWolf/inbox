@@ -6652,22 +6652,26 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
    * Owner guest reserve: keep «ثبت رزرو» pinned in the shrunken dialog while
    * the form body scrolls (IB-81 / IB-127 — scrolled-to-bottom + keyboard).
    */
-  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
-  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
-  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header {
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal:has(.venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign-grab,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal:has(.venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign-head,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal:has(.venus-modal-panel-body :is(input, textarea, select):focus) .venus-modal-panel-header,
+  /*
+   * IB-91: do not use :focus-within on the dialog — AppModal focuses role=dialog on
+   * open and would hide this header (رزرو فصلی link) before any field tap.
+   */
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header {
     display: none !important;
   }
   html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel {
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .venus-modal-panel {
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
   }
   html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body {
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
@@ -6675,7 +6679,7 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
     overscroll-behavior: contain;
   }
   html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-footer,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-footer {
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body :is(input, textarea, select):focus) .popup-redesign.canva-owner-slot-modal .venus-modal-footer {
     flex: none !important;
     position: sticky !important;
     bottom: 0;
