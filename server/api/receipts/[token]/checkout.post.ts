@@ -3,18 +3,12 @@ import { isOnlinePaymentsEnabled, isPaidPaymentStatus, isPaymentPayableOnline } 
 import { parseReceiptToken, signReceiptToken } from '#shared/receiptToken.ts'
 import { getPaymentsMode, PAYMENT_CURRENCY, type PaymentProvider } from '#shared/payments.ts'
 import { getPaymentService } from '../../../utils/payments/service'
-import { linkPaymentSupersededBy, supersedePayablePaymentForRetry } from '../../../utils/paymentSupersede'
+import { checkoutPreservedMetadata } from '#shared/financeDiscount.ts'
 import { receiptSigningSecret } from '../../../utils/receipt'
 import { confirmZeroAmountCheckout } from '../../../utils/zeroAmountCheckout'
-
-function parseMeta(raw: string | null | undefined) {
-  if (!raw) return {} as Record<string, unknown>
-  try {
-    return JSON.parse(raw) as Record<string, unknown>
-  } catch {
-    return {} as Record<string, unknown>
-  }
-}
+import {
+  reconcileGiftVoucherAfterFailedCheckout,
+} from '../../../utils/giftVoucherCheckout'
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token') || ''
@@ -82,36 +76,12 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // Keep series / multi-slot sibling links when replacing the payable row for IPG.
+  // Refresh the same payable row in place — preserves gift + series metadata without SUPERSEDED stranding.
   let preservedMeta: Record<string, unknown> = {}
-  let supersededPaymentId: string | null = null
   if (existingPayment && isPaymentPayableOnline(existingPayment.status)) {
-    preservedMeta = parseMeta(existingPayment.metadataJson)
-    const superseded = await supersedePayablePaymentForRetry(existingPayment).catch(async () => {
-      const fresh = await prisma.payment.findUnique({ where: { id: existingPayment!.id }, select: { status: true } })
-      return { superseded: false, status: fresh?.status || 'UNKNOWN' }
-    })
-    if (!superseded.superseded && (superseded.status === 'PAID' || superseded.status === 'REFUNDED')) {
-      const fresh = await prisma.payment.findUniqueOrThrow({ where: { id: existingPayment.id } })
-      return {
-        paymentId: fresh.id,
-        mode: getPaymentsMode(),
-        intent: {
-          id: fresh.id,
-          amount: fresh.amount,
-          currency: PAYMENT_CURRENCY,
-          status: fresh.status,
-          provider: fresh.provider as PaymentProvider,
-          providerRef: fresh.providerRef || undefined,
-        },
-      }
-    }
-    if (!superseded.superseded && superseded.status !== 'SUPERSEDED') {
-      throw createError({ statusCode: 409, statusMessage: 'PAYMENT_VERIFY_PENDING' })
-    }
-    supersededPaymentId = superseded.superseded ? existingPayment.id : null
-    existingPayment = null
-  } else if (existingPayment) {
+    preservedMeta = checkoutPreservedMetadata(existingPayment.metadataJson)
+  }
+  else if (existingPayment) {
     return {
       paymentId: existingPayment.id,
       mode: getPaymentsMode(),
@@ -127,23 +97,41 @@ export default defineEventHandler(async (event) => {
   }
 
   const service = getPaymentService()
-  const session = await service.createIntent({
-    amount: payableAmount,
-    bookingId,
-    idempotencyKey: randomBytes(16).toString('hex'),
-  })
-
-  if (supersededPaymentId && session.paymentId) {
-    await linkPaymentSupersededBy(supersededPaymentId, session.paymentId)
+  const idempotencyKey = randomBytes(16).toString('hex')
+  let session
+  try {
+    session = await service.createIntent({
+      amount: payableAmount,
+      bookingId,
+      idempotencyKey,
+      existingPaymentId: existingPayment?.id,
+      preservedMetadata: Object.keys(preservedMeta).length ? preservedMeta : undefined,
+    })
+  }
+  catch (err) {
+    await reconcileGiftVoucherAfterFailedCheckout({
+      supersededPaymentId: null,
+      retriablePaymentId: existingPayment?.id,
+      preservedMetadata: preservedMeta,
+      bookingId,
+    })
+    throw err
   }
 
   const payment = await prisma.payment.findUnique({ where: { id: session.paymentId } })
   if (payment) {
-    const meta = { ...preservedMeta, ...parseMeta(payment.metadataJson) }
+    let meta: Record<string, unknown> = {}
+    try {
+      meta = payment.metadataJson ? JSON.parse(payment.metadataJson) as Record<string, unknown> : {}
+    }
+    catch {
+      meta = {}
+    }
     await prisma.payment.update({
       where: { id: payment.id },
       data: {
         metadataJson: JSON.stringify({
+          ...preservedMeta,
           ...meta,
           receiptToken: signReceiptToken(bookingId, receiptSigningSecret()),
         }),

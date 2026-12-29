@@ -57,4 +57,19 @@ describe('useHeldPending', () => {
   it('uses the shared default min duration', () => {
     expect(MIN_LOADING_VISIBLE_MS).toBe(550)
   })
+
+  it('holds when source flips true then false in the same synchronous turn', async () => {
+    const scope = effectScope()
+    const source = ref(false)
+    const held = scope.run(() => useHeldPending(source, { minMs: 550 }))!
+
+    source.value = true
+    source.value = false
+    expect(held.value).toBe(true)
+
+    vi.advanceTimersByTime(550)
+    expect(held.value).toBe(false)
+
+    scope.stop()
+  })
 })

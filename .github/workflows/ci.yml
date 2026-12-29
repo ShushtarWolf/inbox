@@ -46,6 +46,8 @@ jobs:
       OTP_PHONE_VERIFY_MAX: 100
       # E2E reuses seed athlete phone across specs — prod cooldown would 429 mid-suite.
       OTP_RESEND_COOLDOWN_MS: 0
+      NUXT_PUBLIC_ENAMAD_ID: ci-enamad-id
+      NUXT_PUBLIC_ENAMAD_CODE: ci-enamad-code
 
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +68,7 @@ jobs:
       - run: npm run check:ios-hit-testing
       - run: npm run check:app-icons
       - run: npm run check:chunk-reload
+      - run: npm run check:initial-splash-html
       - run: npm run check:money-safety
       - run: npm run test:money-matrix
       - run: npm run check:backup-assert

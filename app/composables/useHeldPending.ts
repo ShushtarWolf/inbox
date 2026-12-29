@@ -42,31 +42,38 @@ export function useHeldPending(
     held.value = false
   }
 
+  function scheduleReleaseAfterMin() {
+    if (options.forceRelease && toValue(options.forceRelease)) {
+      release()
+      return
+    }
+    const elapsed = shownAt ? Date.now() - shownAt : minMs
+    const remaining = minMs - elapsed
+    if (remaining <= 0) {
+      release()
+      return
+    }
+    hideTimer = setTimeout(() => {
+      hideTimer = null
+      held.value = false
+    }, remaining)
+  }
+
   watch(
     () => toValue(source),
-    (pending) => {
-      clearHideTimer()
-      if (pending) {
+    (pending, prev) => {
+      if (pending && prev !== true) {
+        clearHideTimer()
         if (!held.value) shownAt = Date.now()
         held.value = true
         return
       }
-      if (options.forceRelease && toValue(options.forceRelease)) {
-        release()
-        return
+      if (!pending && prev === true) {
+        clearHideTimer()
+        scheduleReleaseAfterMin()
       }
-      const elapsed = shownAt ? Date.now() - shownAt : minMs
-      const remaining = minMs - elapsed
-      if (remaining <= 0) {
-        release()
-        return
-      }
-      hideTimer = setTimeout(() => {
-        hideTimer = null
-        held.value = false
-      }, remaining)
     },
-    { immediate: true },
+    { flush: 'sync', immediate: true },
   )
 
   if (options.forceRelease) {

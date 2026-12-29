@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Official INBOX mark+wordmark lockup (LTR Latin brand).
+ * Official Inboxs mark+wordmark lockup (LTR Latin brand).
  * Prefer this over mark + InboxWordmark pairs.
  */
 withDefaults(

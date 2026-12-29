@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<{
   sotSide?: boolean
   /** SoT owner desktop top bar (.rtop): logo + club pill (pill opens account drawer); no back/bell. */
   sotHeader?: boolean
+  /** Admin mobile bottom bar: horizontal scroll for long ops tab lists. */
+  bottomNavOverflowScroll?: boolean
 }>(), {
   wide: false,
   darkNav: false,
@@ -31,6 +33,7 @@ const props = withDefaults(defineProps<{
   useAccountDrawer: false,
   sotSide: false,
   sotHeader: false,
+  bottomNavOverflowScroll: false,
 })
 
 const drawerItems = computed(() => props.sideItems?.length ? props.sideItems : props.items)
@@ -373,7 +376,7 @@ function goBack() {
     <AppBottomNav
       :items="items"
       :dark="darkNav"
-      :max-width-class="phoneShell ? 'canva-phone-shell' : 'max-w-lg'"
+      :overflow-scroll="bottomNavOverflowScroll"
     />
   </div>
 </template>

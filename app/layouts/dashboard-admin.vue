@@ -34,6 +34,7 @@ const sideNav = computed((): NavItem[] => [
   { to: localePath('/admin/sheba-requests'), label: t('admin.nav.shebaRequests'), icon: 'shield_person' },
   { to: localePath('/admin/accounting'), label: t('admin.nav.accounting'), icon: 'payments' },
   { to: localePath('/admin/platform-commission'), label: t('admin.nav.platformCommission'), icon: 'percent' },
+  { to: localePath('/admin/gift-vouchers'), label: t('admin.nav.giftVouchers'), icon: 'confirmation_number' },
   { to: localePath('/admin/clubs'), label: t('admin.nav.clubs'), icon: 'stadium' },
   { to: localePath('/admin/users'), label: t('admin.nav.users'), icon: 'group' },
   { to: localePath('/admin/bookings'), label: t('admin.nav.bookings'), icon: 'event' },
@@ -157,6 +158,7 @@ function lockAdmin() {
     :wide="true"
     :dark-nav="true"
     :hide-user="true"
+    bottom-nav-overflow-scroll
   >
     <template #top-header>
       <AdminTopBar

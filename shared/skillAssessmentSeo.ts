@@ -128,7 +128,7 @@ export function buildSkillAssessmentWebPageJsonLd(opts: {
     description: opts.description,
     url: `${opts.siteBase}${opts.path}`,
     inLanguage: 'fa-IR',
-    isPartOf: { '@type': 'WebSite', name: 'inbox', url: opts.siteBase },
+    isPartOf: { '@type': 'WebSite', name: 'inboxs', url: opts.siteBase },
   }
 }
 

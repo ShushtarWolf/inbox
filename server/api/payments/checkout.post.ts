@@ -32,6 +32,7 @@ import { releaseSplitWalletDebit } from '../../utils/splitPayWallet'
 import { creditOwnerForPaidPayment } from '../../utils/settlement'
 import { confirmZeroAmountCheckout } from '../../utils/zeroAmountCheckout'
 import { debitWallet, getWalletBalance } from '../../utils/wallet'
+import { shouldUseInPlaceBookingPaymentRefresh } from '../../utils/giftVoucherCheckout'
 
 async function supersedeForCheckout(
   paymentId: string,
@@ -452,15 +453,27 @@ export default defineEventHandler(async (event) => {
     preservedMetadata.openMatchParticipantId = body.openMatchParticipantId
   }
   let supersededPaymentId: string | null = null
+  const inPlaceBookingRefresh = shouldUseInPlaceBookingPaymentRefresh({
+    bookingId: body.bookingId,
+    coachSessionId: body.coachSessionId,
+    packageBookingId: body.packageBookingId,
+    competitionEntryId: body.competitionEntryId,
+    openMatchParticipantId: body.openMatchParticipantId,
+    walletPartial: useWalletMode === 'partial',
+    existingPaymentMetadataJson: existingPayment?.metadataJson,
+  })
   if (existingPayment && isPaymentPayableOnline(existingPayment.status)) {
     // Competition checkout keeps the join-linked payment and refreshes intent in place —
     // except split-pay, whose wallet rail must be released on a fresh row (in-place refresh drops split meta).
     const existingIsSplit = Boolean(readSplitPayMeta(parsePaymentMetadata(existingPayment.metadataJson)))
     if (
-      !body.competitionEntryId
-      || body.openMatchParticipantId
-      || useWalletMode === 'partial'
-      || existingIsSplit
+      !inPlaceBookingRefresh
+      && (
+        !body.competitionEntryId
+        || body.openMatchParticipantId
+        || useWalletMode === 'partial'
+        || existingIsSplit
+      )
     ) {
       const superseded = await supersedeForCheckout(existingPayment.id, existingPayment)
       if (superseded.keep) {
@@ -528,10 +541,16 @@ export default defineEventHandler(async (event) => {
       ? 'open_match' as const
       : undefined
 
+  const {
+    reconcileGiftVoucherAfterCheckoutSupersede,
+    reconcileGiftVoucherAfterFailedCheckout,
+  } = await import('../../utils/giftVoucherCheckout')
+
   let session
+  let splitPendingPaymentId: string | undefined
   if (useWalletMode === 'partial') {
     const walletPart = Math.floor(Number(preservedMetadata.walletDebitAmount) || 0)
-    const pendingPaymentId = await prisma.$transaction(async (tx) => {
+    splitPendingPaymentId = await prisma.$transaction(async (tx) => {
       const row = await tx.payment.create({
         data: {
           amount: ipgAmount,
@@ -579,39 +598,67 @@ export default defineEventHandler(async (event) => {
         userId: user.id,
         purpose: checkoutPurpose,
         idempotencyKey,
-        existingPaymentId: pendingPaymentId,
+        existingPaymentId: splitPendingPaymentId,
         preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,
       })
     }
     catch (err) {
-      await releaseSplitWalletDebit(pendingPaymentId)
+      await releaseSplitWalletDebit(splitPendingPaymentId!)
       await prisma.payment.update({
-        where: { id: pendingPaymentId },
+        where: { id: splitPendingPaymentId! },
         data: { status: 'FAILED' },
       }).catch(() => {})
+      await reconcileGiftVoucherAfterFailedCheckout({
+        supersededPaymentId,
+        retriablePaymentId: splitPendingPaymentId,
+        preservedMetadata,
+        bookingId: body.bookingId,
+      })
       throw err
     }
   }
   else {
-    session = await service.createIntent({
-      amount: ipgAmount,
-      bookingId: body.bookingId,
-      coachSessionId: body.coachSessionId,
-      packageBookingId: body.packageBookingId,
-      competitionEntryId: body.competitionEntryId,
-      openMatchParticipantId: body.openMatchParticipantId,
-      userId: (body.competitionEntryId || body.openMatchParticipantId) ? user.id : undefined,
-      purpose: checkoutPurpose,
-      idempotencyKey,
-      existingPaymentId: (body.competitionEntryId || body.openMatchParticipantId) && existingPayment
-        ? existingPayment.id
-        : undefined,
-      preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,
-    })
+    try {
+      session = await service.createIntent({
+        amount: ipgAmount,
+        bookingId: body.bookingId,
+        coachSessionId: body.coachSessionId,
+        packageBookingId: body.packageBookingId,
+        competitionEntryId: body.competitionEntryId,
+        openMatchParticipantId: body.openMatchParticipantId,
+        userId: (body.competitionEntryId || body.openMatchParticipantId) ? user.id : undefined,
+        purpose: checkoutPurpose,
+        idempotencyKey,
+        existingPaymentId: existingPayment
+          && (
+            inPlaceBookingRefresh
+            || body.competitionEntryId
+            || body.openMatchParticipantId
+          )
+          ? existingPayment.id
+          : undefined,
+        preservedMetadata: Object.keys(preservedMetadata).length ? preservedMetadata : undefined,
+      })
+    }
+    catch (err) {
+      await reconcileGiftVoucherAfterFailedCheckout({
+        supersededPaymentId,
+        retriablePaymentId: session?.paymentId,
+        preservedMetadata,
+        bookingId: body.bookingId,
+      })
+      throw err
+    }
   }
 
   if (supersededPaymentId && session.paymentId) {
     await linkPaymentSupersededBy(supersededPaymentId, session.paymentId)
+    await reconcileGiftVoucherAfterCheckoutSupersede({
+      supersededPaymentId,
+      newPaymentId: session.paymentId,
+      preservedMetadata,
+      bookingId: body.bookingId,
+    })
   }
 
   if (body.competitionEntryId) {
