@@ -3086,12 +3086,22 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
       groups.set(key, list)
     }
     let payLink: { payUrl?: string; payPin?: string } = {}
+    let payLinkSmsAutoSent = false
+    let payLinkSmsAutoAttempted = false
     for (const group of groups.values()) {
       const range = bookingTimeRange(group)
+      const deskNotifyBookingIds: string[] = []
+      const paidMultiHourNotify = deskPayment.status === 'PAID'
       for (let i = 0; i < group.length; i++) {
         const slot = group[i]!
         const isLast = i === group.length - 1
-        const result = await $fetch<{ payUrl?: string; payPin?: string }>('/api/owner/reserve', {
+        const result = await $fetch<{
+          payUrl?: string
+          payPin?: string
+          bookingId?: string
+          guestPayLinkSmsAutoSent?: boolean
+          guestPayLinkSmsAttempted?: boolean
+        }>('/api/owner/reserve', {
           method: 'POST',
           body: {
             slotId: slot.id,
@@ -3110,11 +3120,23 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
             complimentary: activePanel.value === 'payConfirm' && deskPayMode.value === 'complimentary',
             displayStatus: slot.displayStatus === 'FREE' ? 'RESERVED' : reserveDisplayStatus(),
             coachId: resolveReserveCoachId(),
-            skipNotify: !isLast,
-            notifyStartTime: range.startTime,
-            notifyEndTime: range.endTime,
+            deskNotifyBookingIds: group.length > 1 && isLast && paidMultiHourNotify
+              ? [...deskNotifyBookingIds]
+              : undefined,
+            skipNotify: paidMultiHourNotify ? !isLast : false,
+            notifyStartTime: paidMultiHourNotify ? range.startTime : slot.startTime,
+            notifyEndTime: paidMultiHourNotify ? range.endTime : slot.endTime,
           },
         })
+        if (result.bookingId) {
+          deskNotifyBookingIds.push(result.bookingId)
+        }
+        if (result.guestPayLinkSmsAttempted) {
+          payLinkSmsAutoAttempted = true
+        }
+        if (result.guestPayLinkSmsAutoSent) {
+          payLinkSmsAutoSent = true
+        }
         if (result.payUrl && result.payPin) {
           payLink = { payUrl: result.payUrl, payPin: result.payPin }
         }
@@ -3129,7 +3151,9 @@ async function doReserve(opts?: { skipDeskPaymentPrecheck?: boolean }) {
       }
       payLinkCopied.value = false
       payLinkSmsPending.value = false
-      payLinkSmsStatus.value = 'idle'
+      payLinkSmsStatus.value = payLinkSmsAutoSent
+        ? 'sent'
+        : (payLinkSmsAutoAttempted ? 'failed' : 'idle')
       payLinkSmsError.value = ''
       multiSelectMode.value = false
       clearSelection()
@@ -3336,16 +3360,24 @@ async function doMarkPaid() {
   actionError.value = ''
   try {
     const range = bookingTimeRange(targets)
+    const deskNotifyBookingIds = targets
+      .map((s) => activeBooking(s)?.id)
+      .filter((id): id is string => Boolean(id))
     for (let i = 0; i < targets.length; i++) {
       const slot = targets[i]!
       const isLast = i === targets.length - 1
       await $fetch('/api/owner/reserve', {
         method: 'POST',
-        body: deskCashPaymentBody(slot, 'PAID', {
-          skipNotify: !isLast,
-          notifyStartTime: range.startTime,
-          notifyEndTime: range.endTime,
-        }),
+        body: {
+          ...deskCashPaymentBody(slot, 'PAID', {
+            skipNotify: !isLast,
+            notifyStartTime: range.startTime,
+            notifyEndTime: range.endTime,
+          }),
+          deskNotifyBookingIds: deskNotifyBookingIds.length > 1 && isLast
+            ? deskNotifyBookingIds
+            : undefined,
+        },
       })
     }
     await refreshDeskPaymentSheet('PAID')
@@ -6165,7 +6197,15 @@ onMounted(() => {
             <h3 class="font-bold text-brand-navy">{{ t('owner.payLinkSentTitle') }}</h3>
           </div>
           <div class="venus-modal-panel-body venus-form-stack !pt-1">
-            <p class="text-start text-sm text-brand-gray-600">{{ t('owner.payLinkSentHint') }}</p>
+            <p class="text-start text-sm text-brand-gray-600">
+              {{
+                payLinkSmsStatus === 'sent'
+                  ? t('owner.payLinkSentHintAuto')
+                  : payLinkSmsStatus === 'failed'
+                    ? t('owner.payLinkSentHintAutoFailed')
+                    : t('owner.payLinkSentHint')
+              }}
+            </p>
             <p v-if="lastPayLink" class="break-all text-start text-sm font-bold text-brand-navy" dir="ltr">
               {{ lastPayLink.url }}
             </p>
@@ -6177,7 +6217,7 @@ onMounted(() => {
             <button
               type="button"
               class="canva-gate-btn-secondary w-full"
-              :disabled="payLinkSmsPending || !lastPayLink"
+              :disabled="payLinkSmsPending || !lastPayLink || payLinkSmsStatus === 'sent'"
               @click="sendPayLinkSms"
             >
               {{

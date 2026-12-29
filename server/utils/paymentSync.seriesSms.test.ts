@@ -24,15 +24,14 @@ vi.mock('./onlinePaymentHold', () => ({ promoteOnlineHoldOnPaid: vi.fn() }))
 vi.mock('./contactSync', () => ({ syncClubContactForBooking: vi.fn() }))
 vi.mock('./adminNotify', () => ({ notifyAdminWalletTopUp: vi.fn() }))
 
-vi.mock('./bookingNotify', () => ({
-  clubNotifyName: (club: { nameFa?: string }) => club.nameFa || 'باشگاه',
-  courtNotifyName: (court: { nameFa?: string }) => court.nameFa || '',
-  notifyBookingPaid: vi.fn(),
-  notifyOwnerBookingPaid: vi.fn(),
-  ownerNotifyPhone: () => '09120000000',
-  personNotifyName: (given?: string, family?: string) => [given, family].filter(Boolean).join(' '),
-  skipGuestBookingSms: (booking: { source?: string | null }) => booking.source === 'CLUB',
-}))
+vi.mock('./bookingNotify', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./bookingNotify')>()
+  return {
+    ...actual,
+    notifyBookingPaid: vi.fn(),
+    notifyOwnerBookingPaid: vi.fn(),
+  }
+})
 
 import { notifyBookingPaid, notifyOwnerBookingPaid } from './bookingNotify'
 import { notifyPaymentPaidIfNeeded } from './paymentSync'
@@ -123,18 +122,21 @@ describe('notifyPaymentPaidIfNeeded season sessions', () => {
     }))
   })
 
-  it('skips guest SMS when a desk booking is paid online (CLUB source)', async () => {
+  it('sends guest paid SMS when a desk pay-link is paid online (CLUB + IPG)', async () => {
     findUnique.mockResolvedValue({
       ...paidCourt({}),
+      method: 'IPG',
       booking: {
         ...paidCourt({}).booking,
         source: 'CLUB',
+        paymentMethod: 'IPG',
+        paymentStatus: 'PAID',
       },
     })
 
     await notifyPaymentPaidIfNeeded('pay-1', 'PENDING_ONLINE')
 
-    expect(notifyBookingPaid).toHaveBeenCalledWith(expect.objectContaining({ skipGuest: true }))
+    expect(notifyBookingPaid).toHaveBeenCalledWith(expect.objectContaining({ skipGuest: false }))
     expect(notifyOwnerBookingPaid).toHaveBeenCalled()
   })
 })

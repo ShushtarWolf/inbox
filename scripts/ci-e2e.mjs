@@ -51,6 +51,7 @@ function productionE2eServerEnv() {
     COMPETITIONS_ENABLED: process.env.COMPETITIONS_ENABLED ?? 'true',
     NUXT_PUBLIC_COMPETITIONS_ENABLED: process.env.NUXT_PUBLIC_COMPETITIONS_ENABLED ?? 'true',
     SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
+    KAVENEGAR_TEMPLATE_PAY_LINK: process.env.KAVENEGAR_TEMPLATE_PAY_LINK ?? 'payments',
     NUXT_PUBLIC_ENAMAD_ID: process.env.NUXT_PUBLIC_ENAMAD_ID ?? 'ci-enamad-id',
     NUXT_PUBLIC_ENAMAD_CODE: process.env.NUXT_PUBLIC_ENAMAD_CODE ?? 'ci-enamad-code',
     ENAMAD_LOGO_UPSTREAM: process.env.ENAMAD_LOGO_UPSTREAM ?? `${base}/icons/icon-192.png`,

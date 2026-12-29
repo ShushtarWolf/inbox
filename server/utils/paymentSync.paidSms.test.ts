@@ -43,15 +43,14 @@ vi.mock('./competitions', () => ({
 vi.mock('./onlinePaymentHold', () => ({ promoteOnlineHoldOnPaid: vi.fn() }))
 vi.mock('./contactSync', () => ({ syncClubContactForBooking: vi.fn() }))
 vi.mock('./adminNotify', () => ({ notifyAdminWalletTopUp: vi.fn() }))
-vi.mock('./bookingNotify', () => ({
-  clubNotifyName: (club: { nameFa?: string }) => club.nameFa || 'باشگاه',
-  courtNotifyName: (court: { nameFa?: string }) => court.nameFa || '',
-  notifyBookingPaid: (...args: unknown[]) => notifyBookingPaid(...args),
-  notifyOwnerBookingPaid: (...args: unknown[]) => notifyOwnerBookingPaid(...args),
-  ownerNotifyPhone: () => '09120000000',
-  personNotifyName: (given?: string, family?: string) => [given, family].filter(Boolean).join(' '),
-  skipGuestBookingSms: (booking: { source?: string | null }) => booking.source === 'CLUB',
-}))
+vi.mock('./bookingNotify', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./bookingNotify')>()
+  return {
+    ...actual,
+    notifyBookingPaid: (...args: unknown[]) => notifyBookingPaid(...args),
+    notifyOwnerBookingPaid: (...args: unknown[]) => notifyOwnerBookingPaid(...args),
+  }
+})
 
 import { confirmPaymentAndSync, runPaidBookkeepingThenNotify } from './paymentSync'
 
@@ -117,6 +116,21 @@ describe('runPaidBookkeepingThenNotify (wallet checkout + IPG confirm)', () => {
     await runPaidBookkeepingThenNotify('pay-1', 'PENDING_ONLINE', async () => {}, { notify: false })
     expect(notifyBookingPaid).not.toHaveBeenCalled()
     expect(notifyOwnerBookingPaid).not.toHaveBeenCalled()
+  })
+
+  it('desk CLUB pay-link IPG sends guest paid SMS (not skipGuest)', async () => {
+    paymentFindUnique.mockResolvedValue({
+      ...paidPayment,
+      booking: {
+        ...paidPayment.booking,
+        source: 'CLUB',
+        paymentMethod: 'IPG',
+        paymentStatus: 'PAID',
+        payment: { method: 'IPG', status: 'PAID' },
+      },
+    })
+    await runPaidBookkeepingThenNotify('pay-1', 'PENDING_ONLINE', async () => {})
+    expect(notifyBookingPaid).toHaveBeenCalledWith(expect.objectContaining({ skipGuest: false }))
   })
 
   it('SMS failure never throws and never re-runs or undoes bookkeeping', async () => {

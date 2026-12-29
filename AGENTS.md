@@ -34,6 +34,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-111 | `owner-walk-in-keyboard-ib111.spec.ts` | Walk-in sheet keyboard layout + guest autocomplete dedupe |
 | IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
 | IB-117 | `brand-inboxs-ib117.spec.ts` | Public home hero Inboxs + header lockup; logo asset pinned to pre-#346 until design approves (mobile + desktop) |
+| IB-119 | `owner-desk-sms-ib119.spec.ts`, `reserve.sms.test.ts` | Owner desk guest SMS: paid multi-hour one combined confirmation; unpaid multi-hour one pay-link SMS per hour |
 | IB-120 | `ib-120-bottom-nav-stable.spec.ts` | Six-tab public bottom bar stable (390/360 + desktop top bar); tap home→clubs→athlete hub |
 | IB-121 | `initial-splash-loader-ib121.spec.ts` | SSR initial ball-in-box splash on phone + desktop (`initial-splash-specs.ts`) |
 | IB-122 | `public-ui-ib122-125.spec.ts` | Club social links: brand SVG icons + handle captions (no Material «link» ligature) |

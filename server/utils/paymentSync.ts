@@ -397,7 +397,10 @@ async function notifyPaidUnsafe(paymentId: string) {
         paymentPaid: true,
         guestName,
         amountPaid: payment.amount,
-        skipGuest: skipGuestBookingSms(b),
+        skipGuest: skipGuestBookingSms({
+          ...b,
+          payment: { method: payment.method, status: payment.status },
+        }),
       })
       await notifyOwnerBookingPaid({
         ownerPhone: ownerNotifyPhone(club),

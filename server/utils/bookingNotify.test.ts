@@ -65,8 +65,15 @@ const guestOnlyOpts = {
 }
 
 describe('skipGuestBookingSms', () => {
-  it('skips receipt guest SMS for club-calendar bookings only', () => {
-    expect(skipGuestBookingSms({ source: 'CLUB' })).toBe(true)
+  it('skips desk walk-in cash; sends for desk pay-link / IPG', () => {
+    expect(skipGuestBookingSms({
+      source: 'CLUB',
+      payment: { method: 'CASH', status: 'PAID' },
+    })).toBe(true)
+    expect(skipGuestBookingSms({
+      source: 'CLUB',
+      payment: { method: 'IPG', status: 'PAID' },
+    })).toBe(false)
     expect(skipGuestBookingSms({ source: 'PLATFORM' })).toBe(false)
     expect(skipGuestBookingSms({})).toBe(false)
   })
@@ -367,7 +374,7 @@ describe('bookingNotify SMS', () => {
       return { sent: true }
     })
 
-    await expect(notifyBookingConfirmed(baseOpts)).resolves.toBeUndefined()
+    await expect(notifyBookingConfirmed(baseOpts)).resolves.toEqual({ payLinkSmsSent: false })
     expect(createInAppNotification).toHaveBeenCalled()
   })
 

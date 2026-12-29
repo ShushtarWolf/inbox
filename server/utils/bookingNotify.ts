@@ -12,17 +12,20 @@ import { sendSms } from './sms/service'
 
 export type BookingNotifyKind = 'court' | 'coach' | 'package'
 
-/** Owner desk / club-calendar bookings — never SMS the receipt guest mobile; club-side only. */
-export function skipGuestBookingSms(booking: { source?: string | null }) {
-  return booking.source === 'CLUB'
-}
-
 type CancelSmsBooking = {
   source?: string | null
   userId?: string | null
   paymentMethod?: string | null
   paymentStatus?: string | null
   payment?: { method?: string | null; status?: string | null } | null
+}
+
+/**
+ * IPG sync paid SMS: desk walk-in cash is owner-reserve only; pay-link / online desk still
+ * get BOOKING_PAID when payment settles.
+ */
+export function skipGuestBookingSms(booking: CancelSmsBooking): boolean {
+  return skipGuestCancelSms(booking)
 }
 
 /**
@@ -344,7 +347,7 @@ export async function sendBookingPayLinkSms(opts: {
       body: opts.payUrl || payPin,
       clubId: opts.clubId,
       purpose: 'notify',
-      template: 'BOOKING_CONFIRMED',
+      template: 'BOOKING_PAY_LINK',
       lookup: { template, token: payPin, token10: guestName },
     })
     return { sent: Boolean(result.sent), reason: result.sent ? 'ok' as const : 'not_sent' as const }
@@ -473,6 +476,7 @@ function guestFinalSmsTemplate(opts: BookingNotifyOpts): BookingSmsTemplate {
 export async function notifyBookingConfirmed(opts: BookingNotifyOpts) {
   const label = kindLabelFa(opts.kind)
   const data = bookingNotifyData(opts)
+  let payLinkSmsSent = false
   if (!opts.skipGuest) {
     if (opts.userId) {
       await safeInApp({
@@ -492,13 +496,14 @@ export async function notifyBookingConfirmed(opts: BookingNotifyOpts) {
     await safeEmail(opts.email, 'BOOKING_CONFIRMED', data)
     // Pay-link only while unpaid — rich «رزرو شما با موفقیت ثبت شد» waits for notifyBookingPaid.
     if (opts.paymentPaid !== true && data.payPin) {
-      await sendPayLinkLookup(
-        opts.phone,
-        String(data.payPin),
-        String(data.payUrl || ''),
-        opts.clubId,
-        opts.guestName,
-      )
+      const payLink = await sendBookingPayLinkSms({
+        phone: opts.phone,
+        payPin: String(data.payPin),
+        payUrl: String(data.payUrl || ''),
+        clubId: opts.clubId,
+        guestName: opts.guestName,
+      })
+      payLinkSmsSent = payLink.sent
     }
   }
   notifyAdminSms(
@@ -506,6 +511,7 @@ export async function notifyBookingConfirmed(opts: BookingNotifyOpts) {
     adminBookingData(opts),
     bookingAdminNotifyOpts(opts, 'confirmed'),
   )
+  return { payLinkSmsSent }
 }
 
 export async function notifyBookingCancelled(opts: BookingNotifyOpts & { reason?: string }) {
