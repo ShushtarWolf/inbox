@@ -96,6 +96,41 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
     }
   })
 
+  test('phone: focus cycle does not jump sheet — booking stays reachable (IB-127 / msg 1502)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    test.skip(isOwnerPanelDesktopProject(), 'iOS keyboard layout is phone-only')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openWalkInReserveSheet(page)
+    await simulateIosKeyboard(page)
+
+    const dialog = page.locator('.popup-redesign.canva-owner-slot-modal')
+    await page.locator('#owner-reserve-guest-name').fill('بهناز')
+    const tops: number[] = []
+    for (const selector of ['#owner-reserve-guest-name', '#owner-reserve-guest-family', '#owner-reserve-guest-mobile']) {
+      await page.locator(selector).click()
+      await page.waitForTimeout(220)
+      const snap = await page.evaluate(() => {
+        const dialogEl = document.querySelector('.popup-redesign.canva-owner-slot-modal') as HTMLElement | null
+        const overlay = document.querySelector('[data-app-modal-overlay]') as HTMLElement | null
+        return {
+          dialogTop: dialogEl?.getBoundingClientRect().top ?? 999,
+          overlayScrollTop: overlay?.scrollTop ?? 0,
+        }
+      })
+      tops.push(snap.dialogTop)
+      expect(snap.overlayScrollTop).toBeLessThan(8)
+    }
+    const jump = Math.max(...tops) - Math.min(...tops)
+    expect(jump).toBeLessThan(28)
+
+    await page.locator('#owner-reserve-guest-mobile').fill('09121234567')
+    const submit = page.locator('.canva-sheet-submit').filter({ hasText: /ثبت رزرو/ })
+    await expect(submit).toBeVisible()
+    await expect(dialog).toBeVisible()
+  })
+
   test('phone: legacy حضوری walk-in title path still uses popup-redesign sheet', async ({
     page,
   }) => {
@@ -124,7 +159,11 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
       expect(box.y).toBeGreaterThan(-2)
     }
     await page.locator('#owner-reserve-guest-name').fill('تست')
+    const topBefore = (await dialog.boundingBox())?.y ?? 0
+    await page.locator('#owner-reserve-guest-family').fill('مهمان')
     await page.locator('#owner-reserve-guest-mobile').fill('09121234567')
+    const topAfter = (await dialog.boundingBox())?.y ?? 0
+    expect(Math.abs(topAfter - topBefore)).toBeLessThan(12)
     await expect(page.locator('.canva-sheet-submit').filter({ hasText: /ثبت رزرو/ })).toBeVisible()
   })
 })
