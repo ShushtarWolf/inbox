@@ -6602,14 +6602,14 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
     flex: 1 1 auto !important;
     min-height: 0 !important;
   }
-  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) .popup-redesign .venus-modal-panel {
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-panel {
     display: block !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) .popup-redesign .venus-modal-panel-body,
-  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:focus-within) .popup-redesign .venus-modal-footer {
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-panel-body,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-sheet-dialog:not(.canva-owner-slot-modal):focus-within) .popup-redesign .venus-modal-footer {
     flex: none !important;
     overflow: visible !important;
   }
@@ -6637,15 +6637,51 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
     flex: 1 1 auto !important;
     min-height: 0 !important;
   }
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel {
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-panel {
     display: block !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel-body,
-  html[data-app-keyboard='open'] .popup-redesign .venus-modal-footer {
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-panel-body,
+  html[data-app-keyboard='open'] .popup-redesign:not(.canva-owner-slot-modal) .venus-modal-footer {
     flex: none !important;
+    overflow: visible !important;
+  }
+  /*
+   * Owner guest reserve: keep «ثبت رزرو» pinned in the shrunken dialog while
+   * the form body scrolls (IB-81 / IB-127 — scrolled-to-bottom + keyboard).
+   */
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-grab,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .popup-redesign-head,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-header {
+    display: none !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-panel-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-owner-slot-modal .venus-modal-footer,
+  [data-app-modal-overlay]:has(.popup-redesign.canva-owner-slot-modal:focus-within) .popup-redesign.canva-owner-slot-modal .venus-modal-footer {
+    flex: none !important;
+    position: sticky !important;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    background: #fff;
     overflow: visible !important;
   }
 }

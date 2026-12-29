@@ -186,9 +186,7 @@ function syncVisualViewport() {
   // visualViewport inset lags focus on real iPhones — treat a focused sheet field as
   // keyboard-imminent so CSS does not stay bottom-anchored until the jump (IB-127b).
   if (touchPrimary && props.open && (props.sheet || props.popupRedesign) && fieldInThisDialog) {
-    keyboardLikely = keyboardLikely
-      || keyboardInset > 48
-      || height < Math.round(window.innerHeight * 0.82)
+    keyboardLikely = true
   }
   setKeyboardOpenFlag(keyboardLikely)
 
@@ -297,9 +295,14 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const appBody = field.closest('.app-modal-body-sheet') as HTMLElement | null
 
   if (redesignBody) {
-    const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
     const phoneSheet = window.matchMedia('(max-width: 639px)').matches
+    const sheetDialogEl = field.closest('.canva-sheet-dialog') as HTMLElement | null
+    const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
+      || (phoneSheet && Boolean(sheetDialogEl?.matches(':focus-within')))
     if (phoneSheet && keyboardOpen) {
+      const ownerSlot = field.closest('.canva-owner-slot-modal') as HTMLElement | null
+      const ownerBody = field.closest('.venus-modal-panel-body') as HTMLElement | null
+      if (ownerSlot && ownerBody && redesignBody.contains(ownerBody)) return ownerBody
       const ownerPanel = field.closest('.venus-modal-panel') as HTMLElement | null
       if (ownerPanel && redesignBody.contains(ownerPanel)) return ownerPanel
       const { overflowY } = getComputedStyle(redesignBody)
@@ -360,8 +363,13 @@ function scrollFieldWithinSheet(field: HTMLElement, scrollParent: HTMLElement) {
   const vv = window.visualViewport
   const visibleTop = vv ? vv.offsetTop + margin : margin
   const visibleBottom = vv ? vv.offsetTop + vv.height - margin : window.innerHeight - margin
-  const parentTop = Math.max(parentRect.top + margin, visibleTop)
-  const parentBottom = Math.min(parentRect.bottom - margin, visibleBottom)
+  const ownerFooter = scrollParent.closest('.venus-modal-panel')?.querySelector('.venus-modal-footer') as HTMLElement | null
+  const footerRect = ownerFooter?.getBoundingClientRect()
+  let parentTop = Math.max(parentRect.top + margin, visibleTop)
+  let parentBottom = Math.min(parentRect.bottom - margin, visibleBottom)
+  if (footerRect && footerRect.height > 0) {
+    parentBottom = Math.min(parentBottom, footerRect.top - margin)
+  }
 
   if (fieldRect.bottom > parentBottom) {
     scrollParent.scrollTop += fieldRect.bottom - parentBottom
