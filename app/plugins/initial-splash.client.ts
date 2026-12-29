@@ -1,5 +1,6 @@
 import {
   INBOX_INITIAL_SPLASH_MIN_MS,
+  INBOX_SPLASH_NAV_GLOBAL,
   INBOX_SPLASH_START_GLOBAL,
 } from '#shared/initialSplash.ts'
 
@@ -14,6 +15,8 @@ function splashRemoveTarget() {
 }
 
 function splashShownAtMs() {
+  const nav = window[INBOX_SPLASH_NAV_GLOBAL]
+  if (typeof nav === 'number') return nav
   const fromInline = window[INBOX_SPLASH_START_GLOBAL]
   return typeof fromInline === 'number' ? fromInline : Date.now()
 }

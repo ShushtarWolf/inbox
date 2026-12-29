@@ -36,6 +36,7 @@ test.describe('IB-121 initial ball-in-box splash', () => {
     const html = await response.text()
     expect(html).toContain('id="nuxt-spa-loading"')
     expect(html).toContain('inbox-spa-splash__svg')
-    expect(html).toContain('inbox-spa-splash-failsafe')
+    expect(html).toContain('inbox-splash-failsafe')
+    expect(html).toContain('inbox-splash-bootstrap')
   })
 })
