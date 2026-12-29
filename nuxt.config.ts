@@ -209,6 +209,8 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Vitest *.it.ts / *.test.ts under server/ are not HTTP handlers (IB-119 desk SMS IT lived in api/).
+    ignore: ['**/*.test.ts', '**/*.it.ts'],
     compressPublicAssets: { gzip: true, brotli: false },
     storage: {
       cache: { driver: 'memory' },
