@@ -3,7 +3,10 @@ import {
   INBOX_SPLASH_FAILSAFE_MS,
   INBOX_SPLASH_FAILSAFE_SEC,
   INBOX_SPLASH_NAV_GLOBAL,
+  INBOX_SPLASH_SESSION_NAV_KEY,
+  INBOX_SPLASH_SKIP_PWA_RELOAD_KEY,
   INBOX_SPLASH_START_GLOBAL,
+  INBOX_PWA_RESET_IN_FLIGHT_KEY,
 } from './initialSplash.ts'
 
 /** Shared failsafe keyframes + selectors (injected in `<head>` and spa template). */
@@ -70,16 +73,54 @@ export function getInboxSplashHeadBootstrapScript(): string {
   var FAILSAFE = ${INBOX_SPLASH_FAILSAFE_MS};
   var NAV_KEY = '${INBOX_SPLASH_NAV_GLOBAL}';
   var START_KEY = '${INBOX_SPLASH_START_GLOBAL}';
-  var nav = (typeof performance !== 'undefined' && performance.timeOrigin) ? performance.timeOrigin : Date.now();
+  var SESSION_NAV = '${INBOX_SPLASH_SESSION_NAV_KEY}';
+  var SKIP_KEY = '${INBOX_SPLASH_SKIP_PWA_RELOAD_KEY}';
+  var PWA_IN_FLIGHT = '${INBOX_PWA_RESET_IN_FLIGHT_KEY}';
+  var skipSplash = false;
   try {
-    window[NAV_KEY] = nav;
-    window[START_KEY] = nav;
+    if (sessionStorage.getItem(SKIP_KEY) === '1') {
+      skipSplash = true;
+      sessionStorage.removeItem(SKIP_KEY);
+      sessionStorage.removeItem(PWA_IN_FLIGHT);
+    } else if (sessionStorage.getItem(PWA_IN_FLIGHT) === '1') {
+      skipSplash = true;
+    }
   } catch (e) {}
   function nowMs() {
     return (typeof performance !== 'undefined' && performance.timeOrigin && performance.now)
       ? performance.timeOrigin + performance.now()
       : Date.now();
   }
+  function storeFirstNav(anchor) {
+    try {
+      var existing = sessionStorage.getItem(SESSION_NAV);
+      if (!existing) sessionStorage.setItem(SESSION_NAV, String(anchor));
+    } catch (e) {}
+  }
+  function readFirstNav() {
+    try {
+      var stored = sessionStorage.getItem(SESSION_NAV);
+      if (stored) {
+        var n = Number(stored);
+        if (!isNaN(n) && n > 0) {
+          if (typeof performance !== 'undefined' && performance.timeOrigin > n + 50) {
+            skipSplash = true;
+          }
+          return n;
+        }
+      }
+    } catch (e) {}
+    var nav = (typeof performance !== 'undefined' && performance.timeOrigin)
+      ? performance.timeOrigin
+      : Date.now() - (performance && performance.now ? performance.now() : 0);
+    storeFirstNav(nav);
+    return nav;
+  }
+  var nav = readFirstNav();
+  try {
+    window[NAV_KEY] = nav;
+    window[START_KEY] = nav;
+  } catch (e) {}
   function roots() {
     var out = [];
     var loader = document.getElementById('__nuxt-loader');
@@ -111,6 +152,11 @@ export function getInboxSplashHeadBootstrapScript(): string {
   function syncSplashTiming(el) {
     if (!el || el.dataset.inboxSplashTimed) return;
     el.dataset.inboxSplashTimed = '1';
+    if (skipSplash) {
+      neutralize(el);
+      wireRemove(document.getElementById('__nuxt-loader') || el);
+      return;
+    }
     var deadline = nav + FAILSAFE;
     var remaining = Math.max(0, deadline - nowMs());
     el.style.setProperty('--inbox-splash-failsafe-ms', remaining + 'ms');
@@ -129,6 +175,7 @@ export function getInboxSplashHeadBootstrapScript(): string {
       if (splash) syncSplashTiming(splash);
     }
   }
+  if (skipSplash) neutralizeAll();
   var deadline = nav + FAILSAFE;
   setTimeout(function () { neutralizeAll(); }, Math.max(0, deadline - nowMs()));
   roots().forEach(syncSplashTiming);
@@ -141,6 +188,11 @@ export function getInboxSplashHeadBootstrapScript(): string {
     }).observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) {}
 })();`
+}
+
+/** PWA cache bust — preserves first-nav anchor and skips splash on the forced reload. */
+export function getInboxPwaResetHeadScript(pwaVersion: string): string {
+  return `(function(){try{var v='${pwaVersion}';var k='inbox-sw-reset';var SESSION_NAV='${INBOX_SPLASH_SESSION_NAV_KEY}';var SKIP='${INBOX_SPLASH_SKIP_PWA_RELOAD_KEY}';var IN_FLIGHT='${INBOX_PWA_RESET_IN_FLIGHT_KEY}';var anchor=(typeof performance!=='undefined'&&performance.timeOrigin)?performance.timeOrigin:(Date.now()-(performance&&performance.now?performance.now():0));try{var existing=sessionStorage.getItem(SESSION_NAV);if(!existing)sessionStorage.setItem(SESSION_NAV,String(anchor));}catch(e){}if(localStorage.getItem(k)===v)return;try{sessionStorage.setItem(IN_FLIGHT,'1');sessionStorage.setItem(SKIP,'1');}catch(e){}localStorage.setItem(k,v);var reload=function(){location.reload()};var purge=function(){if(!('caches' in window))return Promise.resolve();return caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key)}))})};if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(regs){return Promise.all(regs.map(function(reg){return reg.unregister()}))}).then(purge).then(reload).catch(reload)}else{purge().then(reload).catch(reload)}}catch(e){}})();`
 }
 
 export function getInboxSplashHeadTags(): { style: string; script: string } {

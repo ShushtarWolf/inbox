@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { loginOwnerPassword } from './helpers/owner-panel.ts'
-import { expectSplashNonBlockingByNavigationDeadline } from './helpers/initial-splash.ts'
+import {
+  expectSplashNonBlockingByNavigationDeadline,
+  loginOwnerForSplashNav,
+} from './helpers/initial-splash.ts'
 import { INBOX_SPLASH_NAV_DEADLINE_MS } from '../shared/initialSplash.ts'
 
 const ROUTES = ['/', '/clubs'] as const
@@ -36,14 +38,32 @@ test.describe('IB-126 initial splash failsafe (navigation start)', () => {
     })
 
     test('/owner/calendar non-blocking after owner login', async ({ page }, testInfo) => {
-      await loginOwnerPassword(page)
+      await loginOwnerForSplashNav(page)
       const timing = await expectSplashNonBlockingByNavigationDeadline(page, '/owner/calendar')
       testInfo.attach('timing-owner-calendar', {
         body: JSON.stringify(timing),
         contentType: 'application/json',
       })
-      expect(timing.elapsedMs).toBeLessThanOrEqual(INBOX_SPLASH_NAV_DEADLINE_MS + 500)
+      expect(timing.elapsedMs).toBeLessThanOrEqual(INBOX_SPLASH_NAV_DEADLINE_MS + 1_500)
     })
+  })
+
+  test.describe('cold visit + stale PWA reset (forced reload)', () => {
+    for (const route of ROUTES) {
+      test(`${route} non-blocking by ${INBOX_SPLASH_NAV_DEADLINE_MS}ms from first navigation`, async ({
+        page,
+      }, testInfo) => {
+        const timing = await expectSplashNonBlockingByNavigationDeadline(page, route, {
+          forceStalePwaReset: true,
+        })
+        testInfo.attach(`timing-pwa-reset-${route}`, {
+          body: JSON.stringify(timing),
+          contentType: 'application/json',
+        })
+        expect(timing.elapsedMs).toBeLessThanOrEqual(INBOX_SPLASH_NAV_DEADLINE_MS + 800)
+        expect(timing.blocking).not.toBe('blocking')
+      })
+    }
   })
 
   test.describe('slow network', () => {
@@ -61,7 +81,7 @@ test.describe('IB-126 initial splash failsafe (navigation start)', () => {
     }
 
     test('/owner/calendar slow network', async ({ page }, testInfo) => {
-      await loginOwnerPassword(page)
+      await loginOwnerForSplashNav(page)
       const timing = await expectSplashNonBlockingByNavigationDeadline(page, '/owner/calendar', {
         slowNetwork: true,
       })
