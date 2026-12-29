@@ -5,7 +5,7 @@ import { ownerCalendarReserveBarKind } from '#shared/ownerCalendarReserveBar.ts'
 import { palette } from '#shared/palette.ts'
 import { isPaidPaymentStatus, isUnpaidPaymentStatus, resolvePaymentChannel } from '#shared/bookingPayment.ts'
 import { parseSeriesPaymentMeta } from '#shared/athleteSeason.ts'
-import { financeCalendarDetailIncome } from '#shared/financeSeriesLedgerIncome.ts'
+import { financeCalendarDetailIncome } from '#shared/financeCalendarDetailIncome.ts'
 import { addDaysToIsoDate, isPastDate, isSlotStartInPast } from '#shared/localDate.ts'
 import { countFutureFreeOverviewSlots } from '#shared/ownerCalendarOverview.ts'
 import {
@@ -138,10 +138,19 @@ interface OwnerCalendarCourt {
   effectiveCloseHour?: number
 }
 
+interface OwnerCalendarSeriesPaymentPeer {
+  id: string
+  status?: string | null
+  listPrice?: number
+  payment?: OwnerCalendarBooking['payment']
+}
+
 interface OwnerCalendarResponse {
   date?: string
   courts?: OwnerCalendarCourt[]
   slots?: OwnerCalendarSlot[]
+  /** Full-series payment rows for «رزرو فعلی» income (includes off-day + cancelled peers). */
+  seriesPaymentPeers?: OwnerCalendarSeriesPaymentPeer[]
   clubOpenHour?: number
   clubCloseHour?: number
   sessionDurationMinutes?: number
@@ -1099,27 +1108,70 @@ function slotPaymentStatus(slot: OwnerCalendarSlot | null | undefined) {
   return booking.payment?.status || booking.paymentStatus || null
 }
 
-function seriesLedgerPeersFor(slot: OwnerCalendarSlot | null | undefined) {
-  const booking = activeBooking(slot)
-  if (!booking?.id) return []
+function peersForSeriesPaymentGroup(
+  booking: OwnerCalendarBooking,
+  slotListPrice: number,
+  source: OwnerCalendarSeriesPaymentPeer[],
+) {
   const meta = parseSeriesPaymentMeta(booking.payment?.metadataJson)
   const primaryId = meta.coveredByBookingId?.trim()
     || meta.groupPrimaryBookingId?.trim()
     || booking.id
-  const slots = (data.value?.slots || []) as OwnerCalendarSlot[]
+  const seasonId = meta.seasonBookingId?.trim()
   const peers = []
-  for (const candidate of slots) {
-    const row = activeBooking(candidate)
+  for (const row of source) {
     if (!row?.id) continue
     const rowMeta = parseSeriesPaymentMeta(row.payment?.metadataJson)
     const rowPrimary = rowMeta.coveredByBookingId?.trim()
       || rowMeta.groupPrimaryBookingId?.trim()
       || row.id
-    if (row.id === primaryId || rowPrimary === primaryId || rowMeta.coveredByBookingId === primaryId) {
-      peers.push({ id: row.id, status: row.status, payment: row.payment ?? null })
+    const sameSeason = seasonId && rowMeta.seasonBookingId?.trim() === seasonId
+    if (
+      row.id === primaryId
+      || rowPrimary === primaryId
+      || rowMeta.coveredByBookingId === primaryId
+      || sameSeason
+    ) {
+      peers.push({
+        id: row.id,
+        status: row.status,
+        payment: row.payment ?? null,
+        listPrice: row.listPrice ?? (row.id === booking.id ? slotListPrice : 0),
+      })
     }
   }
-  return peers.length ? peers : [{ id: booking.id, status: booking.status, payment: booking.payment ?? null }]
+  return peers
+}
+
+function seriesLedgerPeersFor(slot: OwnerCalendarSlot | null | undefined) {
+  const booking = activeBooking(slot)
+  if (!booking?.id) return []
+  const apiPeers = data.value?.seriesPaymentPeers
+  if (apiPeers?.length) {
+    const fromApi = peersForSeriesPaymentGroup(booking, slot?.price ?? 0, apiPeers)
+    if (fromApi.length) return fromApi
+  }
+  const slots = (data.value?.slots || []) as OwnerCalendarSlot[]
+  const fromDay = []
+  for (const candidate of slots) {
+    const row = activeBooking(candidate)
+    if (!row?.id) continue
+    fromDay.push({
+      id: row.id,
+      status: row.status,
+      payment: row.payment ?? null,
+      listPrice: candidate.price ?? 0,
+    })
+  }
+  const fromSlots = peersForSeriesPaymentGroup(booking, slot?.price ?? 0, fromDay)
+  return fromSlots.length
+    ? fromSlots
+    : [{
+        id: booking.id,
+        status: booking.status,
+        payment: booking.payment ?? null,
+        listPrice: slot?.price ?? 0,
+      }]
 }
 
 function detailBookingAmount(slot: OwnerCalendarSlot | null | undefined) {

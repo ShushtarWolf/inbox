@@ -169,6 +169,6 @@ onMounted(() => {
         <NuxtLink :to="localePath('/clubs/apply')" class="px-1.5 hover:text-brand-primary">{{ t('clubs.applyLink') }}</NuxtLink>
       </div>
     </footer>
-    <AppBottomNav v-if="user" :items="nav" />
+    <AppBottomNav v-if="reserveTabBar" :items="nav" />
   </div>
 </template>

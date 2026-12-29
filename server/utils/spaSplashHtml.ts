@@ -1,0 +1,1 @@
+export { getInboxInitialSplashHtml as getSsrInitialSplashHtml } from '#shared/initialSplashHtml.ts'

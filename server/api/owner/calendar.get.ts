@@ -1,6 +1,7 @@
 import { isOwnerRecurringBooking } from '#shared/recurringReserve.ts'
 import { healedDisplayStatusForFreeSlot } from '#shared/slotBookingConsistency.ts'
 import { slotActiveBooking } from '#shared/slotActiveBooking.ts'
+import { loadCalendarSeriesPaymentPeers } from '../../utils/calendarSeriesPaymentPeers'
 
 export default defineEventHandler(async (event) => {
   const { club } = await requireOwnerClub(event, 'calendar')
@@ -87,9 +88,23 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const seriesPaymentPeers = await loadCalendarSeriesPaymentPeers(
+    club.id,
+    slots
+      .map((slot) => slotActiveBooking(slot))
+      .filter((booking): booking is NonNullable<typeof booking> => Boolean(booking))
+      .map((booking) => ({
+        id: booking.id,
+        packageDraftId: booking.packageDraftId,
+        payment: booking.payment,
+        events: booking.events,
+      })),
+  )
+
   return {
     date,
     courts,
+    seriesPaymentPeers,
     slots: slots.map((slot) => {
       const booking = slotActiveBooking(slot)
       if (!booking) return { ...slot, bookings: undefined, booking: null }

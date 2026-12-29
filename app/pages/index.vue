@@ -109,7 +109,7 @@ const sportsForSearch = computed(() =>
 const heroSlides = computed(() => {
   const slides = [
     {
-      title: 'Inbox',
+      title: 'Inboxs',
       subtitle: t('home.heroSlideSubtitle'),
       body: t('home.heroBody'),
       image: '/hero/tennis-court.jpg',

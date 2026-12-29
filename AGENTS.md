@@ -33,6 +33,9 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-111 | `owner-season-reserve-layout-ib111.spec.ts` | Season reserve wizard mobile/desktop layout (header, delete, footer) |
 | IB-111 | `owner-walk-in-keyboard-ib111.spec.ts` | Walk-in sheet keyboard layout + guest autocomplete dedupe |
 | IB-114 | `owner-unlisted-club.spec.ts` | Admin-unlisted clubs never load owner panel / calendar |
+| IB-117 | `brand-inboxs-ib117.spec.ts` | Public home hero + header lockup show Inboxs (mobile + desktop) |
+| IB-120 | `ib-120-bottom-nav-stable.spec.ts` | Six-tab public bottom bar stable (390/360 + desktop top bar); tap home→clubs→athlete hub |
+| IB-121 | `initial-splash-loader-ib121.spec.ts` | SSR initial ball-in-box splash on phone + desktop (`initial-splash-specs.ts`) |
 | IB-122 | `public-ui-ib122-125.spec.ts` | Club social links: brand SVG icons + handle captions (no Material «link» ligature) |
 | IB-123 | `public-ui-ib122-125.spec.ts` | Club «باز کردن نقشه»: OSM pin when lat/lng exist; Google Maps search (same query as embed) when not |
 | IB-124 | `public-ui-ib122-125.spec.ts` | Footer Enamad badge via same-origin `/enamad/logo` proxy + official verify href; IB-124b screenshots bundled fallback in footer |

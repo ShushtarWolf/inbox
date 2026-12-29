@@ -1,5 +1,6 @@
 import { isPaidPaymentStatus } from './bookingPayment.ts'
 import { parsePaymentMetadata } from './cancelRefund.ts'
+import { giftVoucherAmountFromMeta } from './giftVoucher.ts'
 import { shouldPreserveUnsettledCapture } from './paymentInFlight.ts'
 
 /** A bound bank capture reference (SEP RefNum) is present. */
@@ -70,6 +71,7 @@ export function shouldExpectSettlementLedgerEntry(payment: {
     if (isSeriesChargeSiblingRow(payment.metadataJson)) return false
     const meta = parsePaymentMetadata(payment.metadataJson)
     if (meta.zeroAmountCheckout === true) return true
+    if (giftVoucherAmountFromMeta(meta) > 0) return true
     return false
   }
   return true

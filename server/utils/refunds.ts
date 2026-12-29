@@ -287,6 +287,8 @@ export async function refundPaymentForCancellation(options: {
     // A card reverse already returned the full charge, whatever refundBps says.
     if (refundBps >= 10_000 || gatewayRefunded) {
       await clawbackOwnerForPayment(payment.id, tx)
+      const { reverseGiftVoucherMarketingForPayment } = await import('./giftVouchers')
+      await reverseGiftVoucherMarketingForPayment(payment.id, tx)
     }
     else if (creditAmount > 0) {
       await clawbackOwnerPartialForPayment({
