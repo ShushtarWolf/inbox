@@ -10,6 +10,7 @@ export const OWNER_PANEL_DUAL_VIEWPORT_SPECS = [
   'owner-desk-pay-confirm.spec.ts',
   'owner-desk-sms-ib119.spec.ts',
   'owner-walk-in-keyboard-ib111.spec.ts',
+  'owner-guest-sheet-keyboard-ib127.spec.ts',
   'owner-sheet-scroll.spec.ts',
   'owner-modal-hit-testing.spec.ts',
   'owner-coaches-affiliation.spec.ts',

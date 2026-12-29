@@ -6550,12 +6550,42 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
   border-top: 1px solid #e8e2da;
   background: #fff;
 }
-html[data-app-keyboard='open'] .popup-redesign-overlay {
-  padding-top: 12px;
-  padding-bottom: var(--app-keyboard-inset, 0px) !important;
-}
-html[data-app-keyboard='open'] .popup-redesign.canva-sheet-dialog {
-  max-height: 100% !important;
+/*
+ * Popup-redesign sheets (owner walk-in reserve, auth, checkout): same top-pin +
+ * --app-vv-height cap as IB-111 — bottom padding + max-height 100% left the sheet
+ * below the iOS visual viewport (IB-127 regression after reserve → popup-redesign).
+ */
+@media (max-width: 639px) {
+  html[data-app-keyboard='open'] .popup-redesign-overlay {
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-bottom: 0.25rem !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign.canva-sheet-dialog {
+    max-height: min(
+      100%,
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    ) !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign-tall.canva-sheet-dialog {
+    height: auto;
+    max-height: min(
+      100%,
+      max(12rem, calc(var(--app-vv-height, 100dvh) - 0.5rem)),
+      calc(100dvh - 0.5rem)
+    ) !important;
+  }
+  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel {
+    display: block !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  html[data-app-keyboard='open'] .popup-redesign .venus-modal-panel-body,
+  html[data-app-keyboard='open'] .popup-redesign .venus-modal-footer {
+    flex: none !important;
+    overflow: visible !important;
+  }
 }
 .popup-redesign-tall.canva-sheet-dialog {
   height: min(

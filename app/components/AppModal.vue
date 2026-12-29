@@ -252,6 +252,14 @@ function findSheetScrollParent(field: HTMLElement): HTMLElement | null {
   const appBody = field.closest('.app-modal-body-sheet') as HTMLElement | null
 
   if (redesignBody) {
+    const keyboardOpen = document.documentElement.getAttribute('data-app-keyboard') === 'open'
+    const phoneSheet = window.matchMedia('(max-width: 639px)').matches
+    if (phoneSheet && keyboardOpen) {
+      const ownerPanel = field.closest('.venus-modal-panel') as HTMLElement | null
+      if (ownerPanel && redesignBody.contains(ownerPanel)) return ownerPanel
+      const { overflowY } = getComputedStyle(redesignBody)
+      if (overflowY === 'auto' || overflowY === 'scroll') return redesignBody
+    }
     // Reserve / checkout sheets pin the footer and scroll an inner body.
     // The redesign wrapper is overflow:hidden there, so focusing a field must
     // scroll the inner surface or the field stays under the keyboard.

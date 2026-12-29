@@ -6,7 +6,7 @@ import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
-const PWA_RESET_VERSION = '67'
+const PWA_RESET_VERSION = '68'
 
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 const googleRedirectUrl = process.env.NUXT_OAUTH_GOOGLE_REDIRECT_URL || (siteUrl ? `${siteUrl}/auth/google` : '')
@@ -209,6 +209,8 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Vitest *.it.ts / *.test.ts under server/ are not HTTP handlers (IB-119 desk SMS IT lived in api/).
+    ignore: ['**/*.test.ts', '**/*.it.ts'],
     compressPublicAssets: { gzip: true, brotli: false },
     storage: {
       cache: { driver: 'memory' },
