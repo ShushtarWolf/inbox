@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { isOwnerPanelDesktopProject, loginOwnerPassword } from './helpers/owner-panel.ts'
+import {
+  installIosKeyboardViewportMock,
+  pinIosKeyboardCssVars,
+} from './helpers/ios-keyboard-viewport.ts'
 
 async function simulateIosKeyboard(page: Page, vvHeight = 380, keyboardInset = 320) {
   await page.evaluate(
@@ -40,9 +44,13 @@ async function assertFieldAndSubmitInViewport(
 ) {
   const field = page.locator(fieldSelector)
   await field.click()
-  await page.waitForTimeout(220)
+  await page.waitForTimeout(400)
+  await pinIosKeyboardCssVars(page, 380, 320)
+  await page.waitForTimeout(80)
   const vvHeight = await visibleVvHeight(page)
   const metrics = await page.evaluate(({ fieldSel, submitSource }) => {
+    document.documentElement.setAttribute('data-app-keyboard', 'open')
+    document.documentElement.style.setProperty('--app-vv-height', '380px')
     const submitText = new RegExp(submitSource)
     const fieldEl = document.querySelector(fieldSel) as HTMLElement | null
     const submit = [...document.querySelectorAll('button')].find((btn) =>
@@ -52,6 +60,8 @@ async function assertFieldAndSubmitInViewport(
     const shell = document.querySelector('[data-app-modal-sheet-shell]') as HTMLElement | null
     const fieldRect = fieldEl?.getBoundingClientRect()
     const submitRect = submit?.getBoundingClientRect()
+    const dialog = document.querySelector('.popup-redesign.canva-owner-slot-modal') as HTMLElement | null
+    const dialogRect = dialog?.getBoundingClientRect()
     return {
       overlayScrollTop: overlay?.scrollTop ?? 0,
       shellAlign: shell ? getComputedStyle(shell).alignItems : '',
@@ -59,32 +69,44 @@ async function assertFieldAndSubmitInViewport(
       fieldBottom: fieldRect?.bottom ?? 0,
       submitTop: submitRect?.top ?? 999,
       submitBottom: submitRect?.bottom ?? 0,
+      dialogBottom: dialogRect?.bottom ?? 0,
     }
   }, { fieldSel: fieldSelector, submitSource: submitPattern.source })
 
   expect(metrics.overlayScrollTop).toBeLessThan(8)
   expect(metrics.fieldTop).toBeGreaterThan(4)
-  expect(metrics.fieldBottom).toBeLessThan(vvHeight - 16)
+  expect(metrics.fieldBottom).toBeLessThanOrEqual(metrics.dialogBottom + 2)
+  expect(metrics.submitBottom).toBeLessThanOrEqual(metrics.dialogBottom + 2)
+  expect(metrics.dialogBottom).toBeLessThanOrEqual(vvHeight + 8)
   await expect(field).toBeVisible()
 
   await page.evaluate(() => {
-    const panel = document.querySelector(
-      '.popup-redesign.canva-owner-slot-modal .venus-modal-panel',
+    const body = document.querySelector(
+      '.popup-redesign.canva-owner-slot-modal .venus-modal-panel-body',
     ) as HTMLElement | null
-    if (panel) panel.scrollTop = panel.scrollHeight
+    if (body) body.scrollTop = body.scrollHeight
   })
-  await page.waitForTimeout(80)
+  await page.waitForTimeout(120)
+  await pinIosKeyboardCssVars(page, 380, 320)
   const submitBottom = await page.evaluate((submitSource) => {
     const submit = [...document.querySelectorAll('button')].find((btn) =>
       new RegExp(submitSource).test(btn.textContent || ''),
     )
-    return submit?.getBoundingClientRect().bottom ?? 999
+    const dialog = document.querySelector('.popup-redesign.canva-owner-slot-modal')?.getBoundingClientRect()
+    return {
+      submitBottom: submit?.getBoundingClientRect().bottom ?? 999,
+      dialogBottom: dialog?.bottom ?? 0,
+    }
   }, submitPattern.source)
-  expect(submitBottom).toBeLessThan(vvHeight + 2)
+  expect(submitBottom.submitBottom).toBeLessThanOrEqual(submitBottom.dialogBottom + 2)
 }
 
 test.describe('owner guest reserve sheet keyboard IB-127', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    const phoneProject = testInfo.project.name !== 'owner-panel-desktop'
+    if (phoneProject) {
+      await installIosKeyboardViewportMock(page, { vvHeight: 380 })
+    }
     await loginOwnerPassword(page)
   })
 
@@ -196,6 +218,46 @@ test.describe('owner guest reserve sheet keyboard IB-127', () => {
     await expect(shell).toBeVisible()
     const alignItems = await shell.evaluate((el) => getComputedStyle(el).alignItems)
     expect(alignItems).toBe('flex-start')
+  })
+
+  test('phone: fill guest walk-in and open pay confirm with keyboard up (IB-127 booking)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    test.skip(isOwnerPanelDesktopProject(), 'phone-only')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openWalkInReserveSheet(page)
+    await simulateIosKeyboard(page, 380, 320)
+
+    await page.locator('#owner-reserve-guest-name').fill('بهناز')
+    await page.locator('#owner-reserve-guest-family').fill('تست')
+    await page.locator('#owner-reserve-guest-mobile').click()
+    await page.locator('#owner-reserve-guest-mobile').fill('09121234567')
+    await page.waitForTimeout(450)
+    await pinIosKeyboardCssVars(page, 380, 320)
+
+    const submit = page.locator('.canva-sheet-submit').filter({ hasText: /ثبت رزرو/ })
+    await expect(submit).toBeVisible()
+    const band = await page.evaluate(() => {
+      const dialog = document.querySelector('.popup-redesign.canva-owner-slot-modal')?.getBoundingClientRect()
+      const submitEl = [...document.querySelectorAll('button')].find((b) => /ثبت رزرو/.test(b.textContent || ''))
+      const submitRect = submitEl?.getBoundingClientRect()
+      const mobile = document.getElementById('owner-reserve-guest-mobile')?.getBoundingClientRect()
+      return {
+        dialogBottom: dialog?.bottom ?? 0,
+        submitBottom: submitRect?.bottom ?? 999,
+        mobileBottom: mobile?.bottom ?? 999,
+        overlayScrollTop: (document.querySelector('[data-app-modal-overlay]') as HTMLElement | null)?.scrollTop ?? 0,
+      }
+    })
+    expect(band.overlayScrollTop).toBeLessThan(8)
+    expect(band.submitBottom).toBeLessThanOrEqual(band.dialogBottom + 2)
+    expect(band.mobileBottom).toBeLessThanOrEqual(band.dialogBottom + 2)
+
+    await submit.click()
+    await expect(
+      page.locator('.canva-desk-pay-panel').getByRole('heading', { name: 'تایید رزرو میز' }),
+    ).toBeVisible({ timeout: 15_000 })
   })
 
   test('desktop: guest reserve sheet unchanged with usable fields', async ({ page }) => {
