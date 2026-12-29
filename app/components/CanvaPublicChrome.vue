@@ -27,12 +27,7 @@ const activeRoleLabel = computed(() => {
   return t(`admin.roles.${role}`)
 })
 
-const welcomeLabel = computed(() => {
-  if (activeRoleLabel.value) {
-    return t('home.welcomeWithRole', { name: firstNameOrGuest.value, role: activeRoleLabel.value })
-  }
-  return t('home.welcome', { name: firstNameOrGuest.value })
-})
+const welcomeGreeting = computed(() => t('home.welcome', { name: firstNameOrGuest.value }))
 
 const backHref = computed(() => {
   if (!props.backTo) return ''
@@ -67,9 +62,10 @@ onMounted(() => {
     <div v-else class="flex max-w-[58%] shrink-0 flex-col items-stretch gap-1">
       <NuxtLink
         :to="signedInHomePath"
-        class="canva-home-login canva-home-login-soft max-w-full truncate text-center"
+        class="canva-home-login canva-home-login-soft canva-home-greeting max-w-full truncate text-center"
       >
-        {{ welcomeLabel }}
+        <span class="canva-home-greeting-name">{{ welcomeGreeting }}</span>
+        <span v-if="activeRoleLabel" class="canva-home-greeting-role">({{ activeRoleLabel }})</span>
       </NuxtLink>
       <NuxtLink
         v-if="canSwitchRole && !hideRoleSwitch"

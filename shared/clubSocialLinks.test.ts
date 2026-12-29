@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildClubSocialLinks,
+  clubSocialLinkCaption,
   normalizeClubSocialField,
   normalizeClubSocialPatch,
 } from '#shared/clubSocialLinks.ts'
@@ -45,5 +46,13 @@ describe('clubSocialLinks', () => {
     })
     expect(links.map((l) => l.id)).toEqual(['instagram', 'whatsapp', 'website'])
     expect(links.find((l) => l.id === 'whatsapp')?.href).toMatch(/^https:\/\/wa\.me\/98/)
+  })
+
+  it('formats captions for handles and hosts', () => {
+    expect(clubSocialLinkCaption('instagram', 'https://www.instagram.com/my_club/')).toBe('@my_club')
+    expect(clubSocialLinkCaption('instagram', 'https://www.instagram.com/p/ABC123/')).toBe('')
+    expect(clubSocialLinkCaption('telegram', 'https://t.me/joinchat/AAAA')).toBe('')
+    expect(clubSocialLinkCaption('whatsapp', 'https://wa.me/989121234567')).toBe('')
+    expect(clubSocialLinkCaption('website', 'https://inboxs.ir/about')).toBe('inboxs.ir')
   })
 })

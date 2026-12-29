@@ -21,6 +21,7 @@ async function waitForHealth(timeoutMs = 120_000) {
 }
 
 function productionE2eServerEnv() {
+  const base = process.env.BASE_URL || 'http://127.0.0.1:3000'
   const session = process.env.NUXT_SESSION_PASSWORD || ''
   const needsSession = !session || session.includes('change-me')
   return {
@@ -50,6 +51,9 @@ function productionE2eServerEnv() {
     COMPETITIONS_ENABLED: process.env.COMPETITIONS_ENABLED ?? 'true',
     NUXT_PUBLIC_COMPETITIONS_ENABLED: process.env.NUXT_PUBLIC_COMPETITIONS_ENABLED ?? 'true',
     SMS_PROVIDER: process.env.SMS_PROVIDER ?? 'log',
+    NUXT_PUBLIC_ENAMAD_ID: process.env.NUXT_PUBLIC_ENAMAD_ID ?? 'ci-enamad-id',
+    NUXT_PUBLIC_ENAMAD_CODE: process.env.NUXT_PUBLIC_ENAMAD_CODE ?? 'ci-enamad-code',
+    ENAMAD_LOGO_UPSTREAM: process.env.ENAMAD_LOGO_UPSTREAM ?? `${base}/icons/icon-192.png`,
     ...(needsSession
       ? { NUXT_SESSION_PASSWORD: 'ci-test-session-password-at-least-32-characters-long' }
       : {}),

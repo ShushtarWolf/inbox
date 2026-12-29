@@ -568,6 +568,15 @@
   .canva-home-login-soft {
     @apply bg-brand-primary-soft text-brand-primary shadow-none hover:brightness-100;
   }
+  .canva-home-greeting {
+    @apply inline-flex max-w-full items-baseline justify-center gap-1;
+  }
+  .canva-home-greeting-name {
+    @apply truncate;
+  }
+  .canva-home-greeting-role {
+    @apply shrink-0 text-[10px] font-semibold text-brand-gray-600;
+  }
   .canva-hero-home-content {
     @apply justify-end text-start;
     min-height: 13.5rem;
@@ -2462,6 +2471,12 @@
   .canva-club-social-link {
     @apply inline-flex min-h-10 items-center justify-center gap-1.5 border border-brand-gray-200 px-3 py-2 text-xs font-bold text-brand-navy transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary;
     border-radius: 0;
+  }
+  .canva-club-social-link-text {
+    @apply inline-flex flex-col items-start gap-0 leading-tight;
+  }
+  .canva-club-social-link-caption {
+    @apply text-[10px] font-semibold text-brand-gray-600;
   }
   .owner-location-preview {
     @apply h-48 w-full border-0;
