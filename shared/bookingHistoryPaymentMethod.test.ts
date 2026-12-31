@@ -25,6 +25,18 @@ describe('resolveBookingHistoryPayMethod', () => {
       bookingPaymentMethod: 'PAID',
     })).toBe('PAID')
   })
+
+  it('returns null for NOT_PAID or missing method', () => {
+    expect(resolveBookingHistoryPayMethod({
+      payment: { method: 'NOT_PAID' },
+      paymentMethod: 'CASH',
+    })).toBe('CASH')
+    expect(resolveBookingHistoryPayMethod({
+      payment: { method: 'NOT_PAID' },
+      paymentMethod: null,
+    })).toBeNull()
+    expect(resolveBookingHistoryPayMethod({ payment: null })).toBeNull()
+  })
 })
 
 describe('historyPayMethodLabelKey', () => {
@@ -32,6 +44,5 @@ describe('historyPayMethodLabelKey', () => {
     expect(historyPayMethodLabelKey('IPG')).toBe('athlete.paymentMethodIpg')
     expect(historyPayMethodLabelKey('CASH')).toBe('athlete.paymentMethodCash')
     expect(historyPayMethodLabelKey('PAID')).toBe('athlete.paymentMethodWallet')
-    expect(historyPayMethodLabelKey('NOT_PAID')).toBe('athlete.paymentMethodUnpaid')
   })
 })

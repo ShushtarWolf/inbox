@@ -23,7 +23,7 @@ test('owner reservation history opens from nav and keeps the phone card above th
   await page.getByRole('group', { name: 'بازه زمانی رزروها' }).getByRole('button', { name: 'همه زمان‌ها', exact: true }).click()
   const card = page.locator('.canva-history-card').first()
   await expect(card).toBeVisible({ timeout: 20_000 })
-  await expect(card.locator('.canva-finance-method-badge')).toBeVisible()
+  await expect(page.locator('.canva-history-card .canva-finance-method-badge').first()).toBeVisible()
 
   if (isOwnerPhoneWidth(page)) {
     const nav = page.locator('nav.fixed')

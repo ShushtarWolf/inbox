@@ -298,11 +298,13 @@ function payMethodOf(item: RoleBookingHistoryItem) {
 }
 
 function payMethodLabel(item: RoleBookingHistoryItem) {
-  return t(historyPayMethodLabelKey(payMethodOf(item)))
+  const method = payMethodOf(item)
+  return method ? t(historyPayMethodLabelKey(method)) : ''
 }
 
 function payMethodBadge(item: RoleBookingHistoryItem) {
-  return historyPayMethodBadgeClass(payMethodOf(item))
+  const method = payMethodOf(item)
+  return method ? historyPayMethodBadgeClass(method) : ''
 }
 
 function openDetail(item: { id: string }) {
@@ -458,7 +460,7 @@ watch(
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowDate') }}</span><b>{{ formatIsoDate(panelItem.date) }} — <bdi dir="ltr" class="tabular-nums">{{ panelItem.timeLabel }}</bdi></b></div>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyTotal') }}</span><b class="tabular-nums">{{ formatCurrency(panelItem.price) }}</b></div>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowStatus') }}</span><b>{{ t(STATUS_LABEL_KEY[displayStatus(panelItem)]) }}</b></div>
-          <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowPaymentMethod') }}</span><b><span class="canva-finance-method-badge" :class="payMethodBadge(panelItem)">{{ payMethodLabel(panelItem) }}</span></b></div>
+          <div v-if="payMethodOf(panelItem)" class="canva-history-panel-kv"><span>{{ t('athlete.historyRowPaymentMethod') }}</span><b><span class="canva-finance-method-badge" :class="payMethodBadge(panelItem)">{{ payMethodLabel(panelItem) }}</span></b></div>
           <div v-if="panelItem.phone" class="canva-history-panel-kv"><span>{{ t('owner.guestMobile') }}</span><b><bdi dir="ltr" class="tabular-nums">{{ formatPhone(panelItem.phone) }}</bdi></b></div>
         </div>
       </section>
@@ -518,7 +520,7 @@ watch(
                 <span class="canva-history-card-meta">
                   {{ t('booking.trackingCodeLabel') }}: <bdi dir="ltr" class="font-bold tabular-nums">{{ t('booking.trackingCodePrefix') }}-{{ formatFaDigits(item.trackingCode) }}</bdi>
                 </span>
-                <span class="canva-history-card-meta">
+                <span v-if="payMethodOf(item)" class="canva-history-card-meta">
                   <span class="canva-finance-method-badge" :class="payMethodBadge(item)">{{ payMethodLabel(item) }}</span>
                 </span>
                 <span class="canva-history-card-foot">
@@ -590,7 +592,7 @@ watch(
               </span>
             </b>
           </div>
-          <div class="canva-history-sh-row">
+          <div v-if="payMethodOf(detailItem)" class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowPaymentMethod') }}</span>
             <b>
               <span class="canva-finance-method-badge" :class="payMethodBadge(detailItem)">{{ payMethodLabel(detailItem) }}</span>

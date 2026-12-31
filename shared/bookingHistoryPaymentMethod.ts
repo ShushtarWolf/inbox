@@ -1,34 +1,40 @@
 /**
  * Resolve payment method for read-only history UI (owner/coach/athlete lists).
  * Matches owner finance: Payment.method wins, then Booking.paymentMethod.
+ * Returns only settled channel enums — NOT_PAID / missing / unknown → null (no misleading badge).
  */
+export type KnownHistoryPayMethod = 'IPG' | 'CASH' | 'PAID'
+
 export function resolveBookingHistoryPayMethod(input: {
   payment?: { method?: string | null } | null
   paymentMethod?: string | null
   bookingPaymentMethod?: string | null
-}): string | null {
-  const paymentMethod = input.payment?.method
-  if (paymentMethod) return paymentMethod
-  return input.paymentMethod ?? input.bookingPaymentMethod ?? null
+}): KnownHistoryPayMethod | null {
+  const candidates = [
+    input.payment?.method,
+    input.paymentMethod,
+    input.bookingPaymentMethod,
+  ]
+  for (const raw of candidates) {
+    if (raw === 'IPG' || raw === 'CASH' || raw === 'PAID') return raw
+  }
+  return null
 }
 
 export type HistoryPayMethodI18nKey =
   | 'athlete.paymentMethodIpg'
   | 'athlete.paymentMethodCash'
   | 'athlete.paymentMethodWallet'
-  | 'athlete.paymentMethodUnpaid'
 
 /** Map resolved method enum to athlete.* i18n key (FA labels shared across desks). */
-export function historyPayMethodLabelKey(method: string | null | undefined): HistoryPayMethodI18nKey {
+export function historyPayMethodLabelKey(method: KnownHistoryPayMethod): HistoryPayMethodI18nKey {
   if (method === 'IPG') return 'athlete.paymentMethodIpg'
   if (method === 'CASH') return 'athlete.paymentMethodCash'
-  if (method === 'PAID') return 'athlete.paymentMethodWallet'
-  return 'athlete.paymentMethodUnpaid'
+  return 'athlete.paymentMethodWallet'
 }
 
-export function historyPayMethodBadgeClass(method: string | null | undefined): string {
+export function historyPayMethodBadgeClass(method: KnownHistoryPayMethod): string {
   if (method === 'IPG') return 'canva-finance-method-badge-ipg'
   if (method === 'CASH') return 'canva-finance-method-badge-cash'
-  if (method === 'PAID') return 'canva-finance-method-badge-wallet'
-  return 'canva-finance-method-badge-unpaid'
+  return 'canva-finance-method-badge-wallet'
 }
