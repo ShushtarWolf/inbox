@@ -14,6 +14,7 @@ import { hasOwnerPermission, parsePermissions, type OwnerPermission } from '#sha
 import { OWNER_PANEL_STAFF_MEMBERSHIP_WHERE } from '#shared/clubDirectory.ts'
 import { fallbackPathWithoutListedOwnerClub } from '#shared/ownerPanelAccess.ts'
 import { ownerHasActiveClub, pickOwnerMembership } from '#shared/ownerClubSelection.ts'
+import { INBOX_SESSION_COOKIE_OPTIONS } from '#shared/session.ts'
 
 export async function findUserForPasswordLogin(identifier: string) {
   const trimmed = identifier.trim()
@@ -228,7 +229,7 @@ export async function requireOwnerClub(event: H3Event, permission?: OwnerPermiss
   const listedClubIds = new Set(memberships.map((m) => m.club.id))
   const cookiePointsAtHiddenClub = Boolean(selectedClubId && !listedClubIds.has(selectedClubId))
   if (cookiePointsAtHiddenClub || !selectedClubId || selectedClubId !== resolvedClubId) {
-    setCookie(event, 'owner_club_id', resolvedClubId, { path: '/', sameSite: 'lax' })
+    setCookie(event, 'owner_club_id', resolvedClubId, { path: '/', ...INBOX_SESSION_COOKIE_OPTIONS })
   }
   const permissions = parsePermissions(membership.permissionsJson)
   if (permission && membership.role !== 'OWNER' && !hasOwnerPermission(permissions, permission)) {

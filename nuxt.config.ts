@@ -4,6 +4,7 @@ import { normalizeCompetitionsPilotClubSlug } from './shared/competition'
 import { openMatchFillCutoffMinutes, parseOpenMatchClubAllowlist } from './shared/openMatch'
 import { PILOT_CLUB_ADDRESS_FA, PILOT_OWNER_NAME } from './shared/pilotClub'
 import { getInboxPwaResetHeadScript, getInboxSplashHeadTags } from './shared/initialSplashHead.ts'
+import { INBOX_SESSION_MAX_AGE_SEC } from './shared/session.ts'
 
 const externalCalendarModuleDir = fileURLToPath(new URL('./modules/inbox-external-calendar', import.meta.url))
 
@@ -320,6 +321,8 @@ export default defineNuxtConfig({
     session: {
       name: 'inbox-session',
       password: process.env.NUXT_SESSION_PASSWORD || 'inbox-demo-session-password-change-me',
+      // Persistent cookie (not a browser “session” cookie). iOS Safari / home-screen PWA drops session cookies when the process ends.
+      maxAge: INBOX_SESSION_MAX_AGE_SEC,
       // Declared so CI can set NUXT_SESSION_COOKIE_SECURE=false: Playwright WebKit drops Secure cookies on http://127.0.0.1.
       cookie: {
         sameSite: 'lax',

@@ -1,4 +1,5 @@
 import { hasRole } from '#shared/roles.ts'
+import { INBOX_SESSION_COOKIE_OPTIONS } from '#shared/session.ts'
 import { ownerHasActiveClub } from '#shared/ownerClubSelection.ts'
 import { notifyAdminClubApplication } from '../../../utils/adminNotify'
 import { requireUser } from '../../../utils/auth'
@@ -84,7 +85,7 @@ export default defineEventHandler(async (event) => {
   const shouldSwitch = body.switchToNew !== false && !hasActive
 
   if (shouldSwitch || body.switchToNew === true) {
-    setCookie(event, 'owner_club_id', result.club.id, { path: '/', sameSite: 'lax' })
+    setCookie(event, 'owner_club_id', result.club.id, { path: '/', ...INBOX_SESSION_COOKIE_OPTIONS })
   }
 
   return {

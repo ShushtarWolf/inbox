@@ -1,3 +1,4 @@
+import { INBOX_SESSION_COOKIE_OPTIONS } from '#shared/session.ts'
 import { requireUser } from '../../../utils/auth'
 
 export default defineEventHandler(async (event) => {
@@ -34,7 +35,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
   }
 
-  setCookie(event, 'owner_club_id', clubId, { path: '/', sameSite: 'lax' })
+  setCookie(event, 'owner_club_id', clubId, { path: '/', ...INBOX_SESSION_COOKIE_OPTIONS })
 
   return {
     clubId,
