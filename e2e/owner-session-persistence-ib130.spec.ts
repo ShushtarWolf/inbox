@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
   expectPersistentOwnerAuthCookies,
@@ -6,21 +7,26 @@ import {
   waitForOwnerAuthHydrated,
 } from './helpers/owner-panel.ts'
 
+/** Playwright API context (not in-page fetch) — WebKit phone rejects evaluate+fetch early. */
+async function expectAnonymousSessionProbesNoSetCookie(page: Page) {
+  for (const path of ['/api/auth/me', '/api/_auth/session'] as const) {
+    const res = await page.request.get(path, {
+      headers: path === '/api/_auth/session' ? { accept: 'application/json' } : undefined,
+    })
+    expect(res.ok(), `${path} should respond`).toBeTruthy()
+    expect(res.headers()['set-cookie'], `${path} must not Set-Cookie`).toBeFalsy()
+  }
+}
+
 test.describe('owner session persistence (IB-130)', () => {
   test('logged-out visitor browsing does not receive inbox-session', async ({ page, context }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await page.evaluate(async () => {
-      await fetch('/api/auth/me', { credentials: 'include' })
-      await fetch('/api/_auth/session', { credentials: 'include', headers: { accept: 'application/json' } })
-    })
+    await expectAnonymousSessionProbesNoSetCookie(page)
     let cookies = await context.cookies()
     expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
 
     await page.goto('/clubs', { waitUntil: 'domcontentloaded' })
-    await page.evaluate(async () => {
-      await fetch('/api/auth/me', { credentials: 'include' })
-      await fetch('/api/_auth/session', { credentials: 'include', headers: { accept: 'application/json' } })
-    })
+    await expectAnonymousSessionProbesNoSetCookie(page)
     cookies = await context.cookies()
     expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
   })
