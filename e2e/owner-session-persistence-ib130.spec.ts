@@ -11,6 +11,7 @@ test.describe('owner session persistence (IB-130)', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await page.evaluate(async () => {
       await fetch('/api/auth/me', { credentials: 'include' })
+      await fetch('/api/_auth/session', { credentials: 'include', headers: { accept: 'application/json' } })
     })
     let cookies = await context.cookies()
     expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
@@ -18,6 +19,7 @@ test.describe('owner session persistence (IB-130)', () => {
     await page.goto('/clubs', { waitUntil: 'domcontentloaded' })
     await page.evaluate(async () => {
       await fetch('/api/auth/me', { credentials: 'include' })
+      await fetch('/api/_auth/session', { credentials: 'include', headers: { accept: 'application/json' } })
     })
     cookies = await context.cookies()
     expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)

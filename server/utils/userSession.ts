@@ -1,5 +1,9 @@
 import type { H3Event } from 'h3'
-import { getCookie, unsealSession, updateSession } from 'h3'
+import { getCookie, getRequestHeader, unsealSession, updateSession } from 'h3'
+import {
+  INBOX_SESSION_COOKIE_NAME,
+  INBOX_SESSION_REQUEST_HEADER,
+} from '#shared/session.ts'
 
 /** Minimum time between session cookie re-seals (sliding renewal throttle). */
 export const INBOX_SESSION_SLIDE_MIN_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -10,6 +14,35 @@ function inboxSessionConfig(event: H3Event) {
   return useRuntimeConfig(event).session
 }
 
+export function inboxSessionRequestHeaderName(
+  sessionConfig: { name?: string; sessionHeader?: string | false } | undefined,
+): string | null {
+  if (!sessionConfig || sessionConfig.sessionHeader === false) return null
+  if (typeof sessionConfig.sessionHeader === 'string') {
+    return sessionConfig.sessionHeader.toLowerCase()
+  }
+  const sessionName = sessionConfig.name || INBOX_SESSION_COOKIE_NAME
+  return `x-${sessionName.toLowerCase()}-session`
+}
+
+/** Cookie or `x-inbox-session-session` seal (same precedence as h3 `getSession`). */
+export function readSealedInboxSessionFromRequest(event: H3Event): string | undefined {
+  const sessionConfig = inboxSessionConfig(event)
+  if (!sessionConfig) return undefined
+
+  const headerName = inboxSessionRequestHeaderName(sessionConfig)
+  if (headerName) {
+    const headerValue = getRequestHeader(event, headerName)
+    if (typeof headerValue === 'string' && headerValue.length > 0) {
+      return headerValue
+    }
+  }
+
+  const sessionName = sessionConfig.name || INBOX_SESSION_COOKIE_NAME
+  const cookieValue = getCookie(event, sessionName)
+  return cookieValue || undefined
+}
+
 /** Unseal inbox-session when present; never mints a cookie on missing/invalid seals. */
 export async function unsealInboxSessionFromRequest(
   event: H3Event,
@@ -17,8 +50,7 @@ export async function unsealInboxSessionFromRequest(
   const sessionConfig = inboxSessionConfig(event)
   if (!sessionConfig) return null
 
-  const sessionName = sessionConfig.name || 'nuxt-session'
-  const sealed = getCookie(event, sessionName)
+  const sealed = readSealedInboxSessionFromRequest(event)
   if (!sealed) return null
 
   try {
@@ -43,7 +75,7 @@ export async function touchSlidingUserSession(event: H3Event) {
   const maxAge = sessionConfig?.maxAge
   if (!maxAge || maxAge <= 0) return
 
-  const sessionName = sessionConfig.name || 'nuxt-session'
+  const sessionName = sessionConfig.name || INBOX_SESSION_COOKIE_NAME
   const unsealed = await unsealInboxSessionFromRequest(event)
   if (!unsealed?.id) return
 
@@ -66,3 +98,6 @@ export async function touchSlidingUserSession(event: H3Event) {
   stored.createdAt = Date.now()
   await updateSession(event, sessionConfig)
 }
+
+// Re-export for tooling / docs (matches h3 default for `name: inbox-session`).
+export { INBOX_SESSION_REQUEST_HEADER }
