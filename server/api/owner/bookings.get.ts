@@ -56,7 +56,10 @@ export default defineEventHandler(async (event) => {
         payment: booking.payment,
         paymentStatus: booking.paymentStatus,
       }),
-      payment: booking.payment ? { status: booking.payment.status } : null,
+      payment: booking.payment
+        ? { status: booking.payment.status, method: booking.payment.method }
+        : null,
+      paymentMethod: booking.paymentMethod,
       cancelledAt: booking.cancelledAt,
       date: booking.slot.date,
       startTime: booking.slot.startTime,

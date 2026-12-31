@@ -5554,15 +5554,18 @@ main:has(.owner-staff-page) section:has(> .owner-staff-page) { background:transp
 }
 
 /* fidelity(athlete-bookings): SoT has a single header chip row and no list heading */
-.canva-history-ph-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
-.canva-history-ph-status { order:2; padding-inline-start:14px; border-inline-start:1px solid #e3ddd3; }
+.canva-history-ph-filters { display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; }
+.canva-history-filter-row { display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:0; }
+.canva-history-filter-label { font-size:11.5px; font-weight:700; color:#8f8f8b; text-align:start; }
+.canva-history-filter-chips { overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap; }
+.canva-history-filter-chips .canva-history-chip { white-space:nowrap; flex-shrink:0; }
+.canva-history-ph-status { order:unset; padding:0; border:0; }
 .canva-history-ph-status .canva-history-chip { font-size:12px; }
 .canva-history-head:not(:has(.canva-history-show-all)) { display:none; }
-@media (max-width: 767px) {
-  .canva-history-ph-filters { width:100%; flex-wrap:nowrap; gap:10px; overflow-x:auto; scrollbar-width:none; }
-  .canva-history-ph-filters .canva-history-ph-tabs { flex-wrap:nowrap; flex-shrink:0; }
-  .canva-history-ph-filters .canva-history-chip { white-space:nowrap; }
-  .canva-history-ph-status { padding-inline-start:10px; }
+@media (min-width: 768px) {
+  .canva-history-filter-row { flex-direction:row; align-items:center; gap:10px 12px; }
+  .canva-history-filter-label { flex:none; min-width:7.5rem; }
+  .canva-history-filter-chips { flex:1; min-width:0; }
 }
 
 /* SoT athlete-bookings: active chip `.chip.a.cr` solid crimson; card h3 "تقویم رزروها" */

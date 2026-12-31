@@ -10,13 +10,20 @@ import {
   type AthleteHistoryDisplayStatus,
 } from '#shared/athleteHistoryStatus.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
+import {
+  historyPayMethodBadgeClass,
+  historyPayMethodLabelKey,
+  resolveBookingHistoryPayMethod,
+} from '#shared/bookingHistoryPaymentMethod.ts'
 
 export type RoleBookingHistoryItem = {
   id: string
   status: string
   cancelledAt?: string | Date | null
   paymentStatus?: string | null
-  payment?: { status?: string | null } | null
+  payment?: { status?: string | null; method?: string | null } | null
+  paymentMethod?: string | null
+  bookingPaymentMethod?: string | null
   date: string
   startTime: string
   endTime?: string | null
@@ -176,11 +183,11 @@ const legendStatuses: DisplayStatus[] = ['paid', 'unpaid', 'done', 'cancelled']
 const timeChips: Array<{ value: TimeFilter; labelKey: string }> = [
   { value: 'upcoming', labelKey: 'athlete.historyTimeUpcoming' },
   { value: 'past', labelKey: 'athlete.historyTimePast' },
-  { value: 'all', labelKey: 'athlete.historyFilterAll' },
+  { value: 'all', labelKey: 'athlete.historyFilterAllTimes' },
 ]
 
 const statusChips: Array<{ value: StatusFilter; labelKey: string }> = [
-  { value: 'all', labelKey: 'athlete.historyFilterAll' },
+  { value: 'all', labelKey: 'athlete.historyFilterAllStatuses' },
   { value: 'unpaid', labelKey: 'athlete.historyStatusUnpaid' },
   { value: 'paid', labelKey: 'athlete.historyStatusPaid' },
   { value: 'cancelled', labelKey: 'athlete.historyStatusCancelled' },
@@ -286,6 +293,18 @@ function dateLine(item: { date: string; timeLabel: string }) {
   return `${formatIsoDate(item.date)} · ${t('athlete.historyAtTime')}`
 }
 
+function payMethodOf(item: RoleBookingHistoryItem) {
+  return resolveBookingHistoryPayMethod(item)
+}
+
+function payMethodLabel(item: RoleBookingHistoryItem) {
+  return t(historyPayMethodLabelKey(payMethodOf(item)))
+}
+
+function payMethodBadge(item: RoleBookingHistoryItem) {
+  return historyPayMethodBadgeClass(payMethodOf(item))
+}
+
 function openDetail(item: { id: string }) {
   detailId.value = item.id
 }
@@ -312,31 +331,45 @@ watch(
     <div class="canva-history-ph">
       <h1 class="canva-history-title">{{ title }}</h1>
       <div v-if="!selectedDayIso" class="canva-history-ph-filters">
-        <div class="canva-history-chips canva-history-ph-tabs canva-history-ph-status" role="group" :aria-label="t('athlete.historyFilterGroup')">
-          <button
-            v-for="chip in statusChips"
-            :key="chip.value"
-            type="button"
-            class="canva-history-chip"
-            :class="{ 'canva-history-chip-on': statusFilter === chip.value }"
-            :aria-pressed="statusFilter === chip.value"
-            @click="statusFilter = chip.value"
+        <div class="canva-history-filter-row">
+          <span class="canva-history-filter-label" id="history-time-filter-label">{{ t('athlete.historyTimeFilterGroup') }}</span>
+          <div
+            class="canva-history-chips canva-history-ph-tabs canva-history-filter-chips"
+            role="group"
+            aria-labelledby="history-time-filter-label"
           >
-            {{ t(chip.labelKey) }}
-          </button>
+            <button
+              v-for="chip in timeChips"
+              :key="`time-${chip.value}`"
+              type="button"
+              class="canva-history-chip"
+              :class="{ 'canva-history-chip-on': timeFilter === chip.value }"
+              :aria-pressed="timeFilter === chip.value"
+              @click="timeFilter = chip.value"
+            >
+              {{ t(chip.labelKey) }}
+            </button>
+          </div>
         </div>
-        <div class="canva-history-chips canva-history-ph-tabs" role="group" :aria-label="t('athlete.historyTimeFilterGroup')">
-          <button
-            v-for="chip in timeChips"
-            :key="`time-${chip.value}`"
-            type="button"
-            class="canva-history-chip"
-            :class="{ 'canva-history-chip-on': timeFilter === chip.value }"
-            :aria-pressed="timeFilter === chip.value"
-            @click="timeFilter = chip.value"
+        <div class="canva-history-filter-row">
+          <span class="canva-history-filter-label" id="history-status-filter-label">{{ t('athlete.historyFilterGroup') }}</span>
+          <div
+            class="canva-history-chips canva-history-ph-tabs canva-history-ph-status canva-history-filter-chips"
+            role="group"
+            aria-labelledby="history-status-filter-label"
           >
-            {{ t(chip.labelKey) }}
-          </button>
+            <button
+              v-for="chip in statusChips"
+              :key="chip.value"
+              type="button"
+              class="canva-history-chip"
+              :class="{ 'canva-history-chip-on': statusFilter === chip.value }"
+              :aria-pressed="statusFilter === chip.value"
+              @click="statusFilter = chip.value"
+            >
+              {{ t(chip.labelKey) }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -425,6 +458,7 @@ watch(
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowDate') }}</span><b>{{ formatIsoDate(panelItem.date) }} — <bdi dir="ltr" class="tabular-nums">{{ panelItem.timeLabel }}</bdi></b></div>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyTotal') }}</span><b class="tabular-nums">{{ formatCurrency(panelItem.price) }}</b></div>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowStatus') }}</span><b>{{ t(STATUS_LABEL_KEY[displayStatus(panelItem)]) }}</b></div>
+          <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowPaymentMethod') }}</span><b><span class="canva-finance-method-badge" :class="payMethodBadge(panelItem)">{{ payMethodLabel(panelItem) }}</span></b></div>
           <div v-if="panelItem.phone" class="canva-history-panel-kv"><span>{{ t('owner.guestMobile') }}</span><b><bdi dir="ltr" class="tabular-nums">{{ formatPhone(panelItem.phone) }}</bdi></b></div>
         </div>
       </section>
@@ -483,6 +517,9 @@ watch(
                 </span>
                 <span class="canva-history-card-meta">
                   {{ t('booking.trackingCodeLabel') }}: <bdi dir="ltr" class="font-bold tabular-nums">{{ t('booking.trackingCodePrefix') }}-{{ formatFaDigits(item.trackingCode) }}</bdi>
+                </span>
+                <span class="canva-history-card-meta">
+                  <span class="canva-finance-method-badge" :class="payMethodBadge(item)">{{ payMethodLabel(item) }}</span>
                 </span>
                 <span class="canva-history-card-foot">
                   <span class="canva-history-card-price">{{ formatCurrency(item.price) }}</span>
@@ -551,6 +588,12 @@ watch(
               <span class="canva-history-badge" :class="BADGE_CLASS[displayStatus(detailItem)]">
                 {{ t(STATUS_LABEL_KEY[displayStatus(detailItem)]) }}
               </span>
+            </b>
+          </div>
+          <div class="canva-history-sh-row">
+            <span>{{ t('athlete.historyRowPaymentMethod') }}</span>
+            <b>
+              <span class="canva-finance-method-badge" :class="payMethodBadge(detailItem)">{{ payMethodLabel(detailItem) }}</span>
             </b>
           </div>
         </div>
