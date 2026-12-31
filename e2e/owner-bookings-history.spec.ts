@@ -18,9 +18,12 @@ test('owner reservation history opens from nav and keeps the phone card above th
   await page.waitForURL(/\/owner\/bookings/)
   await expect(page.getByRole('heading', { name: 'تاریخچه رزروها' })).toBeVisible({ timeout: 20_000 })
 
-  await page.getByRole('group', { name: 'بازه زمانی رزروها' }).getByRole('button', { name: 'همه', exact: true }).click()
+  await expect(page.getByText('بازه زمانی رزروها', { exact: true })).toBeVisible()
+  await expect(page.getByText('فیلتر وضعیت رزرو', { exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'بازه زمانی رزروها' }).getByRole('button', { name: 'همه زمان‌ها', exact: true }).click()
   const card = page.locator('.canva-history-card').first()
   await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.canva-history-card .canva-finance-method-badge').first()).toBeVisible()
 
   if (isOwnerPhoneWidth(page)) {
     const nav = page.locator('nav.fixed')

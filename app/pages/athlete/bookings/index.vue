@@ -818,11 +818,11 @@ const legendStatuses: DisplayStatus[] = ['paid', 'unpaid', 'done', 'cancelled']
 const timeChips: Array<{ value: TimeFilter; labelKey: string }> = [
   { value: 'upcoming', labelKey: 'athlete.historyTimeUpcoming' },
   { value: 'past', labelKey: 'athlete.historyTimePast' },
-  { value: 'all', labelKey: 'athlete.historyFilterAll' },
+  { value: 'all', labelKey: 'athlete.historyFilterAllTimes' },
 ]
 
 const statusChips: Array<{ value: StatusFilter; labelKey: string }> = [
-  { value: 'all', labelKey: 'athlete.historyFilterAll' },
+  { value: 'all', labelKey: 'athlete.historyFilterAllStatuses' },
   { value: 'unpaid', labelKey: 'athlete.historyStatusUnpaid' },
   { value: 'paid', labelKey: 'athlete.historyStatusPaid' },
   { value: 'cancelled', labelKey: 'athlete.historyStatusCancelled' },
@@ -1070,32 +1070,46 @@ function dateLine(item: HistoryItem) {
     <div class="canva-history-ph">
       <h1 class="canva-history-title">{{ t('athlete.historyTitle') }}</h1>
     <div v-if="!selectedDayIso" class="canva-history-ph-filters">
-      <div class="canva-history-chips canva-history-ph-tabs canva-history-ph-status" role="group" :aria-label="t('athlete.historyFilterGroup')">
-        <button
-          v-for="chip in statusChips"
-          :key="chip.value"
-          type="button"
-          class="canva-history-chip"
-          :class="{ 'canva-history-chip-on': statusFilter === chip.value }"
-          :aria-pressed="statusFilter === chip.value"
-          @click="statusFilter = chip.value"
+      <div class="canva-history-filter-row">
+        <span class="canva-history-filter-label" id="athlete-history-time-filter-label">{{ t('athlete.historyTimeFilterGroup') }}</span>
+        <div
+          class="canva-history-chips canva-history-ph-tabs canva-history-filter-chips"
+          role="group"
+          aria-labelledby="athlete-history-time-filter-label"
         >
-          {{ t(chip.labelKey) }}
-        </button>
+          <button
+            v-for="chip in timeChips"
+            :key="`time-${chip.value}`"
+            type="button"
+            class="canva-history-chip"
+            :class="{ 'canva-history-chip-on': timeFilter === chip.value }"
+            :aria-pressed="timeFilter === chip.value"
+            @click="timeFilter = chip.value"
+          >
+            {{ t(chip.labelKey) }}
+          </button>
+        </div>
       </div>
-    <div class="canva-history-chips canva-history-ph-tabs" role="group" :aria-label="t('athlete.historyTimeFilterGroup')">
-      <button
-        v-for="chip in timeChips"
-        :key="`time-${chip.value}`"
-        type="button"
-        class="canva-history-chip"
-        :class="{ 'canva-history-chip-on': timeFilter === chip.value }"
-        :aria-pressed="timeFilter === chip.value"
-        @click="timeFilter = chip.value"
-      >
-        {{ t(chip.labelKey) }}
-      </button>
-    </div>
+      <div class="canva-history-filter-row">
+        <span class="canva-history-filter-label" id="athlete-history-status-filter-label">{{ t('athlete.historyFilterGroup') }}</span>
+        <div
+          class="canva-history-chips canva-history-ph-tabs canva-history-ph-status canva-history-filter-chips"
+          role="group"
+          aria-labelledby="athlete-history-status-filter-label"
+        >
+          <button
+            v-for="chip in statusChips"
+            :key="chip.value"
+            type="button"
+            class="canva-history-chip"
+            :class="{ 'canva-history-chip-on': statusFilter === chip.value }"
+            :aria-pressed="statusFilter === chip.value"
+            @click="statusFilter = chip.value"
+          >
+            {{ t(chip.labelKey) }}
+          </button>
+        </div>
+      </div>
     </div>
     </div>
 

@@ -8,7 +8,7 @@ test('athlete reservation card stays above the phone tab bar', async ({ page }) 
   await page.goto('/athlete/bookings', { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { name: 'تاریخچه رزروها' })).toBeVisible({ timeout: 20_000 })
 
-  await page.getByRole('group', { name: 'بازه زمانی رزروها' }).getByRole('button', { name: 'همه', exact: true }).click()
+  await page.getByRole('group', { name: 'بازه زمانی رزروها' }).getByRole('button', { name: 'همه زمان‌ها', exact: true }).click()
   const card = page.locator('.canva-history-card').first()
   await expect(card).toBeVisible({ timeout: 20_000 })
 
