@@ -19,16 +19,17 @@ async function expectAnonymousSessionProbesNoSetCookie(page: Page) {
 }
 
 test.describe('owner session persistence (IB-130)', () => {
-  test('logged-out visitor browsing does not receive inbox-session', async ({ page, context }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await expectAnonymousSessionProbesNoSetCookie(page)
-    let cookies = await context.cookies()
-    expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
-
-    await page.goto('/clubs', { waitUntil: 'domcontentloaded' })
-    await expectAnonymousSessionProbesNoSetCookie(page)
-    cookies = await context.cookies()
-    expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
+  test('logged-out visitor browsing does not receive inbox-session', async ({ browser }) => {
+    // Fresh context per route — WebKit phone can redirect /clubs → / when PWA reset races navigation.
+    for (const path of ['/', '/clubs'] as const) {
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await expectAnonymousSessionProbesNoSetCookie(page)
+      const cookies = await context.cookies()
+      expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
+      await context.close()
+    }
   })
 
   test('reload and new tab keep owner calendar after API login', async ({ page, context }) => {
