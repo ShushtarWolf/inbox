@@ -46,6 +46,6 @@ describe('POST /api/owner/clubs/switch', () => {
     const handler = (await import('./clubs/switch.post')).default as (event: unknown) => Promise<unknown>
     const result = await handler({}) as { clubId: string }
     expect(result.clubId).toBe('club-b')
-    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'club-b', { path: '/', sameSite: 'lax' })
+    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'club-b', expect.objectContaining({ path: '/', sameSite: 'lax', maxAge: expect.any(Number) }))
   })
 })

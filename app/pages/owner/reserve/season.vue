@@ -32,7 +32,7 @@ const { formatDate, formatCurrency, formatNumber, formatTimeLabel, formatFaDigit
 const { today } = useLocalDate()
 const { fetchErrorMessage } = useFetchError()
 const { user } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 const { recurringReserveEnabled } = usePilotFlags()
 const { public: { paymentsMode } } = useRuntimeConfig()
 const payAtClubMode = computed(() => (paymentsMode || 'pay_at_club') === 'pay_at_club')

@@ -7,7 +7,7 @@ const router = useRouter()
 const { formatNumber, formatCurrency, formatIsoDate } = useFormatters()
 const { user } = useAuth()
 const { competitionsVisibleForClub } = usePilotFlags()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 
 const activeClubSlug = computed(() => {
   const memberships = user.value?.memberships || []

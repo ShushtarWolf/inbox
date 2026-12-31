@@ -4,7 +4,7 @@ definePageMeta({ layout: 'dashboard-owner', middleware: ['auth', 'role'], role: 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { user, fetch: fetchAuth } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 
 const activeMembership = computed(() => {
   const memberships = user.value?.memberships || []

@@ -23,7 +23,7 @@ export function usePlatformRoles() {
     sameSite: 'lax',
     maxAge: 60 * 60 * 24 * 365,
   })
-  const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+  const selectedClubId = useOwnerClubIdCookie()
 
   const rolesUser = computed(() => {
     const session = user.value

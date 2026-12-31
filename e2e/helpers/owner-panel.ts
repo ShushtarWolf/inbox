@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { INBOX_SESSION_MAX_AGE_SEC } from '../../shared/session.ts'
 
 export const OWNER_PANEL_PHONE_PROJECT = 'owner-panel-phone'
 export const OWNER_PANEL_DESKTOP_PROJECT = 'owner-panel-desktop'
@@ -56,6 +57,21 @@ export async function loginOwnerPassword(page: Page) {
     break
   }
   expect(false, `owner login failed: ${lastStatus}`).toBeTruthy()
+}
+
+const PERSISTENT_COOKIE_DAYS = INBOX_SESSION_MAX_AGE_SEC / 86_400
+
+/** Both auth cookies must carry ~30d Max-Age (not browser session cookies). */
+export async function expectPersistentOwnerAuthCookies(context: BrowserContext) {
+  const cookies = await context.cookies()
+  for (const name of ['inbox-session', 'owner_club_id'] as const) {
+    const row = cookies.find((c) => c.name === name)
+    expect(row, `missing ${name}`).toBeTruthy()
+    expect(row!.expires, `${name} must have Expires`).toBeGreaterThan(0)
+    const secondsLeft = row!.expires - Date.now() / 1000
+    expect(secondsLeft, `${name} seconds left`).toBeGreaterThan((PERSISTENT_COOKIE_DAYS - 5) * 86_400)
+    expect(secondsLeft, `${name} seconds left`).toBeLessThan((PERSISTENT_COOKIE_DAYS + 2) * 86_400)
+  }
 }
 
 /** API login does not hydrate Vue; wait for `/api/auth/me` on owner pages before tapping chrome. */

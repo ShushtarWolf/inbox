@@ -69,7 +69,7 @@ type OwnerFinanceResponse = {
 
 const { t } = useI18n()
 const { user, fetch: fetchAuth } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 const sessionFilter = ref<'all' | 'free' | 'coach'>('all')
 const bookingKind = ref<FinanceBookingKindFilter>('all')
 const packageSeatKind = ref<FinancePackageSeatKindFilter>('all')

@@ -16,7 +16,7 @@ const showDatePicker = ref(false)
 const { pilotNoCoach } = usePilotFlags()
 const { user, fetch: fetchAuth } = useAuth()
 const { activeRole, pathForRole } = usePlatformRoles()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 
 if (activeRole.value === 'CLUB_ADMIN' && user.value && !user.value.memberships?.length) {
   await fetchAuth()

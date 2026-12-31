@@ -163,7 +163,7 @@ type OwnerSettlementResponse = {
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { user, fetch: fetchAuth } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 /** Default free-play only — coach lesson fees are not club till/IPG income. */
 const sessionFilter = ref<'all' | 'free' | 'coach'>('free')
 const bookingKind = ref<FinanceBookingKindFilter>('all')

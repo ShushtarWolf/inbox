@@ -92,7 +92,7 @@ describe('requireOwnerClub', () => {
     const { requireOwnerClub } = await import('./auth')
     const result = await requireOwnerClub({} as import('h3').H3Event, 'calendar')
     expect(result.club.id).toBe('listed')
-    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'listed', { path: '/', sameSite: 'lax' })
+    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'listed', expect.objectContaining({ path: '/', sameSite: 'lax', maxAge: expect.any(Number) }))
   })
 
   it('prefers visible club when hidden club was primary but filtered out of membership query', async () => {
@@ -109,7 +109,7 @@ describe('requireOwnerClub', () => {
     const { requireOwnerClub } = await import('./auth')
     const result = await requireOwnerClub({} as import('h3').H3Event, 'calendar')
     expect(result.club.id).toBe('visible-new')
-    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'visible-new', { path: '/', sameSite: 'lax' })
+    expect(setCookie).toHaveBeenCalledWith({}, 'owner_club_id', 'visible-new', expect.objectContaining({ path: '/', sameSite: 'lax', maxAge: expect.any(Number) }))
   })
 
   it('allows CRM when the first matching row is OWNER', async () => {

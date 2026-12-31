@@ -41,7 +41,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (role === 'CLUB_ADMIN' && to.path.includes('/owner')) {
     await fetchAuth()
     if (!staffCanAccessOwnerDesk(user.value?.memberships)) {
-      const ownerClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+      const ownerClubId = useOwnerClubIdCookie()
       ownerClubId.value = null
       return navigateTo(localePath(fallbackPathWithoutListedOwnerClub(rolesUser)), { replace: true })
     }

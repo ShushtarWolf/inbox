@@ -45,7 +45,7 @@ export function useAuth() {
   const { user: sessionUser, loggedIn, fetch: refreshSession, clear, ready } = useUserSession()
   const profile = useState<AuthUser | null>('auth-profile', () => null)
   const pending = useState('auth-pending', () => false)
-  const ownerClubId = useCookie('owner_club_id', { sameSite: 'lax' }) as Ref<string | null>
+  const ownerClubId = useOwnerClubIdCookie()
   type SimpleFetch = <R>(url: string, opts?: Record<string, unknown>) => Promise<R>
   const requestFetch: SimpleFetch = import.meta.server
     ? (useRequestFetch() as unknown as SimpleFetch)

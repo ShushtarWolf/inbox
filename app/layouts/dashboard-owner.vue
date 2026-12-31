@@ -17,7 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const { user, fetch: fetchAuth } = useAuth()
 const { competitionsVisibleForClub, ownerStaffEnabled, packagesEnabled } = usePilotFlags()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 const ownerClubVersion = ref(0)
 const moreOpen = ref(false)
 

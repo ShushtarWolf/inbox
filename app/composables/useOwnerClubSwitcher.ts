@@ -14,7 +14,7 @@ export function useOwnerClubSwitcher() {
   const { localizedField } = useLocalizedField()
   const localePath = useLocalePath()
   const { user, fetch: fetchAuth } = useAuth()
-  const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+  const selectedClubId = useOwnerClubIdCookie()
   const switching = ref(false)
   const ownerClubVersion = inject<Ref<number> | null>('ownerClubVersion', null)
 
