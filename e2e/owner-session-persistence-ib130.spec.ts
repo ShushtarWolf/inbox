@@ -7,6 +7,22 @@ import {
 } from './helpers/owner-panel.ts'
 
 test.describe('owner session persistence (IB-130)', () => {
+  test('logged-out visitor browsing does not receive inbox-session', async ({ page, context }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      await fetch('/api/auth/me', { credentials: 'include' })
+    })
+    let cookies = await context.cookies()
+    expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
+
+    await page.goto('/clubs', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(async () => {
+      await fetch('/api/auth/me', { credentials: 'include' })
+    })
+    cookies = await context.cookies()
+    expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
+  })
+
   test('reload and new tab keep owner calendar after API login', async ({ page, context }) => {
     await loginOwnerPassword(page)
     await page.reload({ waitUntil: 'domcontentloaded' })

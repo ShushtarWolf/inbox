@@ -18,7 +18,7 @@ vi.stubGlobal('readBody', async () => ({
   name: 'علی',
   email: 'ali@example.com',
 }))
-vi.stubGlobal('getUserSession', async () => ({ user: null }))
+vi.stubGlobal('readUserSessionSafe', async () => ({ user: null }))
 vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string }) => {
   const err = new Error(input.statusMessage) as Error & { statusCode: number }
   err.statusCode = input.statusCode

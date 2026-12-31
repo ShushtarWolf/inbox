@@ -94,3 +94,39 @@ describe('touchSlidingUserSession', () => {
     expect(updateSession).not.toHaveBeenCalled()
   })
 })
+
+describe('readUserSessionSafe', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.resetModules()
+    useRuntimeConfig.mockReturnValue({ session: SESSION_CFG })
+  })
+
+  it('returns empty without cookie (no unseal)', async () => {
+    getCookie.mockReturnValue(undefined)
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({})
+    expect(unsealSession).not.toHaveBeenCalled()
+  })
+
+  it('returns empty on tampered seal', async () => {
+    getCookie.mockReturnValue('bad')
+    unsealSession.mockRejectedValue(new Error('bad data'))
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({})
+  })
+
+  it('returns user payload on valid seal', async () => {
+    getCookie.mockReturnValue('good')
+    unsealSession.mockResolvedValue({
+      id: 'sess-9',
+      createdAt: Date.now(),
+      data: { user: { id: 'user-1', email: 'a@b.test' } },
+    })
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({
+      user: { id: 'user-1', email: 'a@b.test' },
+      id: 'sess-9',
+    })
+  })
+})

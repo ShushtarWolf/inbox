@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   let code: ClubReviewEligibilityCode = 'not_athlete'
   let eligibleBookingId: string | null = null
 
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   const userId = session?.user?.id
 
   if (userId) {

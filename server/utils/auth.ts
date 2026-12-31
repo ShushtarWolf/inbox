@@ -166,7 +166,7 @@ export async function touchLastLogin(userId: string) {
 }
 
 export async function requireUser(event: H3Event) {
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   if (!session?.user) {
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   }

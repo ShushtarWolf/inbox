@@ -43,7 +43,7 @@ CI runs `npm run test:e2e:ci`, which executes all Playwright projects. Owner man
 | IB-125 | `public-ui-ib122-125.spec.ts` | Phone header greeting without middle-dot separator before role |
 | IB-126 | `initial-splash-failsafe-ib126.spec.ts` | Splash gone or non-blocking by 5s on `/`, `/clubs`, `/owner/calendar` + slow network (`initial-splash-specs.ts`) |
 | IB-127 | `owner-guest-sheet-keyboard-ib127.spec.ts` | Owner guest reserve sheet: keyboard / viewport focus cycle does not strand booking UI (`owner-panel-specs.ts`) |
-| IB-130 | `owner-session-persistence-ib130.spec.ts` | Owner login survives reload/new tab; transient 502 / stray 401 does not force login redirect (phone + desktop) |
+| IB-130 | `owner-session-persistence-ib130.spec.ts` | Owner login survives reload/new tab; logged-out `/api/auth/me` does not mint `inbox-session`; transient 502 / stray 401 does not force login redirect (phone + desktop) |
 | — | `owner-discount-members-proof.spec.ts` | Approved members («تاییدشده‌ها») re-open student-card proof sheet |
 | — | `owner-bookings-history.spec.ts` | Owner reservation history list, detail sheet, phone card above tab bar |
 | — | `owner-chat-inbox.spec.ts` | Owner chat inbox from more sheet / desktop sidebar |

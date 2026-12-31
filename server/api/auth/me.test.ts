@@ -5,7 +5,7 @@ const userSession = { user: { id: 'user-1' } }
 
 beforeAll(() => {
   vi.stubGlobal('defineEventHandler', (fn: unknown) => fn)
-  vi.stubGlobal('getUserSession', async () => userSession)
+  vi.stubGlobal('readUserSessionSafe', async () => userSession)
   vi.stubGlobal('prisma', { user: { findUnique } })
 })
 

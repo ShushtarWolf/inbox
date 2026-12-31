@@ -136,7 +136,7 @@ export async function enforceRateLimit(event: H3Event, key: string) {
   await enforceBucket(`rate:${key}:${ip}`, windowMs, max, statusMessage)
 
   if (config?.perUser) {
-    const session = await getUserSession(event)
+    const session = await readUserSessionSafe(event)
     const userId = session?.user?.id
     if (userId) {
       await enforceBucket(`rate:${key}:user:${userId}`, windowMs, max, statusMessage)
