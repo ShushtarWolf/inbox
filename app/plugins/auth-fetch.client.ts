@@ -7,7 +7,7 @@ export default defineNuxtPlugin(() => {
   const localePath = useLocalePath()
   const { clear } = useUserSession()
   const profile = useState<unknown | null>('auth-profile', () => null)
-  const ownerClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+  const ownerClubId = useOwnerClubIdCookie()
   let handlingUnauthorized = false
 
   /** Me probe must not recurse through the 401 interceptor below. */

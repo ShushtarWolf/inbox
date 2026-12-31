@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+  expectPersistentOwnerAuthCookies,
   gotoOwnerCalendarPage,
   loginOwnerPassword,
   waitForOwnerAuthHydrated,
@@ -37,6 +38,37 @@ test.describe('owner session persistence (IB-130)', () => {
     await page.waitForTimeout(800)
     await expect(page).toHaveURL(/\/owner\/calendar/)
     await expect(page).not.toHaveURL(/\/login/)
+  })
+
+  test('login and club switch set ~30-day inbox-session and owner_club_id', async ({ page, context }) => {
+    await loginOwnerPassword(page)
+    await page.goto('/owner/settings', { waitUntil: 'domcontentloaded' })
+    await waitForOwnerAuthHydrated(page)
+
+    const switcher = page.locator('#owner-club-switcher')
+    const switcherVisible = await switcher.isVisible().catch(() => false)
+    if (switcherVisible) {
+      const optionValues = await switcher.locator('option').evaluateAll((nodes) =>
+        nodes.map((n) => (n as HTMLOptionElement).value).filter(Boolean),
+      )
+      expect(optionValues.length).toBeGreaterThan(0)
+      const current = await switcher.inputValue()
+      const targetClub = optionValues.find((id) => id !== current) || optionValues[0]!
+      const switchDone = page.waitForResponse(
+        (r) => r.url().includes('/api/owner/clubs/switch') && r.ok(),
+      )
+      await switcher.selectOption(targetClub)
+      await switchDone
+    } else {
+      const clubId = (await context.cookies()).find((c) => c.name === 'owner_club_id')?.value
+      expect(clubId, 'owner_club_id after login').toBeTruthy()
+      const switchRes = await page.request.post('/api/owner/clubs/switch', { data: { clubId } })
+      expect(switchRes.ok(), await switchRes.text()).toBeTruthy()
+    }
+
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForOwnerAuthHydrated(page)
+    await expectPersistentOwnerAuthCookies(context)
   })
 
   test('stray 401 while /api/auth/me still valid does not kick owner to login', async ({ page }) => {

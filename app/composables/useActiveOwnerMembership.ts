@@ -3,7 +3,7 @@ import { pickOwnerMembershipForDeskUi } from '#shared/ownerClubSelection.ts'
 /** Resolved staff row for the selected owner club (OWNER wins over COACH for same club). */
 export function useActiveOwnerMembership() {
   const { user } = useAuth()
-  const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+  const selectedClubId = useOwnerClubIdCookie()
 
   const activeMembership = computed(() => {
     const memberships = user.value?.memberships || []

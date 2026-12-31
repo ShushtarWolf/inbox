@@ -635,7 +635,7 @@ const scheduleTimeOptions = computed(() => {
 })
 const formattedDate = computed(() => formatDate(`${date.value}T12:00:00`))
 const { user } = useAuth()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 const clubCalendarTitle = computed(() => {
   const memberships = user.value?.memberships || []
   const membership = memberships.find((m) => m.club.id === selectedClubId.value) || memberships[0]

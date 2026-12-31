@@ -203,7 +203,7 @@ async function openClubChat() {
   }
 }
 const { activeRole, pathForRole } = usePlatformRoles()
-const selectedClubId = useCookie<string | null>('owner_club_id', { sameSite: 'lax' })
+const selectedClubId = useOwnerClubIdCookie()
 const { openLogin } = useAuthFlow()
 const { openMatchAthleteVisible, openMatchGate } = useOpenMatchAthleteNav()
 const showOpenMatchClubCta = computed(() => {
