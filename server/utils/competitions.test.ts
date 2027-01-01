@@ -148,6 +148,15 @@ vi.mock('./competitionNotify', () => ({
   notifyCompetitionCancelled: vi.fn().mockResolvedValue(undefined),
 }))
 
+const joinableRegistrationWindow = () => {
+  const now = Date.now()
+  return {
+    registrationOpens: new Date(now - 7 * 24 * 60 * 60 * 1000),
+    registrationCloses: new Date(now + 90 * 24 * 60 * 60 * 1000),
+    eventAt: new Date(now + 120 * 24 * 60 * 60 * 1000),
+  }
+}
+
 const openCompetition = {
   id: 'comp-1',
   clubId: 'club-1',
@@ -160,9 +169,7 @@ const openCompetition = {
   prizeConfigJson: JSON.stringify({ placements: [{ placement: 1, amount: 1000000 }] }),
   maxParticipants: 2,
   minParticipants: 2,
-  registrationOpens: new Date('2026-01-01T00:00:00Z'),
-  registrationCloses: new Date('2026-12-31T23:59:59Z'),
-  eventAt: new Date('2026-08-01T10:00:00Z'),
+  ...joinableRegistrationWindow(),
   status: 'OPEN' as const,
   sponsorFunded: false,
   cancelledAt: null,

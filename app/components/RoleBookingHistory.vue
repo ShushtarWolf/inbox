@@ -9,6 +9,11 @@ import {
   athleteHistoryDisplayStatus,
   type AthleteHistoryDisplayStatus,
 } from '#shared/athleteHistoryStatus.ts'
+import {
+  bookingCancelSourceHistoryBadgeKey,
+  bookingCancelSourceLabelKey,
+  type BookingCancelSourceKind,
+} from '#shared/bookingCancelSource.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
 import {
   historyPayMethodBadgeClass,
@@ -20,6 +25,8 @@ export type RoleBookingHistoryItem = {
   id: string
   status: string
   cancelledAt?: string | Date | null
+  cancelSourceKind?: BookingCancelSourceKind
+  cancelSourceLabelKey?: string
   paymentStatus?: string | null
   payment?: { status?: string | null; method?: string | null } | null
   paymentMethod?: string | null
@@ -49,7 +56,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
-const { formatCurrency, formatTimeRange, formatNumber, formatYear, formatIsoDate, formatFaDigits, formatWeekday, formatPhone } = useFormatters()
+const { formatCurrency, formatTimeRange, formatNumber, formatYear, formatIsoDate, formatFaDigits, formatWeekday, formatPhone, formatDateTime } = useFormatters()
 const { today } = useLocalDate()
 
 type DisplayStatus = AthleteHistoryDisplayStatus
@@ -307,6 +314,28 @@ function payMethodBadge(item: RoleBookingHistoryItem) {
   return method ? historyPayMethodBadgeClass(method) : ''
 }
 
+function cancelSourceKindOf(item: RoleBookingHistoryItem): BookingCancelSourceKind | null {
+  if (athleteEffectiveBookingStatus(item) !== 'CANCELLED') return null
+  return item.cancelSourceKind ?? null
+}
+
+function cancelSourceLabel(item: RoleBookingHistoryItem) {
+  const kind = cancelSourceKindOf(item)
+  if (!kind) return ''
+  const key = item.cancelSourceLabelKey || bookingCancelSourceLabelKey(kind)
+  return t(key)
+}
+
+function statusLabelFor(item: { status: string; paymentStatus?: string | null; date: string } & RoleBookingHistoryItem) {
+  const status = displayStatus(item)
+  if (status === 'cancelled') {
+    const kind = cancelSourceKindOf(item)
+    const badgeKey = kind ? bookingCancelSourceHistoryBadgeKey(kind) : null
+    if (badgeKey) return t(badgeKey)
+  }
+  return t(STATUS_LABEL_KEY[status])
+}
+
 function openDetail(item: { id: string }) {
   detailId.value = item.id
 }
@@ -459,7 +488,15 @@ watch(
           >{{ t(STATUS_NOTE_KEY[displayStatus(panelItem)]) }}</p>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowDate') }}</span><b>{{ formatIsoDate(panelItem.date) }} — <bdi dir="ltr" class="tabular-nums">{{ panelItem.timeLabel }}</bdi></b></div>
           <div class="canva-history-panel-kv"><span>{{ t('athlete.historyTotal') }}</span><b class="tabular-nums">{{ formatCurrency(panelItem.price) }}</b></div>
-          <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowStatus') }}</span><b>{{ t(STATUS_LABEL_KEY[displayStatus(panelItem)]) }}</b></div>
+          <div class="canva-history-panel-kv"><span>{{ t('athlete.historyRowStatus') }}</span><b>{{ statusLabelFor(panelItem) }}</b></div>
+          <div v-if="cancelSourceLabel(panelItem)" class="canva-history-panel-kv">
+            <span>{{ t('booking.cancelSource.rowLabel') }}</span>
+            <b>{{ cancelSourceLabel(panelItem) }}</b>
+          </div>
+          <div v-if="panelItem.cancelledAt" class="canva-history-panel-kv">
+            <span>{{ t('booking.cancelSource.cancelledAt') }}</span>
+            <b class="tabular-nums">{{ formatDateTime(panelItem.cancelledAt) }}</b>
+          </div>
           <div v-if="payMethodOf(panelItem)" class="canva-history-panel-kv"><span>{{ t('athlete.historyRowPaymentMethod') }}</span><b><span class="canva-finance-method-badge" :class="payMethodBadge(panelItem)">{{ payMethodLabel(panelItem) }}</span></b></div>
           <div v-if="panelItem.phone" class="canva-history-panel-kv"><span>{{ t('owner.guestMobile') }}</span><b><bdi dir="ltr" class="tabular-nums">{{ formatPhone(panelItem.phone) }}</bdi></b></div>
         </div>
@@ -510,7 +547,7 @@ watch(
                 <span class="canva-history-card-row">
                   <span class="canva-history-card-title">{{ item.title }}</span>
                   <span class="canva-history-badge" :class="BADGE_CLASS[displayStatus(item)]">
-                    {{ t(STATUS_LABEL_KEY[displayStatus(item)]) }}
+                    {{ statusLabelFor(item) }}
                   </span>
                 </span>
                 <span class="canva-history-card-meta">
@@ -522,6 +559,9 @@ watch(
                 </span>
                 <span v-if="payMethodOf(item)" class="canva-history-card-meta">
                   <span class="canva-finance-method-badge" :class="payMethodBadge(item)">{{ payMethodLabel(item) }}</span>
+                </span>
+                <span v-if="cancelSourceLabel(item)" class="canva-history-card-meta canva-history-card-cancel-source">
+                  {{ cancelSourceLabel(item) }}
                 </span>
                 <span class="canva-history-card-foot">
                   <span class="canva-history-card-price">{{ formatCurrency(item.price) }}</span>
@@ -588,9 +628,17 @@ watch(
             <span>{{ t('athlete.historyRowStatus') }}</span>
             <b>
               <span class="canva-history-badge" :class="BADGE_CLASS[displayStatus(detailItem)]">
-                {{ t(STATUS_LABEL_KEY[displayStatus(detailItem)]) }}
+                {{ statusLabelFor(detailItem) }}
               </span>
             </b>
+          </div>
+          <div v-if="cancelSourceLabel(detailItem)" class="canva-history-sh-row">
+            <span>{{ t('booking.cancelSource.rowLabel') }}</span>
+            <b>{{ cancelSourceLabel(detailItem) }}</b>
+          </div>
+          <div v-if="detailItem.cancelledAt" class="canva-history-sh-row">
+            <span>{{ t('booking.cancelSource.cancelledAt') }}</span>
+            <b class="tabular-nums">{{ formatDateTime(detailItem.cancelledAt) }}</b>
           </div>
           <div v-if="payMethodOf(detailItem)" class="canva-history-sh-row">
             <span>{{ t('athlete.historyRowPaymentMethod') }}</span>

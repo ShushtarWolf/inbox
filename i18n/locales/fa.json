@@ -1748,6 +1748,17 @@
     "trackingCodeLabel": "کد پیگیری برای باشگاه",
     "trackingCodeHint": "این کد را هنگام ورود به باشگاه نشان دهید.",
     "trackingCodePrefix": "INB",
+    "cancelSource": {
+      "rowLabel": "علت لغو",
+      "owner": "لغو توسط باشگاه",
+      "athlete": "لغو توسط مشتری",
+      "admin": "لغو توسط پشتیبانی",
+      "systemUnpaidHold": "لغو خودکار — پرداخت انجام نشد",
+      "systemOther": "لغو خودکار",
+      "unknown": "لغو رزرو (ثبت‌کننده نامشخص)",
+      "cancelledAt": "زمان لغو",
+      "historyBadgeUnpaidHold": "پرداخت نشده"
+    },
     "successPaidTitle": "رزرو شما تایید شد",
     "successPaidBody": "{club} — جزئیات رزرو برایت پیامک شد.",
     "successPaidBodyShort": "رزرو ثبت شد — جزئیات رزرو برایت پیامک شد.",
