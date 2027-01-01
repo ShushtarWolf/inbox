@@ -22,6 +22,7 @@ on:
           - ib95-radman-series-cancel-lookup
           - ib101-niloufar-moghim-income-lookup
           - trace-recent-cancel-ipg-refund
+          - ib132-fashki-cancel-lookup
 
 concurrency:
   group: readonly-sql-reports
@@ -124,6 +125,13 @@ jobs:
             ib101-niloufar-moghim-income-lookup)
               if [ -f scripts/sql/ib101-niloufar-moghim-income-lookup.sql ]; then
                 FILES+=("scripts/sql/ib101-niloufar-moghim-income-lookup.sql")
+              else
+                add_if_on_main "$REPORT"
+              fi
+              ;;
+            ib132-fashki-cancel-lookup)
+              if [ -f scripts/sql/ib132-fashki-cancel-lookup.sql ]; then
+                FILES+=("scripts/sql/ib132-fashki-cancel-lookup.sql")
               else
                 add_if_on_main "$REPORT"
               fi

@@ -1,3 +1,8 @@
+import {
+  bookingCancelSourceLabelKey,
+  deriveBookingCancelSource,
+  type BookingCancelSourceKind,
+} from '#shared/bookingCancelSource.ts'
 import { paymentStatusOf } from '../../utils/contactSync'
 import { resolveLinkedGuestDisplayName } from '#shared/guestName.ts'
 
@@ -31,6 +36,14 @@ export default defineEventHandler(async (event) => {
       payment: true,
       user: { select: { name: true, nameFamily: true, phone: true } },
       bookingEquipments: { include: { equipment: true } },
+      events: {
+        where: { type: 'CANCELLED' },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        include: {
+          actorUser: { select: { role: true } },
+        },
+      },
     },
     orderBy: [
       { slot: { date: 'desc' } },
@@ -49,6 +62,21 @@ export default defineEventHandler(async (event) => {
     const amount = Number(booking.payment?.amount) > 0
       ? Number(booking.payment?.amount)
       : Number(booking.slot.price || 0)
+    const cancelEvent = booking.events[0]
+    const cancelSourceKind: BookingCancelSourceKind = deriveBookingCancelSource({
+      status: booking.status,
+      cancelledAt: booking.cancelledAt,
+      cancellationReason: booking.cancellationReason,
+      payment: booking.payment,
+      paymentStatus: booking.paymentStatus,
+      cancelEvent: cancelEvent
+        ? {
+            actorUserId: cancelEvent.actorUserId,
+            actorRole: cancelEvent.actorUser?.role ?? null,
+            metadataJson: cancelEvent.metadataJson,
+          }
+        : null,
+    })
     return {
       id: booking.id,
       status: booking.status,
@@ -57,10 +85,17 @@ export default defineEventHandler(async (event) => {
         paymentStatus: booking.paymentStatus,
       }),
       payment: booking.payment
-        ? { status: booking.payment.status, method: booking.payment.method }
+        ? {
+            status: booking.payment.status,
+            method: booking.payment.method,
+            metadataJson: booking.payment.metadataJson,
+          }
         : null,
       paymentMethod: booking.paymentMethod,
       cancelledAt: booking.cancelledAt,
+      cancellationReason: booking.cancellationReason,
+      cancelSourceKind,
+      cancelSourceLabelKey: bookingCancelSourceLabelKey(cancelSourceKind),
       date: booking.slot.date,
       startTime: booking.slot.startTime,
       endTime: booking.slot.endTime,
