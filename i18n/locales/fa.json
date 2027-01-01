@@ -1755,7 +1755,7 @@
       "admin": "لغو توسط پشتیبانی",
       "systemUnpaidHold": "لغو خودکار — پرداخت انجام نشد",
       "systemOther": "لغو خودکار",
-      "unknown": "لغو شده",
+      "unknown": "لغو رزرو (ثبت‌کننده نامشخص)",
       "cancelledAt": "زمان لغو",
       "historyBadgeUnpaidHold": "پرداخت نشده"
     },

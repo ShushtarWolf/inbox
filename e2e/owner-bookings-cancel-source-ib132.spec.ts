@@ -82,6 +82,7 @@ test('owner reservation history shows cancel source on card and details (IB-132)
   const ownerCard = page.locator('.canva-history-card').filter({ hasText: 'مشتری تست' })
   await expect(ownerCard).toBeVisible({ timeout: 15_000 })
   await expect(ownerCard.getByText('لغو توسط باشگاه')).toBeVisible()
+  await expect(ownerCard.getByText('لغو توسط مشتری')).toHaveCount(0)
 
   const holdCard = page.locator('.canva-history-card').filter({ hasText: 'مهلت پرداخت' })
   await expect(holdCard).toBeVisible()

@@ -3,6 +3,7 @@ import {
   bookingCancelSourceLabelKey,
   cancelEventExpiredOnlineHold,
   deriveBookingCancelSource,
+  isOwnerDeskCancellationReason,
 } from './bookingCancelSource.ts'
 import { ONLINE_HOLD_EXPIRED_FAIL_REASON } from './onlinePaymentHold.ts'
 
@@ -11,11 +12,23 @@ describe('deriveBookingCancelSource', () => {
     expect(deriveBookingCancelSource({ status: 'CONFIRMED' })).toBe('unknown')
   })
 
-  it('classifies owner calendar CUSTOMER_REQUEST', () => {
+  it('classifies owner calendar CUSTOMER_REQUEST as club (not customer)', () => {
+    const kind = deriveBookingCancelSource({
+      status: 'CANCELLED',
+      cancellationReason: 'CUSTOMER_REQUEST',
+      payment: { status: 'REFUNDED', method: 'IPG' },
+    })
+    expect(kind).toBe('owner')
+    expect(bookingCancelSourceLabelKey(kind)).toBe('booking.cancelSource.owner')
+    expect(isOwnerDeskCancellationReason('CUSTOMER_REQUEST')).toBe(true)
+  })
+
+  it('uses neutral label when desk reason contradicts athlete actor', () => {
     expect(deriveBookingCancelSource({
       status: 'CANCELLED',
       cancellationReason: 'CUSTOMER_REQUEST',
-    })).toBe('owner')
+      cancelEvent: { actorRole: 'ATHLETE' },
+    })).toBe('unknown')
   })
 
   it('classifies owner desk NO_PAYMENT without hold expiry as owner', () => {

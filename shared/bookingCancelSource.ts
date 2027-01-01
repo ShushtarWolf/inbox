@@ -32,7 +32,13 @@ export type BookingCancelSourceInput = {
 const OWNER_REASON_PREFIXES = ['owner-cancel'] as const
 const ATHLETE_REASON_PREFIXES = ['athlete-cancel', 'coach-cancel'] as const
 const ADMIN_REASON_PREFIXES = ['admin-cancel'] as const
-const OWNER_REASON_CODES = new Set(['CUSTOMER_REQUEST', 'SCHEDULE_CONFLICT'])
+
+/** Set only via owner calendar cancel sheet (`owner/calendar.vue`) — actor is the club, not the athlete. */
+export const OWNER_DESK_CANCEL_REASONS = new Set(['CUSTOMER_REQUEST', 'SCHEDULE_CONFLICT', 'NO_PAYMENT'])
+
+export function isOwnerDeskCancellationReason(reason?: string | null): boolean {
+  return OWNER_DESK_CANCEL_REASONS.has(String(reason || '').trim())
+}
 
 function parseEventMeta(metadataJson?: string | null): Record<string, unknown> {
   if (!metadataJson) return {}
@@ -84,7 +90,15 @@ export function deriveBookingCancelSource(input: BookingCancelSourceInput): Book
     return 'system_unpaid_hold'
   }
 
-  if (OWNER_REASON_CODES.has(reason) || reason === 'NO_PAYMENT' || startsWithAny(reasonLc, OWNER_REASON_PREFIXES)) {
+  const actorRole = input.cancelEvent?.actorRole
+  if (actorRole === 'ATHLETE' || actorRole === 'COACH') {
+    if (isOwnerDeskCancellationReason(reason)) return 'unknown'
+    if (startsWithAny(reasonLc, ATHLETE_REASON_PREFIXES) || !reason.trim()) return 'athlete'
+  }
+  if (actorRole === 'CLUB_ADMIN') return 'owner'
+  if (actorRole === 'ADMIN') return 'admin'
+
+  if (isOwnerDeskCancellationReason(reason) || startsWithAny(reasonLc, OWNER_REASON_PREFIXES)) {
     return 'owner'
   }
 
@@ -95,11 +109,6 @@ export function deriveBookingCancelSource(input: BookingCancelSourceInput): Book
   if (startsWithAny(reasonLc, ADMIN_REASON_PREFIXES)) {
     return 'admin'
   }
-
-  const actorRole = input.cancelEvent?.actorRole
-  if (actorRole === 'CLUB_ADMIN') return 'owner'
-  if (actorRole === 'ATHLETE' || actorRole === 'COACH') return 'athlete'
-  if (actorRole === 'ADMIN') return 'admin'
 
   if (reason === 'package-cancelled' || reasonLc.includes('expire') || reasonLc.includes('timeout')) {
     return 'system_other'
