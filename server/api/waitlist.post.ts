@@ -3,7 +3,7 @@ import { isListOnlyClubHiddenFromPublic } from '#shared/listOnlyClub.ts'
 import { assertSlotBookable } from '../utils/reservations'
 
 export default defineEventHandler(async (event) => {
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   const userId = session?.user?.id
   const body = await readBody<{
     clubSlug?: string

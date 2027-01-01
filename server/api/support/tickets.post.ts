@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
   const pageUrl = normalizeOptionalLine(body?.pageUrl, 400)
   let bookingId = normalizeOptionalLine(body?.bookingId, 40)
 
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   let userId: string | null = session?.user?.id || null
   let clubId: string | null = null
   let source: SupportTicketSource = 'CONTACT'

@@ -38,6 +38,17 @@ export default defineNuxtConfig({
     ...(existsSync(externalCalendarModuleDir) ? ['./modules/inbox-external-calendar'] : []),
   ],
 
+  hooks: {
+    'nitro:config'(nitroConfig) {
+      nitroConfig.handlers = (nitroConfig.handlers || []).filter((entry) => {
+        if (typeof entry !== 'object' || !entry || entry.route !== '/api/_auth/session') return true
+        if (entry.method !== 'get') return true
+        const handlerRef = String(entry.handler ?? '')
+        return !handlerRef.includes('nuxt-auth-utils')
+      })
+    },
+  },
+
   css: ['~/assets/css/main.css'],
 
   // Reduce FSEvents pressure on macOS (EMFILE crashes were taking the local

@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { listOpenMatches } from '../../utils/openMatches'
 
 async function optionalViewerUserId(event: H3Event) {
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   return session?.user?.id
 }
 

@@ -4,7 +4,7 @@ const findMany = vi.fn()
 const deleteCookie = vi.fn()
 const setCookie = vi.fn()
 
-vi.stubGlobal('getUserSession', async () => ({ user: { id: 'user-1' } }))
+vi.stubGlobal('readUserSessionSafe', async () => ({ user: { id: 'user-1' } }))
 vi.stubGlobal('clearUserSession', vi.fn())
 vi.stubGlobal('getCookie', () => 'c1')
 vi.stubGlobal('setCookie', (...args: unknown[]) => setCookie(...args))

@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
   }
   if (!clubId) throw createError({ statusCode: 400, statusMessage: 'clubId required' })
 
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   const userId = session?.user?.id || null
   const now = new Date()
 

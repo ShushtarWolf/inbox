@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
   expectPersistentOwnerAuthCookies,
@@ -6,7 +7,31 @@ import {
   waitForOwnerAuthHydrated,
 } from './helpers/owner-panel.ts'
 
+/** Playwright API context (not in-page fetch) — WebKit phone rejects evaluate+fetch early. */
+async function expectAnonymousSessionProbesNoSetCookie(page: Page) {
+  for (const path of ['/api/auth/me', '/api/_auth/session'] as const) {
+    const res = await page.request.get(path, {
+      headers: path === '/api/_auth/session' ? { accept: 'application/json' } : undefined,
+    })
+    expect(res.ok(), `${path} should respond`).toBeTruthy()
+    expect(res.headers()['set-cookie'], `${path} must not Set-Cookie`).toBeFalsy()
+  }
+}
+
 test.describe('owner session persistence (IB-130)', () => {
+  test('logged-out visitor browsing does not receive inbox-session', async ({ browser }) => {
+    // Fresh context per route — WebKit phone can redirect /clubs → / when PWA reset races navigation.
+    for (const path of ['/', '/clubs'] as const) {
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await expectAnonymousSessionProbesNoSetCookie(page)
+      const cookies = await context.cookies()
+      expect(cookies.some((c) => c.name === 'inbox-session')).toBe(false)
+      await context.close()
+    }
+  })
+
   test('reload and new tab keep owner calendar after API login', async ({ page, context }) => {
     await loginOwnerPassword(page)
     await page.reload({ waitUntil: 'domcontentloaded' })

@@ -72,6 +72,7 @@
     "check:chunk-reload": "node scripts/check-chunk-reload.mjs",
     "check:initial-splash-html": "node --import tsx scripts/check-initial-splash-html-sync.mjs",
     "check:money-safety": "node scripts/check-money-safety.mjs",
+    "check:readonly-session": "node scripts/check-readonly-session.mjs",
     "test:money-matrix": "vitest run shared/moneyCancelMatrix.test.ts shared/owedCancelRefund.test.ts shared/historicalRefundRepair.test.ts shared/cancelRefund.walletRail.test.ts shared/moneyRepairGuards.test.ts server/utils/historicalCancelRefundRepair.inventory.test.ts server/utils/seriesCancelRefund.residual.test.ts",
     "check:backup-assert": "bash scripts/sql/assert-inbox-postgres-dump.test.sh",
     "check:resolve-inbox-db-url": "bash scripts/sql/resolve-inbox-db-url.test.sh",

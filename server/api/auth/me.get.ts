@@ -1,7 +1,7 @@
 import { OWNER_AUTH_ME_MEMBERSHIP_WHERE } from '#shared/clubDirectory.ts'
 
 export default defineEventHandler(async (event) => {
-  const session = await getUserSession(event)
+  const session = await readUserSessionSafe(event)
   if (!session?.user) return { user: null }
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },

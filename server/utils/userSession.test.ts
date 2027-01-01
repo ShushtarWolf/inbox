@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { H3Event } from 'h3'
 
 const getCookie = vi.fn()
+const getRequestHeader = vi.fn()
 const unsealSession = vi.fn()
 const updateSession = vi.fn()
 
 vi.mock('h3', () => ({
   getCookie,
+  getRequestHeader,
   unsealSession,
   updateSession,
 }))
@@ -92,5 +94,56 @@ describe('touchSlidingUserSession', () => {
     const { touchSlidingUserSession } = await import('./userSession.ts')
     await touchSlidingUserSession(makeEvent())
     expect(updateSession).not.toHaveBeenCalled()
+  })
+})
+
+describe('readUserSessionSafe', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.resetModules()
+    useRuntimeConfig.mockReturnValue({ session: SESSION_CFG })
+  })
+
+  it('returns empty without cookie (no unseal)', async () => {
+    getCookie.mockReturnValue(undefined)
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({})
+    expect(unsealSession).not.toHaveBeenCalled()
+  })
+
+  it('returns empty on tampered seal', async () => {
+    getCookie.mockReturnValue('bad')
+    unsealSession.mockRejectedValue(new Error('bad data'))
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({})
+  })
+
+  it('returns user payload on valid seal', async () => {
+    getCookie.mockReturnValue('good')
+    unsealSession.mockResolvedValue({
+      id: 'sess-9',
+      createdAt: Date.now(),
+      data: { user: { id: 'user-1', email: 'a@b.test' } },
+    })
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    await expect(readUserSessionSafe(makeEvent())).resolves.toEqual({
+      user: { id: 'user-1', email: 'a@b.test' },
+      id: 'sess-9',
+    })
+  })
+
+  it('reads x-inbox-session-session before cookie', async () => {
+    getRequestHeader.mockReturnValue('header-seal')
+    getCookie.mockReturnValue('cookie-seal')
+    unsealSession.mockResolvedValue({
+      id: 'sess-h',
+      createdAt: Date.now(),
+      data: { user: { id: 'u-header' } },
+    })
+    const { readUserSessionSafe } = await import('./userSession.ts')
+    const out = await readUserSessionSafe(makeEvent())
+    expect(getRequestHeader).toHaveBeenCalledWith(expect.anything(), 'x-inbox-session-session')
+    expect(unsealSession).toHaveBeenCalledWith(expect.anything(), SESSION_CFG, 'header-seal')
+    expect(out.user).toEqual({ id: 'u-header' })
   })
 })
