@@ -88,12 +88,10 @@ export default defineEventHandler(async (event) => {
         ? {
             status: booking.payment.status,
             method: booking.payment.method,
-            metadataJson: booking.payment.metadataJson,
           }
         : null,
       paymentMethod: booking.paymentMethod,
       cancelledAt: booking.cancelledAt,
-      cancellationReason: booking.cancellationReason,
       cancelSourceKind,
       cancelSourceLabelKey: bookingCancelSourceLabelKey(cancelSourceKind),
       date: booking.slot.date,

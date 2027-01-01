@@ -12,7 +12,6 @@ import {
 import {
   bookingCancelSourceHistoryBadgeKey,
   bookingCancelSourceLabelKey,
-  deriveBookingCancelSource,
   type BookingCancelSourceKind,
 } from '#shared/bookingCancelSource.ts'
 import { bookingTrackingCode } from '#shared/bookingTrackingCode.ts'
@@ -26,11 +25,10 @@ export type RoleBookingHistoryItem = {
   id: string
   status: string
   cancelledAt?: string | Date | null
-  cancellationReason?: string | null
   cancelSourceKind?: BookingCancelSourceKind
   cancelSourceLabelKey?: string
   paymentStatus?: string | null
-  payment?: { status?: string | null; method?: string | null; metadataJson?: string | null } | null
+  payment?: { status?: string | null; method?: string | null } | null
   paymentMethod?: string | null
   bookingPaymentMethod?: string | null
   date: string
@@ -318,14 +316,7 @@ function payMethodBadge(item: RoleBookingHistoryItem) {
 
 function cancelSourceKindOf(item: RoleBookingHistoryItem): BookingCancelSourceKind | null {
   if (athleteEffectiveBookingStatus(item) !== 'CANCELLED') return null
-  if (item.cancelSourceKind) return item.cancelSourceKind
-  return deriveBookingCancelSource({
-    status: item.status,
-    cancelledAt: item.cancelledAt,
-    cancellationReason: item.cancellationReason,
-    payment: item.payment,
-    paymentStatus: item.paymentStatus,
-  })
+  return item.cancelSourceKind ?? null
 }
 
 function cancelSourceLabel(item: RoleBookingHistoryItem) {
