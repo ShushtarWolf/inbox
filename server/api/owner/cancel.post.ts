@@ -10,6 +10,7 @@ import {
   ownerNotifyPhone,
   personNotifyName,
   skipGuestCancelSms,
+  skipOwnerCancelSms,
 } from '../../utils/bookingNotify'
 import { cancelCourtBooking } from '../../utils/cancellations'
 import {
@@ -86,7 +87,7 @@ export default defineEventHandler(async (event) => {
       if (seriesKey?.kind === 'season') {
         await finalizeSeasonBookingIfNoActiveSessions(club.id, seriesKey.id)
       }
-      if (!body.skipNotify) {
+      if (!body.skipNotify && !skipOwnerCancelSms(anchor)) {
         await notifyOwnerBookingCancelled({
           ownerPhone: ownerNotifyPhone(club),
           clubName: clubNotifyName(club),
@@ -169,7 +170,7 @@ export default defineEventHandler(async (event) => {
     const notifyEnd = (body.notifyEndTime || slot.endTime).trim()
     const guestName = personNotifyName(booking.guestName, booking.guestFamily)
       || notifyUserDisplayName(booking.user)
-    if (!body.skipNotify) {
+    if (!body.skipNotify && !skipOwnerCancelSms(booking)) {
       await notifyOwnerBookingCancelled({
         ownerPhone: ownerNotifyPhone(club),
         clubName: clubNotifyName(club),

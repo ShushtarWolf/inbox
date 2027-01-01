@@ -129,6 +129,21 @@ describe('athlete cancel (PATCH /api/bookings/:id/cancel)', () => {
     expect(notifyOwnerBookingCancelled).toHaveBeenCalledTimes(1)
   })
 
+  it('unpaid platform IPG hold → money cancel only, no cancel SMS (IB-128)', async () => {
+    bookingFindFirst.mockResolvedValue({
+      ...platformBooking,
+      paymentStatus: 'PENDING_ONLINE',
+      payment: { id: 'pay-hold', status: 'PENDING_ONLINE', method: 'NOT_PAID', metadataJson: null },
+      slot: { date: '2099-11-13', startTime: '08:00', endTime: '09:00', courtId: 'c1', court },
+    })
+    await athleteCancel({})
+    expect(order).toEqual(['money', 'guestSms'])
+    expect(notifyBookingCancelled).toHaveBeenCalledWith(
+      expect.objectContaining({ skipGuest: true }),
+    )
+    expect(notifyOwnerBookingCancelled).not.toHaveBeenCalled()
+  })
+
   it('rejects cancel inside the club cancellation window (IB-48)', async () => {
     bookingFindFirst.mockResolvedValue({
       ...platformBooking,

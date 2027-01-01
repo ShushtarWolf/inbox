@@ -22,6 +22,7 @@ on:
           - ib95-radman-series-cancel-lookup
           - ib101-niloufar-moghim-income-lookup
           - trace-recent-cancel-ipg-refund
+          - ib128-order-6679732
 
 concurrency:
   group: readonly-sql-reports
@@ -126,6 +127,14 @@ jobs:
                 FILES+=("scripts/sql/ib101-niloufar-moghim-income-lookup.sql")
               else
                 add_if_on_main "$REPORT"
+              fi
+              ;;
+            ib128-order-6679732)
+              if [ -f scripts/sql/ib128-order-6679732.sql ]; then
+                FILES+=("scripts/sql/ib128-order-6679732.sql")
+              else
+                echo "::error::Missing scripts/sql/ib128-order-6679732.sql on this ref"
+                exit 1
               fi
               ;;
             *)
